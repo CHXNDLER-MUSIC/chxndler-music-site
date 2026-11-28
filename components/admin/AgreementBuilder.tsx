@@ -63,7 +63,6 @@ export default function AgreementBuilder({ request, close, onUpdated }: { reques
   const ready = missing.length === 0;
   const executionIssues = useMemo(() => validateAgreement(agreementType, terms, true), [agreementType, terms]);
   const reviewFlags = useMemo(() => agreementReviewFlags(agreementType, terms), [agreementType, terms]);
-  const previewReady = true;
   const sent = ["sent", "awaiting_signature", "offer_sent"].includes(agreementStatus);
   const signed = agreementStatus === "signed";
   const sending = agreementStatus === "sending";
@@ -120,38 +119,6 @@ export default function AgreementBuilder({ request, close, onUpdated }: { reques
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "The agreement could not be saved.");
     return result;
-  }
-
-  async function saveDraft(options: { quiet?: boolean } = {}) {
-    if (busy) return null;
-    setBusy(true); setError(""); setNotice(options.quiet ? "Saving the current version…" : "Saving draft…");
-    try {
-      const result = await readResponse(await fetch("/api/admin/collaboration-requests", {
-        method: "PATCH", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: request.id, agreement_type: agreementType, agreement: terms, agreement_status: "draft" }),
-      }));
-      const saved = result.request || {};
-      const nextTerms = saved.agreement_terms || terms;
-      const nextVersion = Number(saved.agreement_version || saved.agreement_approved_version || 1);
-      setTerms(nextTerms); setSavedVersion(nextVersion); setApprovedVersion(Number(saved.agreement_approved_version || 0)); setAgreementStatus(saved.agreement_status || "draft"); setAgreementPath(saved.agreement_path || null);
-      setDirty(false);
-      setNotice(`Draft v${nextVersion} saved.`);
-      return { terms: nextTerms, version: nextVersion };
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "The agreement could not be saved.");
-      setNotice(""); return null;
-    } finally { setBusy(false); }
-  }
-
-  async function previewAgreement() {
-    const saved = sent ? { terms, version: savedVersion } : await saveDraft({ quiet: true });
-    if (saved) {
-      setFlowStep(3);
-      setNotice(`Previewing saved agreement v${saved.version}.`);
-    } else {
-      setFlowStep(3);
-      setNotice("Showing a local preview. Save or send when the agreement is ready.");
-    }
   }
 
   async function sendAgreementEmail() {
@@ -296,11 +263,9 @@ export default function AgreementBuilder({ request, close, onUpdated }: { reques
 
       <footer className="sticky bottom-0 flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 bg-[#101014]/95 px-4 py-3 backdrop-blur sm:justify-end sm:px-7">
         <div className="mr-auto min-w-0 flex-1 text-xs" role="status">{error ? <span className="text-rose-300">{error}</span> : <span className="text-white/45">{notice || (dirty ? "Unsaved changes" : `${agreementStatusLabel(agreementStatus)}${savedVersion ? ` · version ${savedVersion}` : ""}`)}</span>}</div>
-        <button type="button" onClick={() => void saveDraft()} disabled={busy || signed || sent || !dirty && savedVersion > 0} className="rounded-lg border border-white/15 px-3 py-2.5 text-xs font-bold text-white/75 hover:bg-white/[.05] disabled:opacity-35">Save Draft</button>
-        <button type="button" onClick={() => void previewAgreement()} disabled={busy || signed || !previewReady} className="rounded-lg border border-white/15 px-3 py-2.5 text-xs font-bold text-white/75 hover:bg-white/[.05] disabled:opacity-35">Preview Agreement</button>
-        {!sent && !signed && <button type="button" onClick={() => void sendAgreementEmail()} disabled={!sendEnabled} aria-describedby={!sendEnabled && sendReason ? "agreement-send-reason" : undefined} title={!sendEnabled ? sendReason : undefined} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-xs font-extrabold text-[#170d14] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35">{busy ? "Working…" : "Send Agreement"}</button>}
-        {sent && <span className="rounded-lg border border-[#FD52AF]/30 px-4 py-2.5 text-xs font-bold text-[#ff9bcd]">Sent</span>}
-        {!privateAgreementUrl && !sendEnabled && sendReason && <span id="agreement-send-reason" className="sr-only">{sendReason}</span>}
+        {flowStep === 3 && !sent && !signed && <button type="button" onClick={() => void sendAgreementEmail()} disabled={!sendEnabled} aria-describedby={!sendEnabled && sendReason ? "agreement-send-reason" : undefined} title={!sendEnabled ? sendReason : undefined} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-xs font-extrabold text-[#170d14] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35">{busy ? "Working…" : "Send Agreement"}</button>}
+        {flowStep === 3 && sent && <span className="rounded-lg border border-[#FD52AF]/30 px-4 py-2.5 text-xs font-bold text-[#ff9bcd]">Sent</span>}
+        {flowStep === 3 && !privateAgreementUrl && !sendEnabled && sendReason && <span id="agreement-send-reason" className="sr-only">{sendReason}</span>}
       </footer>
     </section>
   </div>;
