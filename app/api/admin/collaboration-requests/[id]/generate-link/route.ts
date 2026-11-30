@@ -58,6 +58,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (update.error || !update.data) return NextResponse.json({ error: "Could not generate a private link for the approved contract." }, { status: 500 });
 
   await db.from("collaboration_request_events").insert({ request_id: id, event: "agreement_link_generated", details: { actor: auth.user.email, version: row.agreement_version, expires_at: expiresAt, sent: false } });
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/+$/, "");
+  const base = "https://chxndler.world";
   return NextResponse.json({ ok: true, version: row.agreement_version, agreement_status: row.agreement_status, expiresAt, reviewUrl: `${base}/collab/agreement/${accessToken}` });
 }

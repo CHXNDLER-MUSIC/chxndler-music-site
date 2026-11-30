@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await request.json().catch(() => ({}));
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const db = getSupabaseAdmin();
-  const { data: row, error } = await db.from("collaboration_requests").select("id,song_id,invite_id,artist_name,email,status,agreement_status,agreement_type,agreement_terms,agreement_version,agreement_approved_at,agreement_approved_version,agreement_sent_at,agreement_access_token_hash,agreement_template_id,agreement_template_version,agreement_path,songs(title)").eq("id", id).maybeSingle();
+  const { data: row, error } = await db.from("collaboration_requests").select("id,song_id,invite_id,artist_name,email,status,agreement_status,agreement_type,agreement_terms,agreement_version,agreement_approved_at,agreement_approved_version,agreement_sent_at,agreement_access_token_hash,agreement_template_id,agreement_template_version,agreement_path,admin_signed_at,admin_signature,songs(title)").eq("id", id).maybeSingle();
   if (error) { console.error("[admin/collaboration-send-agreement] lookup failed", { id, code: error.code, message: error.message }); return NextResponse.json({ error: "Unable to look up this collaboration request. Refresh the request and try again." }, { status: 500 }); }
   if (!row) return NextResponse.json({ error: `Request ${id} was not found in collaboration_requests. Refresh the list to confirm it is still available.` }, { status: 404 });
   if (["signed", "sent", "awaiting_signature", "offer_sent"].includes(String(row.agreement_status)) || row.status === "signed") return NextResponse.json({ error: "This agreement has already been sent or signed." }, { status: 409 });
@@ -46,7 +46,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const accessToken = randomBytes(32).toString("base64url");
   const accessTokenHash = createHash("sha256").update(accessToken).digest("hex");
   const accessExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/+$/, "");
+  const base = "https://chxndler.world";
   const reviewUrl = `${base}/collab/agreement/${accessToken}`;
   let lockQuery = db.from("collaboration_requests").update({ agreement_access_token_hash: accessTokenHash, agreement_access_expires_at: accessExpiresAt, agreement_access_version: row.agreement_version, agreement_approved_at: new Date().toISOString(), agreement_approved_by: auth.user.email || "admin", agreement_approved_version: row.agreement_version, ...(row.status === "approved" || row.status === "agreement_pending" ? {} : { status: "approved", reviewed_at: new Date().toISOString() }), updated_at: new Date().toISOString() }).eq("id", id).eq("agreement_version", row.agreement_version).is("agreement_sent_at", null);
   lockQuery = row.agreement_access_token_hash ? lockQuery.eq("agreement_access_token_hash", row.agreement_access_token_hash) : lockQuery.is("agreement_access_token_hash", null);
@@ -66,9 +66,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const version = row.agreement_version || 1;
   const sentAt = new Date().toISOString();
-  const update = await db.from("collaboration_requests").update({ agreement_status: "awaiting_signature", agreement_sent_at: sentAt, updated_at: sentAt }).eq("id", id).eq("agreement_version", version).eq("agreement_approved_version", version).eq("agreement_access_token_hash", accessTokenHash).is("agreement_sent_at", null).select("id").maybeSingle();
+  const adminSignedAt = row.admin_signed_at || sentAt;
+  let finalizeQuery = db.from("collaboration_requests").update({ agreement_status: "awaiting_signature", agreement_sent_at: sentAt, admin_signed_at: adminSignedAt, admin_signature: row.admin_signature || "Chandler Pierce · CHXNDLER signature asset", updated_at: sentAt }).eq("id", id).eq("agreement_version", version).eq("agreement_approved_version", version).eq("agreement_access_token_hash", accessTokenHash).is("agreement_sent_at", null);
+  finalizeQuery = row.admin_signed_at ? finalizeQuery.eq("admin_signed_at", row.admin_signed_at) : finalizeQuery.is("admin_signed_at", null);
+  const update = await finalizeQuery.select("id").maybeSingle();
   if (update.error || !update.data) return NextResponse.json({ error: `Email ${messageId} was accepted, but the request status could not be saved for version ${version}. Review the request before retrying.` }, { status: 500 });
+  if (!row.admin_signed_at) await db.from("collaboration_request_events").insert({ request_id: id, event: "admin_signed_online", details: { signer: auth.user.email, version, signed_at: sentAt, consent: true, signed_with_agreement_send: true } });
   await db.from("collaboration_request_events").insert({ request_id: id, event: "agreement_awaiting_signature", details: { actor: auth.user.email, messageId, version, request_auto_approved: row.status !== "approved" && row.status !== "agreement_pending" } });
   await db.from("collaboration_agreement_versions").update({ agreement_status: "sent" }).eq("request_id", id).eq("version", version);
-  return NextResponse.json({ ok: true, messageId, agreement_status: "awaiting_signature", version, reviewUrl });
+  return NextResponse.json({ ok: true, messageId, agreement_status: "awaiting_signature", admin_signed_at: adminSignedAt, version, reviewUrl });
 }
