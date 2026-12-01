@@ -10,6 +10,7 @@ import type { ArtistRelease } from "@/components/brand-pitch/artistRelease";
 import { getSongBySlug } from "@/lib/songs-consolidated";
 import { getCollabInviteSession } from "@/lib/collabAccess";
 import CollabAccessGate from "@/components/collab/CollabAccessGate";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -213,9 +214,12 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
   }
 }
 
-export default async function CollabPage() {
+export default async function CollabPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const inviteSession = await getCollabInviteSession();
-  if (!inviteSession) return <CollabAccessGate />;
+  const params = await searchParams;
+  const next = typeof params.next === "string" && params.next.startsWith("/collab/workspace") && !params.next.startsWith("//") ? params.next : "/collab";
+  if (!inviteSession) return <CollabAccessGate returnTo={next} />;
+  if (next !== "/collab") redirect(next);
   let musicVideos: Array<{ id: string; song_id: string; public_concept: string; public_status: string; songs?: { title: string; slug: string } }> = [];
   try {
     const { data } = await getSupabaseAdmin().from("music_video_projects")

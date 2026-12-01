@@ -44,10 +44,13 @@ test("feature deliverables do not require WAV stems by default", () => {
   assert.doesNotMatch(terms.vocal_deliverables, /WAV|stems/i);
 });
 
-test("version 7 uses the approved five sections and exact master ownership terms", () => {
+test("version 8 uses the approved sections, delivery and termination terms, and exact master ownership terms", () => {
   const terms = { ...createAgreementDraft({ type: "singer_feature", request, invite }), flat_fee: 0, payment_direction: "none", master_royalty: 8, songwriting_status: "performance_only", recording_arrangement: "chxndler_session", music_video_participation: "not_interested" };
   const text = agreementText("singer_feature", terms);
-  for (const title of ["01 · Contribution", "02 · Compensation & Songwriting", "03 · Recording & Release", "04 · Creative Use & Credits", "05 · General Terms"]) assert.ok(text.includes(title));
+  for (const title of ["01 · Contribution", "02 · Compensation & Songwriting", "03 · Recording & Release", "04 · Creative Use & Credits", "05 · Delivery, Approval & Termination", "06 · General Terms"]) assert.ok(text.includes(title));
+  assert.match(text, /The collaborator agrees to deliver their contribution by the agreed delivery deadline\. CHXNDLER retains final creative approval and may request revisions or agree to extend the deadline\./);
+  assert.match(text, /CHXNDLER may terminate this agreement at any time before release, at its discretion, by written notice to the collaborator\./);
+  assert.match(text, /Upon termination, the collaborator's contribution will not be used, and their conditional recording royalty allocation will return to CHXNDLER\. Any earned compensation, existing songwriting rights and nonwaivable statutory rights remain unaffected\./);
   assert.match(text, /The collaboration details, compensation, royalty splits, ownership and credits outlined above form part of this agreement\./);
   assert.match(text, /The collaborator hereby assigns their copyright interest in the master recording to CHXNDLER, excluding songwriting ownership and nonwaivable statutory rights\./);
   assert.match(text, /CHXNDLER retains exclusive master ownership and control over editing, distribution, promotion, licensing and release, subject to applicable composition rights\./);
@@ -56,11 +59,18 @@ test("version 7 uses the approved five sections and exact master ownership terms
   assert.doesNotMatch(text, /AI voice cloning|90 days|payment threshold|disputes|within 30 days|cancellation/i);
 });
 
-test("v7 signed summary includes both legal names and complete independent splits", () => {
+test("v8 signed summary includes both legal names and complete independent splits", () => {
   const terms = { ...createAgreementDraft({ type: "singer_feature", request, invite }), flat_fee: 0, payment_direction: "none", master_royalty: 20, master_participants: [{ name: "Guest Writer LLC", legal_name: "G. Writer", share: 5 }], songwriting_status: "co_writer", writer_splits: [{ name: "Chandler Pierce", stage_name: "CHXNDLER", share: 70, chxndler: true }, { name: "Ari Ness", stage_name: "ARINES", share: 20, collaborator: true }, { name: "Gina Writer", stage_name: "GINA", share: 10 }] };
   const text = agreementText("singer_feature", terms);
   assert.match(text, /RECORDING ROYALTY SPLITS[\s\S]*CHXNDLER \(Chandler Pierce\): 75%[\s\S]*ARINES \(Ari Ness\): 20%[\s\S]*Guest Writer LLC \(G\. Writer\): 5%/);
   assert.match(text, /SONGWRITING OWNERSHIP SPLITS[\s\S]*CHXNDLER \(Chandler Pierce\): 70%[\s\S]*ARINES \(Ari Ness\): 20%[\s\S]*GINA \(Gina Writer\): 10%/);
+});
+
+test("version 7 signed agreements retain their original general terms", () => {
+  const draft = createAgreementDraft({ type: "singer_feature", request, invite });
+  const text = agreementText("singer_feature", { ...draft, template_version: 7, master_owner: "CHXNDLER" });
+  assert.match(text, /05 · General Terms/);
+  assert.doesNotMatch(text, /Delivery, Approval & Termination|conditional recording royalty allocation/);
 });
 
 test("compensation split presentation uses artist names while signed text retains legal names", () => {

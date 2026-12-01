@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
-export default function CollabAccessGate() {
+export default function CollabAccessGate({ returnTo = "/collab" }: { returnTo?: string }) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [artistName, setArtistName] = useState("");
@@ -21,7 +21,7 @@ export default function CollabAccessGate() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "We couldn't verify your collaboration access.");
-      window.location.assign("/collab");
+      window.location.assign(returnTo);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "We couldn't verify your collaboration access.");
     } finally {

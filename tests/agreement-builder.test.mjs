@@ -94,7 +94,7 @@ test("canonical agreement order, arrangement details, and no unrelated admin con
   assert.doesNotMatch(text, /Add a vocal feature and harmonies|Internal admin/i);
 });
 
-test("unresolved values stay pending and v7 uses the standard royalty split without a separate sync input", () => {
+test("unresolved values stay pending and v8 uses the standard royalty split without a separate sync input", () => {
   const pending = createAgreementDraft({ type: "singer_feature", request });
   const view = agreementPresentation("singer_feature", pending);
   assert.deepEqual(view.compensation.map(item => item.value), ["$0", "Pending", "Pending"]);

@@ -40,8 +40,8 @@ export default function RecordingArrangementSelect({ id, name, value, onChange, 
   }, [open, selectedIndex]);
 
   function select(optionValue: string) {
-    setOpen(false);
     onChange(optionValue);
+    setOpen(false);
     triggerRef.current?.focus();
   }
 

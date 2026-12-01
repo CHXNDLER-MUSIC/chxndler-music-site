@@ -33,9 +33,11 @@ export default function CollaborationOutreachTab({ songId = "", requestId = "" }
   const [agreementOpen, setAgreementOpen] = useState(false);
   const [agreementBusy, setAgreementBusy] = useState(false);
   const [agreementNotice, setAgreementNotice] = useState("");
+  const [agreementCopyLink, setAgreementCopyLink] = useState("");
+  const [agreementLinkBusy, setAgreementLinkBusy] = useState(false);
 
   const openRequest = useCallback(async (id: string, preserve = false) => {
-    if (!preserve) { setSelectedRequest(null); setRequestLoading(true); }
+    if (!preserve) { setSelectedRequest(null); setRequestLoading(true); setAgreementCopyLink(""); }
     const response = await fetch(`/api/admin/collaboration-requests?id=${encodeURIComponent(id)}`, { cache: "no-store" });
     const result = await response.json();
     if (response.ok) {
@@ -49,6 +51,7 @@ export default function CollaborationOutreachTab({ songId = "", requestId = "" }
     setSelectedRequest(null);
     setRequestLoading(false);
     setAgreementOpen(false);
+    setAgreementCopyLink("");
     const params = new URLSearchParams(window.location.search);
     if (params.has("request")) {
       params.delete("request");
@@ -71,6 +74,19 @@ export default function CollaborationOutreachTab({ songId = "", requestId = "" }
       void load();
     } catch (error) { setAgreementNotice(error instanceof Error ? error.message : "Unable to update request."); }
     finally { setAgreementBusy(false); }
+  }
+
+  async function refreshAgreementLink() {
+    if (!selectedRequest?.id) return;
+    setAgreementLinkBusy(true); setAgreementNotice("Creating a fresh private link…");
+    try {
+      const response = await fetch(`/api/admin/collaboration-requests/${selectedRequest.id}/generate-link`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshSentLink: true }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to create a copyable link.");
+      setAgreementCopyLink(String(result.reviewUrl || ""));
+      setAgreementNotice("A new link is ready. Any previous agreement link has been replaced.");
+    } catch (error) { setAgreementNotice(error instanceof Error ? error.message : "Unable to create a copyable link."); }
+    finally { setAgreementLinkBusy(false); }
   }
 
 
@@ -136,6 +152,7 @@ export default function CollaborationOutreachTab({ songId = "", requestId = "" }
         {[ ["First name", selectedRequest.first_name], ["Last name", selectedRequest.last_name], ["Artist name", selectedRequest.artist_name], ["Contribution", selectedRequest.contribution_type], ["Recording arrangement", selectedRequest.recording_arrangement === "chxndler_session" ? "Recording with CHXNDLER" : selectedRequest.recording_arrangement === "independent" ? "Recording independently" : selectedRequest.recording_arrangement === "other" ? "Another agreed arrangement" : null], ["Music video participation", selectedRequest.music_video_participation === "interested" ? "Interested" : selectedRequest.music_video_participation === "not_interested" ? "Not interested" : null], ["Song", selectedRequest.songs?.title || "Original song idea"], ["Status", selectedRequest.status?.replaceAll("_", " ")], ["Submitted", selectedRequest.submitted_at ? new Date(selectedRequest.submitted_at).toLocaleString() : "—"], ["Email", selectedRequest.email], ["Instagram / Music profile", selectedRequest.profile_link || "Not provided"], ["Phone", selectedRequest.phone], ["Project", selectedRequest.project_status?.replaceAll("_", " ") || "Requested"] ].filter(([, value]) => value).map(([label, value]) => <div key={label}><p className="text-xs text-white/40">{label}</p><p className="mt-1 break-words text-sm text-white/85">{value}</p></div>)}
         <div><p className="text-xs text-white/40">Agreement</p><button type="button" aria-expanded={agreementOpen} onClick={() => { setAgreementOpen(value => !value); setAgreementNotice(""); }} className="mt-1 text-left text-sm font-semibold text-[#ff80c4] underline decoration-[#ff80c4]/40 underline-offset-4 hover:text-white">{agreementStatusLabel(selectedRequest.agreement_status)}</button></div>
       </div>
+      {["awaiting_signature", "offer_sent", "sent"].includes(String(selectedRequest.agreement_status)) && !selectedRequest.collaborator_signed_at && <div className="mt-4 rounded-xl border border-[#FD52AF]/20 bg-[#FD52AF]/[.04] p-3"><p className="text-xs font-semibold text-white/75">Private agreement link</p>{agreementCopyLink ? <div className="mt-2 flex flex-wrap gap-2"><input aria-label="Private agreement link" readOnly value={agreementCopyLink} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/35 px-3 py-2 text-xs text-white/80"/><button type="button" onClick={() => void navigator.clipboard.writeText(agreementCopyLink).then(() => setAgreementNotice("Agreement link copied."))} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/75">Copy Link</button></div> : <div className="mt-2 flex flex-wrap items-center gap-3"><button type="button" disabled={agreementLinkBusy} onClick={() => void refreshAgreementLink()} className="rounded-lg border border-[#FD52AF]/35 px-3 py-2 text-xs font-semibold text-[#ff9bcd] disabled:opacity-50">{agreementLinkBusy ? "Generating…" : "Generate Copy Link"}</button><span className="text-[11px] text-white/45">Generates a replacement link; any previous link will stop working.</span></div>}</div>}
       <div className="mt-5"><p className="text-xs text-white/40">Your idea</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-white/80">{selectedRequest.message || "No idea provided."}</p></div>
       {selectedRequest.events?.filter((event: any) => event.event === "agreement_changes_requested").slice(-1).map((event: any) => <div key={event.id} className="mt-4 rounded-xl border border-[#FD52AF]/25 bg-[#FD52AF]/[.05] p-3"><p className="text-xs font-bold text-[#ff9dcd]">Collaborator requested agreement changes · {new Date(event.created_at).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-white/75">{event.details?.note || "No note included."}</p></div>)}
       <label className="mt-4 block text-xs text-white/55">Request review status<select value={requestReviewStatus(selectedRequest)} disabled={agreementBusy || requestReviewStatus(selectedRequest) === "signed"} onChange={event => void updateRequestStatus(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#101014] px-3 py-2.5 text-sm text-white">{reviewStatuses.map(status => <option key={status} value={status}>{status[0].toUpperCase() + status.slice(1)}</option>)}</select></label>

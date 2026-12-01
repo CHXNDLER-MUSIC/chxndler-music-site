@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateCollaborationSubmission, canMarkAgreementSigned, isConfiguredAdmin, canTransitionCollaborationStatus, isValidCollaborationInvite } from "../lib/collaborationRules.mjs";
+import { validateCollaborationSubmission, canMarkAgreementSigned, canReleaseConditionalRoyalty, isConfiguredAdmin, canTransitionCollaborationStatus, isValidCollaborationInvite } from "../lib/collaborationRules.mjs";
 
 const valid = { songId: "song-id", inviteId: "123e4567-e89b-12d3-a456-426614174001", submissionKey: "123e4567-e89b-12d3-a456-426614174000", termsVersion: "2026-11-18-v1", artistName: "Artist", email: "artist@example.com", contributionType: "Songwriting", acknowledged: true };
 
@@ -20,6 +20,13 @@ test("an agreement cannot be marked signed without a verified stored document", 
   assert.equal(canMarkAgreementSigned({ signedVerified: true, agreementPath: "", verifiedDocumentExists: true }), false);
   assert.equal(canMarkAgreementSigned({ signedVerified: true, agreementPath: "private/file.pdf", verifiedDocumentExists: false }), false);
   assert.equal(canMarkAgreementSigned({ signedVerified: true, agreementPath: "private/file.pdf", verifiedDocumentExists: true }), true);
+});
+
+test("conditional recording royalties release only under a signed pre-release version 8 agreement", () => {
+  assert.equal(canReleaseConditionalRoyalty({ agreementStatus: "signed", signedTemplateVersion: 8, songReleased: false }), true);
+  assert.equal(canReleaseConditionalRoyalty({ agreementStatus: "signed", signedTemplateVersion: 7, songReleased: false }), false);
+  assert.equal(canReleaseConditionalRoyalty({ agreementStatus: "awaiting_signature", signedTemplateVersion: 8, songReleased: false }), false);
+  assert.equal(canReleaseConditionalRoyalty({ agreementStatus: "signed", signedTemplateVersion: 8, songReleased: true }), false);
 });
 
 test("admin email matching is case-insensitive and denies missing configuration", () => {
