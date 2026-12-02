@@ -26,7 +26,6 @@ const COVER_OVERRIDES: Record<string, string> = {
   // card visible until their individual covers are added.
   // Bump the URL so browsers that cached the earlier COPYCAT artwork reload it.
   copycat: "/covers/COPYCAT.png?v=2",
-  "three-cheers-for-five-years": "/covers/CHXNDLER.webp",
 };
 
 /** A song's cover art path: overrides, then the static song data, then
