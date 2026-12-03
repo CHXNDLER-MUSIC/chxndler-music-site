@@ -16,11 +16,10 @@ function date(value?: string | null) { return value ? new Date(value).toLocaleDa
 function titleCase(value: string) { return (value || "").replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase()); }
 function formatBytes(size: number) { return size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`; }
 
-function AudioPlayer({ src, hasDemo, notes, onTime, onDuration, seekTo, onSelection, onPoint, onMarkerClick }: { src: string | null; hasDemo: boolean; notes: Note[]; onTime: (value: number) => void; onDuration: (value: number) => void; seekTo: number | null; onSelection: (selection: Selection) => void; onPoint: (value: number) => void; onMarkerClick: (id: string) => void }) {
-  const element = useRef<HTMLDivElement>(null), player = useRef<any>(null), regions = useRef<any>(null), selectedRegion = useRef<any>(null), loopState = useRef(false);
-  const [playing, setPlaying] = useState(false), [time, setTime] = useState(0), [duration, setTotal] = useState(0), [volume, setVolume] = useState(.85), [speed, setSpeed] = useState(1), [loop, setLoop] = useState(false), [loadError, setLoadError] = useState(false);
+function AudioPlayer({ src, hasDemo, notes, onTime, onDuration, seekTo, selection, onSelection, onMarkerClick }: { src: string | null; hasDemo: boolean; notes: Note[]; onTime: (value: number) => void; onDuration: (value: number) => void; seekTo: number | null; selection: Selection; onSelection: (selection: Selection) => void; onMarkerClick: (id: string) => void }) {
+  const element = useRef<HTMLDivElement>(null), waveform = useRef<HTMLDivElement>(null), player = useRef<any>(null), regions = useRef<any>(null), gesture = useRef<{ mode: "point" | "new" | "start" | "end" | "move"; pointerX: number; start: number; end: number; moved: boolean } | null>(null);
+  const [playing, setPlaying] = useState(false), [time, setTime] = useState(0), [duration, setTotal] = useState(0), [volume, setVolume] = useState(.85), [loadError, setLoadError] = useState(false);
   const categoryColor = (note: Note) => CATEGORIES.find(tag => tag.name === (note.categories?.[0] || note.category))?.color || "#94A3B8";
-  loopState.current = loop;
   useEffect(() => {
     if (!element.current || !src) return;
     let alive = true;
@@ -31,38 +30,74 @@ function AudioPlayer({ src, hasDemo, notes, onTime, onDuration, seekTo, onSelect
       const wave: any = WaveSurfer.create({ container: element.current, height: 112, barWidth: 2, barGap: 2, barRadius: 2, waveColor: "rgba(255,255,255,.24)", progressColor: "#FD52AF", cursorColor: "#fff", cursorWidth: 2, normalize: true, dragToSeek: true, url: src });
       player.current = wave;
       const plugin = wave.registerPlugin(Regions.create()); regions.current = plugin;
-      plugin.enableDragSelection({ color: "rgba(253,82,175,.24)", minLength: .25 });
-      wave.on("ready", () => { if (alive) { setLoadError(false); setTotal(wave.getDuration()); onDuration(wave.getDuration()); wave.setVolume(volume); wave.setPlaybackRate(speed); } });
+      wave.on("ready", () => { if (alive) { setLoadError(false); setTotal(wave.getDuration()); onDuration(wave.getDuration()); wave.setVolume(volume); } });
       wave.on("error", () => alive && setLoadError(true));
-      wave.on("timeupdate", (value: number) => { if (!alive) return; setTime(value); onTime(value); if (loopState.current && selectedRegion.current && value >= selectedRegion.current.end) wave.setTime(selectedRegion.current.start); });
+      wave.on("timeupdate", (value: number) => { if (!alive) return; setTime(value); onTime(value); });
       wave.on("play", () => alive && setPlaying(true)); wave.on("pause", () => alive && setPlaying(false));
-      wave.on("click", (progress: number) => { const point = Math.max(0, Math.min(1, progress)) * wave.getDuration(); onPoint(point); onSelection(null); });
-      plugin.on("region-created", (region: any) => { if (!String(region.id).startsWith("feedback-")) { if (selectedRegion.current && selectedRegion.current.id !== region.id) selectedRegion.current.remove(); selectedRegion.current = region; onSelection({ start: region.start, end: region.end }); } });
-      plugin.on("region-updated", (region: any) => { if (!String(region.id).startsWith("feedback-")) { selectedRegion.current = region; onSelection({ start: region.start, end: region.end }); } });
-      plugin.on("region-clicked", (region: any, event: MouseEvent) => { event.stopPropagation(); if (String(region.id).startsWith("feedback-")) onMarkerClick(String(region.id).slice(9)); else wave.setTime(region.start); });
+      plugin.on("region-clicked", (region: any, event: MouseEvent) => { event.stopPropagation(); if (String(region.id).startsWith("feedback-")) onMarkerClick(String(region.id).slice(9)); });
       notes.forEach(note => { if (note.start_seconds == null) return; const end = note.end_seconds == null ? Math.min(wave.getDuration() || Number(note.start_seconds) + .2, Number(note.start_seconds) + .2) : Number(note.end_seconds); plugin.addRegion({ id: `feedback-${note.id}`, start: Number(note.start_seconds), end: Math.max(Number(note.start_seconds) + .05, end), color: note.status === "resolved" ? "rgba(255,255,255,.12)" : `${categoryColor(note)}80`, drag: false, resize: false }); });
     })().catch(error => { console.error("[collab-player] WaveSurfer failed", error); if (alive) setLoadError(true); });
-    return () => { alive = false; player.current?.destroy(); player.current = null; regions.current = null; selectedRegion.current = null; };
+    return () => { alive = false; player.current?.destroy(); player.current = null; regions.current = null; };
   }, [src]);
   useEffect(() => { const plugin = regions.current; if (!plugin) return; for (const region of plugin.getRegions()) if (String(region.id).startsWith("feedback-")) region.remove(); notes.forEach(note => { if (note.start_seconds == null) return; const end = note.end_seconds == null ? Math.min(duration || Number(note.start_seconds) + .2, Number(note.start_seconds) + .2) : Number(note.end_seconds); plugin.addRegion({ id: `feedback-${note.id}`, start: Number(note.start_seconds), end: Math.max(Number(note.start_seconds) + .05, end), color: note.status === "resolved" ? "rgba(255,255,255,.12)" : `${categoryColor(note)}80`, drag: false, resize: false }); }); }, [notes, duration]);
   useEffect(() => { if (seekTo != null && player.current && Number.isFinite(seekTo)) player.current.setTime(Math.min(seekTo, duration || seekTo)); }, [seekTo, duration]);
   useEffect(() => { player.current?.setVolume(volume); }, [volume]);
+  const pointerTime = (event: React.PointerEvent) => { const rect = waveform.current?.getBoundingClientRect(); if (!rect || !duration) return 0; return Math.max(0, Math.min(duration, ((event.clientX - rect.left) / rect.width) * duration)); };
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!src || !duration) return;
+    const marker = (event.target as HTMLElement).closest<HTMLElement>(".wavesurfer-region[id^='feedback-']");
+    if (marker?.id) { event.preventDefault(); event.stopPropagation(); onMarkerClick(marker.id.slice(9)); return; }
+    event.preventDefault(); event.stopPropagation();
+    const at = pointerTime(event), rect = waveform.current?.getBoundingClientRect(); if (!rect) return;
+    const threshold = Math.max(.012, duration * (14 / rect.width));
+    let mode: "point" | "new" | "start" | "end" | "move" = selection ? "new" : "point";
+    if (selection) {
+      const hasRange = selection.end - selection.start > .04;
+      if (hasRange && Math.abs(at - selection.start) <= threshold) mode = "start";
+      else if (hasRange && Math.abs(at - selection.end) <= threshold) mode = "end";
+      else if (!hasRange && Math.abs(at - selection.start) <= threshold) mode = "point";
+      else if (hasRange && at > selection.start + threshold && at < selection.end - threshold) mode = "move";
+    }
+    gesture.current = { mode, pointerX: event.clientX, start: selection?.start ?? at, end: selection?.end ?? at, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if (mode === "point") onSelection({ start: at, end: at });
+    if (mode === "new") onSelection({ start: at, end: at });
+  };
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const active = gesture.current; if (!active) return;
+    event.preventDefault(); event.stopPropagation();
+    const at = pointerTime(event), threshold = 4;
+    if (Math.abs(event.clientX - active.pointerX) >= threshold) active.moved = true;
+    if (!active.moved) return;
+    if (active.mode === "start") onSelection({ start: Math.min(at, active.end - .05), end: active.end });
+    else if (active.mode === "end") onSelection({ start: active.start, end: Math.max(at, active.start + .05) });
+    else if (active.mode === "move") { const delta = at - pointerTime({ clientX: active.pointerX } as React.PointerEvent); const length = active.end - active.start; const start = Math.max(0, Math.min(duration - length, active.start + delta)); onSelection({ start, end: start + length }); }
+    else { const anchor = pointerTime({ clientX: active.pointerX } as React.PointerEvent); onSelection({ start: Math.min(anchor, at), end: Math.max(anchor, at) }); }
+  };
+  const finishPointer = (event: React.PointerEvent<HTMLDivElement>) => { if (!gesture.current) return; event.preventDefault(); event.stopPropagation(); gesture.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); };
+  const left = selection && duration ? (selection.start / duration) * 100 : null, right = selection && duration && selection.end - selection.start > .04 ? (selection.end / duration) * 100 : null;
   return <div className={`${classes.panel} px-4 py-3 sm:px-5`}>
-    {src ? <div ref={element} className="min-h-28 w-full cursor-crosshair" aria-label="Audio waveform. Click to comment at a timestamp or drag to select a range." /> : <div className="grid min-h-28 place-items-center text-sm text-white/45">{hasDemo ? "Audio is unavailable for this version. Ask CHXNDLER to upload it again." : "No demo audio has been shared yet."}</div>}
+    {src ? <div ref={waveform} className="relative touch-none select-none" onPointerDownCapture={handlePointerDown} onPointerMoveCapture={handlePointerMove} onPointerUpCapture={finishPointer} onPointerCancelCapture={finishPointer}>
+      <div ref={element} className="min-h-28 w-full" aria-label="Audio waveform" />
+      {selection && duration > 0 && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
+        {left != null && right != null && <div className="absolute bottom-0 top-0 bg-[#FD52AF]/15" style={{ left: `${left}%`, width: `${Math.max(0, right - left)}%` }} />}
+        {left != null && <><div className="absolute bottom-0 top-0 w-px bg-[#FD52AF] shadow-[0_0_5px_rgba(253,82,175,.45)]" style={{ left: `${left}%` }} /><div className="absolute top-0 h-full w-7 -translate-x-1/2 cursor-ew-resize" style={{ left: `${left}%`, pointerEvents: "auto" }} data-boundary="start" /><span className="absolute top-0 -translate-x-1/2 rounded bg-black/85 px-1.5 py-0.5 font-mono text-[10px] text-pink-200" style={{ left: `${left}%` }}>{clock(selection.start)}</span></>}
+        {right != null && <><div className="absolute bottom-0 top-0 w-px bg-[#FD52AF] shadow-[0_0_5px_rgba(253,82,175,.45)]" style={{ left: `${right}%` }} /><div className="absolute top-0 h-full w-7 -translate-x-1/2 cursor-ew-resize" style={{ left: `${right}%`, pointerEvents: "auto" }} data-boundary="end" /><span className="absolute top-0 -translate-x-1/2 rounded bg-black/85 px-1.5 py-0.5 font-mono text-[10px] text-pink-200" style={{ left: `${right}%` }}>{clock(selection.end)}</span></>}
+      </div>}
+    </div> : <div className="grid min-h-28 place-items-center text-sm text-white/45">{hasDemo ? "Audio is unavailable for this version. Ask CHXNDLER to upload it again." : "No demo audio has been shared yet."}</div>}
+    {src && <p className="mt-1 text-[11px] text-white/40">{selection && selection.end - selection.start > .04 ? "Drag the pink lines to adjust your selection." : "Click to select a moment, or drag to select a section."}</p>}
     {loadError && src && <p role="alert" className="mt-2 text-sm text-amber-200">This audio could not be loaded. Refresh or ask CHXNDLER to upload it again.</p>}
     <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-3">
       <button type="button" disabled={!src || loadError} aria-label={playing ? "Pause" : "Play"} onClick={() => player.current?.playPause()} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#FD52AF] text-base font-bold text-black disabled:opacity-40">{playing ? "Ⅱ" : "▶"}</button>
       <span className="min-w-[5.5rem] font-mono text-xs text-white/65">{clock(time)} <span className="text-white/30">/</span> {clock(duration)}</span>
-      <button type="button" title="Loop selected range" aria-pressed={loop} onClick={() => setLoop(value => !value)} className={`rounded-md px-2 py-1 text-xs ${loop ? "bg-[#FD52AF]/20 text-pink-200" : "text-white/45 hover:text-white"}`}>Loop range</button>
-      <div className="ml-auto flex gap-1">{[.75, 1, 1.25, 1.5].map(value => <button key={value} type="button" onClick={() => { setSpeed(value); player.current?.setPlaybackRate(value); }} className={`rounded px-1.5 py-1 text-xs ${speed === value ? "text-pink-200" : "text-white/40"}`}>{value}×</button>)}</div>
-      <label className="flex items-center gap-2 text-xs text-white/40"><span className="sr-only">Volume</span><span aria-hidden="true">◖</span><input aria-label="Volume" type="range" min="0" max="1" step=".01" value={volume} onChange={event => setVolume(Number(event.target.value))} className="w-16 accent-[#FD52AF]" /></label>
+      <label className="ml-auto flex items-center gap-2 text-xs text-white/40"><span className="sr-only">Volume</span><span aria-hidden="true">◖</span><input aria-label="Volume" type="range" min="0" max="1" step=".01" value={volume} onChange={event => setVolume(Number(event.target.value))} className="w-16 accent-[#FD52AF]" /></label>
     </div>
   </div>;
 }
 
 export default function CollaborationWorkspace({ requestId, admin, embedded = false, onClose }: { requestId: string; admin: boolean; embedded?: boolean; onClose?: () => void }) {
   const [tab] = useState<Tab>("Demo & Feedback"), [data, setData] = useState<any>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const [versionId, setVersionId] = useState(""), [currentTime, setCurrentTime] = useState(0), [pointTime, setPointTime] = useState(0), [duration, setDuration] = useState(0), [seekTo, setSeekTo] = useState<number | null>(null), [selection, setSelection] = useState<Selection>(null);
+  const [versionId, setVersionId] = useState(""), [currentTime, setCurrentTime] = useState(0), [duration, setDuration] = useState(0), [seekTo, setSeekTo] = useState<number | null>(null), [selection, setSelection] = useState<Selection>(null);
   const [categories, setCategories] = useState<string[]>(["General"]), [scope, setScope] = useState("moment"), [comment, setComment] = useState(""), [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [editingNotes, setEditingNotes] = useState<Record<string, boolean>>({}), [editDrafts, setEditDrafts] = useState<Record<string, string>>({});
   const [filterCategory, setFilterCategory] = useState("All"), [filterStatus, setFilterStatus] = useState("All"), [sortBy, setSortBy] = useState<"newest" | "timestamp">("timestamp");
@@ -93,7 +128,7 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to load this workspace."); }
   }, [requestId, versionId]);
   useEffect(() => { void load(); }, []);
-  useEffect(() => { try { const saved = localStorage.getItem(`collab-draft-${requestId}`); if (saved) { const draft = JSON.parse(saved); setComment(draft.comment || ""); setCategories(draft.categories?.length ? draft.categories : ["General"]); setScope(draft.scope || "moment"); setSelection(draft.selection || null); } } catch {} }, [requestId]);
+  useEffect(() => { try { const saved = localStorage.getItem(`collab-draft-${requestId}`); if (saved) { const draft = JSON.parse(saved); const restored = draft.selection || null; setComment(draft.comment || ""); setCategories(draft.categories?.length ? draft.categories : ["General"]); setScope(draft.scope === "song" ? "song" : restored && restored.end - restored.start > .04 ? "section" : "moment"); setSelection(restored); } } catch {} }, [requestId]);
   useEffect(() => { try { localStorage.setItem(`collab-draft-${requestId}`, JSON.stringify({ comment, categories, scope, selection })); } catch {} }, [requestId, comment, categories, scope, selection]);
   useEffect(() => { if (!currentDemo || !admin) return; const saved = currentDemo.status === "draft" && Array.isArray(currentDemo.draft_resolution_selections) ? currentDemo.draft_resolution_selections : []; setResolutionIds(saved.map((item: any) => item.feedback_id)); setResolutionNotes(Object.fromEntries(saved.map((item: any) => [item.feedback_id, item.description || ""]))); setResolutionTimes(Object.fromEntries(saved.map((item: any) => [item.feedback_id, { start: item.start_seconds ?? "", end: item.end_seconds ?? "" }]))); }, [currentDemo?.id, admin]);
   useEffect(() => { if (versionId) void load(versionId); }, [versionId]);
@@ -142,11 +177,11 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
   const statusLabel = (value: string) => titleCase(value || "in_progress");
   const threadNotes = useMemo(() => notes.filter(note => (filterStatus === "All" || note.status === filterStatus.toLowerCase()) && (filterCategory === "All" || (note.categories || [note.category]).includes(filterCategory))).sort((a, b) => sortBy === "newest" ? Date.parse(b.created_at) - Date.parse(a.created_at) : (a.start_seconds ?? -1) - (b.start_seconds ?? -1)), [notes, filterStatus, filterCategory, sortBy]);
 
-  const focusThread = (note: Note) => { setVersionId(note.demo_version_id); setSeekTo(note.start_seconds); setPointTime(note.start_seconds || 0); setScope(note.scope === "song" ? "song" : note.end_seconds != null ? "section" : "moment"); setSelection(note.end_seconds == null || note.start_seconds == null ? null : { start: Number(note.start_seconds), end: Number(note.end_seconds) }); };
+  const focusThread = (note: Note) => { setVersionId(note.demo_version_id); setSeekTo(note.start_seconds); setScope(note.scope === "song" ? "song" : note.end_seconds != null ? "section" : "moment"); setSelection(note.start_seconds == null ? null : { start: Number(note.start_seconds), end: Number(note.end_seconds ?? note.start_seconds) }); };
   const categoriesFor = (note: Note) => note.categories?.length ? note.categories : [note.category || "General"];
   const comments = (data?.feedback || []) as Note[];
 
-  return <main style={{ backgroundColor: embedded ? "#09090d" : "#08080b", color: "#fff", isolation: "isolate" }} className={embedded ? "min-h-full w-full min-w-0 rounded-2xl border border-white/[.08] p-3 text-white sm:p-5" : "min-h-screen px-3 py-5 text-white sm:px-6 sm:py-8"}>
+  return <main style={{ backgroundColor: "#000", backgroundImage: "none", color: "#fff", isolation: "isolate" }} className={embedded ? "min-h-full w-full min-w-0 rounded-2xl border border-white/[.08] p-3 text-white sm:p-5" : "min-h-screen px-3 py-5 text-white sm:px-6 sm:py-8"}>
     <div className={embedded ? "w-full min-w-0" : "mx-auto w-full max-w-[1440px]"}>
       <header className="flex flex-wrap items-center gap-3 border-b border-white/[.08] pb-4">
         {embedded && onClose && <button type="button" aria-label="Back to request" onClick={onClose} className="mr-1 rounded-full p-2 text-white/50 hover:bg-white/10 hover:text-white">←</button>}
@@ -161,9 +196,8 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
       </header>
 
       {error && <div role="alert" className="mt-3 flex items-start justify-between gap-3 rounded-xl border border-[#FD52AF]/25 bg-[#FD52AF]/[.07] px-4 py-3 text-sm text-pink-100"><span>{error}</span><button type="button" aria-label="Dismiss" onClick={() => setError("")} className="text-white/50">×</button></div>}
-      {data?.workspace?.agreement_status === "awaiting_signature" && <button type="button" onClick={showAgreement} className="mt-3 w-full rounded-xl border border-amber-200/15 bg-amber-200/[.04] px-4 py-2 text-left text-xs text-amber-100/80">Agreement action needed <span className="ml-2 underline">Review agreement</span></button>}
       {data?.workspace?.status === "terminated" && !admin ? <p className="mt-8 rounded-xl border border-white/10 p-5 text-sm text-white/60">This collaboration workspace is no longer available. Contact CHXNDLER if you need help accessing your agreement.</p> : <>
-        {currentDemo && <div className="relative mt-4 flex flex-wrap items-center gap-2"><span className="text-[10px] font-semibold uppercase tracking-[.16em] text-white/35">Version</span><div className="relative"><button type="button" aria-expanded={versionMenuOpen} onClick={() => setVersionMenuOpen(value => !value)} className="flex items-center gap-3 rounded-full border border-white/10 bg-white/[.035] px-3.5 py-2 text-sm font-semibold text-white/85 hover:border-white/20">V{currentDemo.version}{currentDemo.version === data?.demos?.[0]?.version && currentDemo.status === "shared" && <span className="text-[10px] font-medium uppercase tracking-wider text-[#FD52AF]">Latest</span>}<span className="text-xs text-white/40">⌄</span></button>{versionMenuOpen && <div className="absolute left-0 top-full z-20 mt-2 min-w-64 overflow-hidden rounded-xl border border-white/10 bg-[#15151b] p-1 shadow-2xl">{(data?.demos || []).map((demo: any) => <button key={demo.id} type="button" onClick={() => { if (demo.id !== currentDemo.id) { setVersionId(demo.id); setSeekTo(null); setCurrentTime(0); setPointTime(0); setScope(comment ? "song" : "moment"); setSelection(null); } setVersionMenuOpen(false); }} className={`block w-full rounded-lg px-3 py-2.5 text-left hover:bg-white/[.06] ${demo.id === currentDemo.id ? "bg-white/[.06]" : ""}`}><span className="text-sm font-semibold">V{demo.version}</span><span className="ml-2 text-xs text-white/45">{demo.version === data?.demos?.[0]?.version && demo.status === "shared" ? "Latest" : demo.notes || "Original demo"}</span>{admin && demo.status === "draft" && <span className="ml-2 rounded-full bg-amber-300/10 px-2 py-0.5 text-[10px] text-amber-200">Draft</span>}<span className="mt-0.5 block text-[10px] text-white/35">{date(demo.uploaded_at)} · {demo.uploaded_by}</span></button>)}</div>}</div><span className="text-xs text-white/40">{date(currentDemo.uploaded_at)}{currentDemo.notes ? ` · ${currentDemo.notes}` : ""}</span></div>}
+        {currentDemo && <div className="relative mt-4 flex flex-wrap items-center gap-2"><span className="text-[10px] font-semibold uppercase tracking-[.16em] text-white/35">Version</span><div className="relative"><button type="button" aria-expanded={versionMenuOpen} onClick={() => setVersionMenuOpen(value => !value)} className="flex items-center gap-3 rounded-full border border-white/10 bg-white/[.035] px-3.5 py-2 text-sm font-semibold text-white/85 hover:border-white/20">V{currentDemo.version}{currentDemo.version === data?.demos?.[0]?.version && currentDemo.status === "shared" && <span className="text-[10px] font-medium uppercase tracking-wider text-[#FD52AF]">Latest</span>}<span className="text-xs text-white/40">⌄</span></button>{versionMenuOpen && <div className="absolute left-0 top-full z-20 mt-2 min-w-64 overflow-hidden rounded-xl border border-white/10 bg-[#15151b] p-1 shadow-2xl">{(data?.demos || []).map((demo: any) => <button key={demo.id} type="button" onClick={() => { if (demo.id !== currentDemo.id) { setVersionId(demo.id); setSeekTo(null); setCurrentTime(0); setScope(comment ? "song" : "moment"); setSelection(null); } setVersionMenuOpen(false); }} className={`block w-full rounded-lg px-3 py-2.5 text-left hover:bg-white/[.06] ${demo.id === currentDemo.id ? "bg-white/[.06]" : ""}`}><span className="text-sm font-semibold">V{demo.version}</span><span className="ml-2 text-xs text-white/45">{demo.version === data?.demos?.[0]?.version && demo.status === "shared" ? "Latest" : demo.notes || "Original demo"}</span>{admin && demo.status === "draft" && <span className="ml-2 rounded-full bg-amber-300/10 px-2 py-0.5 text-[10px] text-amber-200">Draft</span>}<span className="mt-0.5 block text-[10px] text-white/35">{date(demo.uploaded_at)} · {demo.uploaded_by}</span></button>)}</div>}</div><span className="text-xs text-white/40">{date(currentDemo.uploaded_at)}{currentDemo.notes ? ` · ${currentDemo.notes}` : ""}</span></div>}
 
         {revisionItems.length > 0 && currentDemo && <section className={`${classes.panel} mt-3 overflow-hidden`}><button type="button" onClick={() => setSummaryOpen(value => !value)} aria-expanded={summaryOpen} className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left"><span><b className="text-sm">What’s new in V{currentDemo.version}</b><span className="ml-3 text-xs text-white/45">{revisionItems.length} comments resolved</span></span><span className="text-xs text-pink-300">{summaryOpen ? "Hide" : "View changes"}</span></button>{summaryOpen && <div className="border-t border-white/[.08] px-4 py-3">{revisionItems.map((item: any) => { const note = item.collab_feedback; return <button type="button" key={item.id} onClick={() => { const found = notes.find(entry => entry.id === item.feedback_id); if (found) focusThread(found); }} className="flex w-full items-start gap-2 py-1.5 text-left text-sm text-white/75"><span className="text-emerald-300">✓</span><span>{item.change_description || `Resolved: ${note?.comment || "Feedback item"}`}</span></button>; })}{currentDemo.notes && <p className="mt-2 text-xs text-white/45">Version notes: {currentDemo.notes}</p>}</div>}</section>}
 
