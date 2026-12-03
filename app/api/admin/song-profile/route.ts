@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { songCoverPath } from "@/lib/songCover";
+import { canonicalSongMeaningKey } from "@/lib/songMeanings";
 
 async function gate() {
   const auth = await getApiUser();
@@ -81,9 +82,9 @@ export async function PATCH(request: Request) {
   const body = await request.json();
   if (typeof body.songId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.songId) || (body.meaning !== undefined && typeof body.meaning !== "string") || (body.links !== undefined && (!body.links || typeof body.links !== "object"))) return NextResponse.json({ error: "A song profile update is required." }, { status: 400 });
   const db = getSupabaseAdmin();
-  const { data: song } = await db.from("songs").select("id,title,metadata_provenance").eq("id", body.songId).single();
+  const { data: song } = await db.from("songs").select("id,title,slug,metadata_provenance").eq("id", body.songId).single();
   if (!song) return NextResponse.json({ error: "Song not found." }, { status: 404 });
-  const metadataKeys = ["meaning", "category", "submit_hub", "genre", "sub_genre", "sub_genre_2", "lyrics", "musical_key", "practice_notes"] as const;
+  const metadataKeys = ["category", "submit_hub", "genre", "sub_genre", "sub_genre_2", "lyrics", "musical_key", "practice_notes"] as const;
   const metadata: Record<string, string | number | null> = {};
   for (const key of metadataKeys) {
     if (body[key] === undefined) continue;
@@ -116,11 +117,18 @@ export async function PATCH(request: Request) {
     if (error) return NextResponse.json({ error: "Unable to save song details. Apply the song catalog metadata migration." }, { status: 503 });
   }
   if (typeof body.meaning === "string") {
-    const { data: records, error: findError } = await db.from("song_outreach_status").select("id").ilike("song", song.title);
-    if (findError) return NextResponse.json({ error: "Apply the song outreach migration before saving song meaning." }, { status: 503 });
+    const { data: siblings, error: siblingsError } = await db.from("songs").select("id,title,slug");
+    if (siblingsError) return NextResponse.json({ error: "Unable to find song versions to update." }, { status: 503 });
+    const canonicalKey = canonicalSongMeaningKey(song.title);
+    const versionIds = (siblings || []).filter(item => canonicalSongMeaningKey(String(item.title || "")) === canonicalKey).map(item => item.id);
     const meaning = body.meaning.trim().slice(0, 12000);
+    const { error: meaningError } = await db.from("songs").update({ meaning }).in("id", versionIds.length ? versionIds : [song.id]);
+    if (meaningError) return NextResponse.json({ error: "Unable to save song meaning across its versions." }, { status: 500 });
+    const versionTitles = (siblings || []).filter(item => versionIds.includes(item.id)).map(item => String(item.title || "")).filter(Boolean);
+    const { data: records, error: findError } = await db.from("song_outreach_status").select("id").in("song", versionTitles);
+    if (findError) return NextResponse.json({ error: "Apply the song outreach migration before saving song meaning." }, { status: 503 });
     if (records?.length) {
-      const { error } = await db.from("song_outreach_status").update({ meaning_of_song: meaning, updated_at: new Date().toISOString() }).ilike("song", song.title);
+      const { error } = await db.from("song_outreach_status").update({ meaning_of_song: meaning, updated_at: new Date().toISOString() }).in("song", versionTitles);
       if (error) return NextResponse.json({ error: "Unable to save song meaning." }, { status: 500 });
     } else {
       const { error } = await db.from("song_outreach_status").insert({ song: song.title.toUpperCase(), category: "BLOGS & PRESS", meaning_of_song: meaning });

@@ -2,13 +2,13 @@ import CollabGallery from "@/components/collab/CollabGallery";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { songCoverPath } from "@/lib/songCover";
 import { songReleaseDate } from "@/lib/songReleaseDates";
+import { canonicalSongMeaning } from "@/lib/songMeanings";
 import { resolveSongLinks } from "@/lib/chxndlerLinks";
 import { toYouTubeEmbed } from "@/lib/youtube";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
 import { youtubeSkyFor } from "@/lib/sky-youtube";
 import { releaseAudioSrc } from "@/components/brand-pitch/artistRelease";
 import type { ArtistRelease } from "@/components/brand-pitch/artistRelease";
-import { getSongBySlug } from "@/lib/songs-consolidated";
 import { getCollabInviteSession } from "@/lib/collabAccess";
 import CollabAccessGate from "@/components/collab/CollabAccessGate";
 import { AUDIO_ASSETS_BY_SLUG } from "@/data/audioAssets";
@@ -123,7 +123,10 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
         const musicVideoUrl = rawString(row.youtube_music_video_url) || projectVideos.get(String(row.id)) || catalogVideos.get(normalizeTitle(title)) || "";
         const hasVideo = !!musicVideoUrl;
         const savedOpportunities = Array.isArray(row.collaboration_opportunities) ? row.collaboration_opportunities : (Array.isArray(row.collab_interests) ? row.collab_interests.map((value: string) => /video/i.test(value) ? "video" : /remix/i.test(value) ? "remix" : /feature|vocal/i.test(value) ? "feature" : "").filter(Boolean) : []);
-        const readyForCollab = row.ready_for_collab === true || row.collaboration_enabled === true;
+        // SOMEBODY TOO remains in CHXNDLER's unreleased catalog, but is not
+        // currently accepting collaboration requests regardless of stale DB flags.
+        const collaborationOpen = slug !== "somebody-too";
+        const readyForCollab = collaborationOpen && (row.ready_for_collab === true || row.collaboration_enabled === true);
         const opportunities: NonNullable<ArtistRelease["collaborationOpportunities"]> = [];
         if (readyForCollab) opportunities.push("remix");
         // Some videos are already recorded but are not published yet. Those
@@ -139,7 +142,7 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
           release: {
             slug,
             databaseId: String(row.id),
-            collaborationEnabled: true,
+            collaborationEnabled: collaborationOpen,
             readyForCollab,
             collaborationInterests: Array.isArray(row.collab_interests) ? row.collab_interests : [],
             audioStatus: row.audio_status || (released ? "Released" : "Demo"),
@@ -151,15 +154,10 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
             releaseDate: songReleaseDate(title, released, typeof row.release_date === "string" ? row.release_date : null),
             title,
             oneLiner: (() => {
-              const meaning = typeof row.meaning === "string" ? row.meaning.trim() : "";
-              if (meaning) {
-                const firstSentence = meaning.split(/(?<=[.!?])\s+/)[0] || meaning;
-                return firstSentence.length > 180 ? `${firstSentence.slice(0, 177).trimEnd()}…` : firstSentence;
-              }
-              const subtitle = getSongBySlug(slug)?.subtitle;
-              if (subtitle && !subtitle.startsWith("Channel ")) return subtitle;
-              if (slug === "somebody-too") return "A reminder that you deserve to be somebody’s someone, too.";
-              return slug === "play-house" ? "" : `${title} is ready for its next visual chapter.`;
+              const savedMeaning = typeof row.meaning === "string" ? row.meaning.trim() : "";
+              const canonical = canonicalSongMeaning(title);
+              const isGenerated = /^Title-based estimate:/i.test(savedMeaning) || / is ready for its next visual chapter\.$/i.test(savedMeaning);
+              return canonical && isGenerated ? canonical : savedMeaning || canonical || "";
             })(),
             artist: "CHXNDLER",
             coverArt: songCoverPath(slug, title),

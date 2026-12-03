@@ -167,12 +167,11 @@ export async function POST(request: Request) {
         const ids = Array.isArray(body.requestIds) ? body.requestIds.filter((id: unknown) => typeof id === "string") : [row.id];
         const { data: targets } = await db.from("collaboration_requests").select("id,invite_id,email,artist_name,songs(title)").in("id", ids).eq("song_id", row.song_id).in("status", ["approved", "agreement_pending", "signed", "in_progress", "completed"]).or("workspace_status.is.null,workspace_status.neq.terminated");
         if (!targets?.length) return fail("Select at least one approved collaborator for sharing.");
-        const resolutions = Array.isArray(body.resolutions) ? body.resolutions.filter((item: any) => item && typeof item.feedbackId === "string").map((item: any) => ({ feedback_id: item.feedbackId, description: text(item.description, 1000), start_seconds: item.startSeconds == null ? null : Number(item.startSeconds), end_seconds: item.endSeconds == null ? null : Number(item.endSeconds) })) : [];
-        const { data: published, error: publishError } = await db.rpc("publish_collab_demo_version", { p_demo_id: demo.id, p_request_ids: targets.map((target: any) => target.id), p_resolutions: resolutions, p_actor: actor });
+        const { data: published, error: publishError } = await db.rpc("publish_collab_demo_version", { p_demo_id: demo.id, p_request_ids: targets.map((target: any) => target.id), p_resolutions: [], p_actor: actor });
         if (publishError) return fail("Upload finished, but sharing could not be completed. Your draft is safe; try sharing again.", 500);
         for (const target of targets) {
-          if (!published?.already_shared) await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version, resolved_count: Number(published?.resolved || 0) });
-          try { await notify(target, `${row.song_title || "Song"} — Version ${demo.version} is ready`, `${actor} shared a new version. ${Number(published?.resolved || 0)} feedback items resolved. Listen and continue the discussion in your workspace.`, target.email, `collab-demo-${demo.id}-${target.id}`); } catch {}
+          if (!published?.already_shared) await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version });
+          try { await notify(target, `${row.song_title || "Song"} — Version ${demo.version} is ready`, `${actor} shared a new version. Listen and continue the discussion in your workspace.`, target.email, `collab-demo-${demo.id}-${target.id}`); } catch {}
         }
       } else await log(db, row.id, "admin", actor, "demo_uploaded_draft", { version: demo.version });
       return NextResponse.json({ ok: true, version: demo.version });
@@ -225,7 +224,7 @@ export async function POST(request: Request) {
       const { data: objects } = await db.storage.from(BUCKET).list(folder, { search: objectName, limit: 5 });
       if (!objects?.some((object: any) => object.name === objectName && Number(object.metadata?.size || size) === size)) return fail("The file upload is not complete yet.", 409);
       const { error } = await db.from("collab_shared_files").insert({ id, request_id: row.id, storage_path: path, original_filename: filename, mime_type: mime, file_size: size, description: text(body.description, 1000), uploaded_by_role: role, uploaded_by: actor });
-      if (error) return fail("The file uploaded, but could not be added to Shared Files.", 500);
+      if (error) return fail("The file uploaded, but could not be added to Files.", 500);
       await log(db, row.id, role, actor, "supporting_file_shared", { file_id: id, filename });
       const recipient = role === "admin" ? row.email : ADMIN_EMAIL;
       try { await notify(row, "A supporting file was shared", `${actor} shared ${filename} in your collaboration workspace.`, recipient, `collab-file-${id}`); } catch {}
@@ -262,20 +261,19 @@ export async function POST(request: Request) {
     if (action === "share-demo") {
       if (role !== "admin") return fail("Only CHXNDLER can share a demo.", 403);
       const demoId = text(body.demoId, 80), ids = Array.isArray(body.requestIds) ? body.requestIds.filter((id: unknown) => typeof id === "string") : [row.id];
-      const { data: demo } = await db.from("collab_demo_versions").select("id,song_id,version,status,storage_path,draft_resolution_selections").eq("id", demoId).eq("song_id", row.song_id).maybeSingle();
+      const { data: demo } = await db.from("collab_demo_versions").select("id,song_id,version,status,storage_path").eq("id", demoId).eq("song_id", row.song_id).maybeSingle();
       const { data: targets } = await db.from("collaboration_requests").select("id,invite_id,email,artist_name,songs(title)").in("id", ids).eq("song_id", row.song_id).in("status", ["approved", "agreement_pending", "signed", "in_progress", "completed"]).or("workspace_status.is.null,workspace_status.neq.terminated");
       if (!demo || !targets?.length) return fail("Select an available demo and active collaborator.");
       const parts = demo.storage_path.split("/"), filename = parts.at(-1) || "", folder = parts.slice(0, -1).join("/");
       const { data: objects } = await db.storage.from(BUCKET).list(folder, { search: filename, limit: 10 });
       if (!objects?.some((object: any) => object.name === filename)) return fail("The audio upload is not complete yet.", 409);
-      const resolutions = Array.isArray(demo.draft_resolution_selections) ? demo.draft_resolution_selections : [];
-      const { data: published, error: publishError } = await db.rpc("publish_collab_demo_version", { p_demo_id: demo.id, p_request_ids: targets.map((target: any) => target.id), p_resolutions: resolutions, p_actor: actor });
+      const { data: published, error: publishError } = await db.rpc("publish_collab_demo_version", { p_demo_id: demo.id, p_request_ids: targets.map((target: any) => target.id), p_resolutions: [], p_actor: actor });
       if (publishError) return fail("The version could not be shared. The draft and feedback checklist are safe; try again.", 500);
       for (const target of targets) {
-        if (!published?.already_shared) await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version, resolved_count: Number(published?.resolved || 0) });
-        try { await notify(target, `${target.songs?.title || row.song_title || "Song"} — Version ${demo.version} is ready`, `${actor} shared a new version. ${Number(published?.resolved || 0)} feedback items resolved. Listen and continue the discussion in your workspace.`, target.email, `collab-demo-${demo.id}-${target.id}`); } catch {}
+        if (!published?.already_shared) await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version });
+        try { await notify(target, `${target.songs?.title || row.song_title || "Song"} — Version ${demo.version} is ready`, `${actor} shared a new version. Listen and continue the discussion in your workspace.`, target.email, `collab-demo-${demo.id}-${target.id}`); } catch {}
       }
-      return NextResponse.json({ ok: true, resolved: Number(published?.resolved || 0) });
+      return NextResponse.json({ ok: true, version: demo.version });
     }
     if (action === "unshare-demo") {
       if (role !== "admin") return fail("Only CHXNDLER can change demo sharing.", 403);
@@ -346,7 +344,6 @@ export async function POST(request: Request) {
       const feedbackId = text(body.feedbackId, 80);
       const { data: existing } = await db.from("collab_feedback").select("id,status,author_role,demo_version_id,deleted_at").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
       if (!existing || existing.deleted_at) return fail("Feedback thread not found.", 404);
-      if (status === "resolved" && role !== "admin") return fail("Only CHXNDLER can resolve feedback.", 403);
       const updateValues = status === "resolved" ? { status, resolved_by: actor, resolved_at: new Date().toISOString(), resolution_demo_version_id: null } : { status, resolved_by: null, resolved_at: null, resolution_demo_version_id: null };
       const { error } = await db.from("collab_feedback").update(updateValues).eq("id", feedbackId).eq("request_id", row.id);
       if (error) return fail("Feedback status could not be updated.", 500);

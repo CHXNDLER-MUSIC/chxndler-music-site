@@ -1,5 +1,6 @@
 import { slugify } from "@/lib/slug";
 import { supabaseTrackUrl } from "@/lib/supabaseTrackUrl";
+import { canonicalSongMeaning } from "@/lib/songMeanings";
 
 export type ElementKind = 'WATER' | 'HEART' | 'LIGHTNING' | 'DARKNESS' | 'FIRE' | 'EARTH' | 'AIR';
 
@@ -345,7 +346,7 @@ const MAPPED = RAW.map((t, idx) => {
     // New dual format support
     sources,
     cover,
-    subtitle: tagline ?? `Channel ${idx + 1}`,
+    subtitle: canonicalSongMeaning(t.title) || tagline || `Channel ${idx + 1}`,
     element,
     bg: elementData.bg,
     theme: elementData.theme,
@@ -360,7 +361,10 @@ export const tracks = songs; // For components expecting tracks
 
 export function getSongBySlug(slug: string): Song | undefined {
   const s = String(slug || '').toLowerCase();
-  return songs.find(x => x.slug === s);
+  const song = songs.find(x => x.slug === s);
+  if (!song) return undefined;
+  const meaning = canonicalSongMeaning(song.title) || canonicalSongMeaning(song.slug);
+  return meaning ? { ...song, subtitle: meaning } : song;
 }
 
 export function getNextSongSlug(slug: string): string {

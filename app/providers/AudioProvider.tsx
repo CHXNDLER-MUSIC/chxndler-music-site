@@ -5,6 +5,7 @@ import { supabaseTrackUrl as S } from "@/lib/supabaseTrackUrl";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { bindMediaSession, type MediaSessionBinding, type NowPlaying } from "@/lib/mediaSession";
 import { songCoverPath } from "@/lib/songCover";
+import { canonicalSongMeaning } from "@/lib/songMeanings";
 import { useDailySongProgress, recordSongEndedPlay } from "@/hooks/useDailySongProgress";
 import { getNYDateString } from "@/lib/time";
 
@@ -413,6 +414,12 @@ export const TRACK_INFO: Record<string, TrackInfo> = {
     oneLiner: 'Welcome to the center.'
   }
 };
+
+// Keep the global player aligned with the approved catalog descriptions,
+// including when a track ID is an acoustic or remix variant.
+for (const info of Object.values(TRACK_INFO)) {
+  info.oneLiner = canonicalSongMeaning(info.title) || canonicalSongMeaning(info.id) || info.oneLiner;
+}
 
 export const SFX = {
   WARP: "/audio/warp.mp3",

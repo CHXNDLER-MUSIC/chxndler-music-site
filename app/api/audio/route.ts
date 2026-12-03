@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   // "SOMEBODY TOO v3.mp3"). It identifies the audio revision, not another
   // song, so resolve authorization against the base song title.
   const baseStem = stem.replace(/[\s_-]+v\d+$/i, "");
-  const fileKey = slugify(baseStem.replace(/-(acoustic|instrumental|remix|demo|live|full|full-version)$/i, ""));
+  const fileKey = slugify(baseStem.replace(/[\s_-]*\(?(acoustic|instrumental|remix|demo|live|full|full-version)\)?$/i, ""));
   const titleKey = fileKey.replaceAll("-", " ");
   const { data: song, error } = await db.from("songs").select("id,slug,title,is_released,ready_for_collab")
     .or(`slug.eq.${fileKey},title.ilike.${titleKey}`).limit(1).maybeSingle();
@@ -41,13 +41,14 @@ export async function GET(request: Request) {
   let actualPath = path;
   let { data, error: signedError } = await storage.createSignedUrl(encodeStoragePath(actualPath), 60 * 60);
   if (signedError || !data?.signedUrl) {
-    const requestedVariant = /-instrumental$/i.test(stem) ? "instrumental" : /-(full|full-version)$/i.test(stem) ? "full" : "";
+    const variantOf = (value: string) => /[\s_-]*\(?acoustic\)?$/i.test(value) ? "acoustic" : /-instrumental$/i.test(value) ? "instrumental" : /-(full|full-version)$/i.test(value) ? "full" : "";
+    const requestedVariant = variantOf(stem);
     const expectedKeys = new Set([slugify(song.slug), slugify(song.title)]);
     const matches = (candidatePath: string) => {
       const filename = candidatePath.split("/").pop() || "";
       const candidateStem = filename.replace(/\.[^.]+$/, "").replace(/[\s_-]+v\d+$/i, "");
-      const variant = /-instrumental$/i.test(candidateStem) ? "instrumental" : /-(full|full-version)$/i.test(candidateStem) ? "full" : "";
-      const base = slugify(candidateStem.replace(/-(instrumental|full|full-version)$/i, ""));
+      const variant = variantOf(candidateStem);
+      const base = slugify(candidateStem.replace(/[\s_-]*\(?(acoustic|instrumental|full|full-version)\)?$/i, ""));
       return variant === requestedVariant && expectedKeys.has(base);
     };
     const walk = async (folder = "", depth = 0): Promise<string | null> => {

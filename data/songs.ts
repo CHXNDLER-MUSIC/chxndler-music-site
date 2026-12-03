@@ -1,3 +1,5 @@
+import { canonicalSongMeaning } from "@/lib/songMeanings";
+
 export type Song = {
   id: string;
   title: string;
@@ -32,3 +34,5 @@ export const songs: Song[] = [
   { id: "tidal", title: "Tidal", oneLiner: "Currents pull close.", planet: { radius: 0.65, color: "#3DF5FF", orbitRadius: 4.8, orbitSpeed: 0.27, tilt: 0.18 } },
   { id: "drift", title: "Drift", oneLiner: "Waves of weightless time.", planet: { radius: 0.75, color: "#8BF9FF", orbitRadius: 3.1, orbitSpeed: 0.42, tilt: 0.16 } },
 ];
+
+for (const song of songs) song.oneLiner = canonicalSongMeaning(song.title) || song.oneLiner;

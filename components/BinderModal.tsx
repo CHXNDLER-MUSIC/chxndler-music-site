@@ -14,6 +14,7 @@ import TiltSpinCard from "@/components/TiltSpinCard";
 import TradingCardFace from "@/components/TradingCardFace";
 import { useUserCards } from "@/hooks/useUserCards";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
+import { canonicalSongMeaning } from "@/lib/songMeanings";
 import { useBinderSlots, BinderSlot, TOTAL_SLOTS } from "@/hooks/useBinderSlots";
 import { isValidUuid, fetchStarterCardId } from "@/lib/cardUtils";
 import { CARD_THUMB_IMG_STYLE } from "@/lib/cardStyle";
@@ -542,7 +543,7 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
       'LIGHTNING': 'Lightning is the electric jolt of feeling alive. These tracks buzz. You move fast, crash hard, and maybe regret nothing.',
       'DARKNESS': 'Darkness isn\'t evil — it\'s vulnerability in disguise. These songs explore what\'s not said, what we hide, or what we want but don\'t admit.',
     };
-    return oneLiners[songName] || '';
+    return canonicalSongMeaning(songName) || oneLiners[songName] || '';
   };
   
   const getCardImage = (songName: string, element: string) => {

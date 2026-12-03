@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import HeartverseButton from "@/components/HeartverseButton";
 import { sfx } from "@/lib/sfx";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
+import { canonicalSongMeaning } from "@/lib/songMeanings";
 import { CARD_CORNER_RADIUS, CARD_THUMB_IMG_STYLE } from "@/lib/cardStyle";
 
 type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -153,7 +154,7 @@ export default function BinderButton({ asChild = false, children, onClick, onHov
       'LIGHTNING': 'Lightning is the electric jolt of feeling alive. These tracks buzz. You move fast, crash hard, and maybe regret nothing.',
       'DARKNESS': 'Darkness isn\'t evil — it\'s vulnerability in disguise. These songs explore what\'s not said, what we hide, or what we want but don\'t admit.',
     };
-    return oneLiners[songName] || '';
+    return canonicalSongMeaning(songName) || oneLiners[songName] || '';
   };
   
   const getCardImage = (songName: string, element: string) => {

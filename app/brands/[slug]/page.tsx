@@ -10,7 +10,7 @@ import { resolveSongLinks } from "@/lib/chxndlerLinks";
 import { toYouTubeEmbed } from "@/lib/youtube";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
 import { youtubeSkyFor } from "@/lib/sky-youtube";
-import { getSongBySlug } from "@/lib/songs-consolidated";
+import { canonicalSongMeaning } from "@/lib/songMeanings";
 
 // Private/direct-link creative presentations — always fresh, never indexed.
 export const dynamic = "force-dynamic";
@@ -81,7 +81,7 @@ async function fetchArtistReleases(): Promise<ArtistRelease[]> {
     const [songsRes, cardsRes, videoProjectsRes, youtubeContentRes] = await Promise.all([
       supabase
         .from("songs")
-        .select("id, slug, title, collaboration_enabled, spotify_url, apple_music_url, youtube_music_video_url, sky_video_url")
+        .select("id, slug, title, meaning, collaboration_enabled, spotify_url, apple_music_url, youtube_music_video_url, sky_video_url")
         .eq("is_released", true),
       supabase.from("cards").select("card_name"),
       supabase.from("music_video_projects").select("song_id, workspace"),
@@ -124,8 +124,10 @@ async function fetchArtistReleases(): Promise<ArtistRelease[]> {
           slug,
           title,
           oneLiner: (() => {
-            const subtitle = getSongBySlug(slug)?.subtitle;
-            return subtitle && !subtitle.startsWith("Channel ") ? subtitle : slug === "play-house" ? "" : `${title} is ready for its next visual chapter.`;
+            const meaning = typeof row.meaning === "string" ? row.meaning.trim() : "";
+            const canonical = canonicalSongMeaning(title);
+            const isGenerated = /^Title-based estimate:/i.test(meaning) || / is ready for its next visual chapter\.$/i.test(meaning);
+            return canonical && isGenerated ? canonical : meaning || canonical || "";
           })(),
           databaseId: String(row.id),
           collaborationEnabled: row.collaboration_enabled === true,

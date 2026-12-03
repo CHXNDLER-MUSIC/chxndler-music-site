@@ -45,6 +45,8 @@ type LyricsState = { status: "loading" } | { status: "ready"; text: string } | {
 export default function ArtistReleaseDetail({
   release,
   audioSrcOverride,
+  acousticAudioSrc = null,
+  acousticCoverSrc = null,
   instrumentalSrcOverride = null,
   audioIdOverride,
   lyricsUrlOverride,
@@ -59,6 +61,8 @@ export default function ArtistReleaseDetail({
 }: {
   release: ArtistRelease;
   audioSrcOverride?: string;
+  acousticAudioSrc?: string | null;
+  acousticCoverSrc?: string | null;
   instrumentalSrcOverride?: string | null;
   audioIdOverride?: string;
   lyricsUrlOverride?: string | null;
@@ -83,13 +87,10 @@ export default function ArtistReleaseDetail({
   const [collabInitialMessage, setCollabInitialMessage] = useState("");
   const [collabChoiceNotice, setCollabChoiceNotice] = useState("");
   const [isInstrumental, setIsInstrumental] = useState(false);
+  const [isAcoustic, setIsAcoustic] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   // Latest toggle for the Space shortcut below (its listener is bound once).
   const togglePlaybackRef = useRef(() => {});
-  togglePlaybackRef.current = () => {
-    if (audioSrc) toggle(id, audioSrc, releaseNowPlaying(release));
-  };
-
   // Space plays/pauses the song while this view is open. Left alone when
   // Space already means something: typing, a button/link the user tabbed to
   // (where it presses that control), and when another viewer (the
@@ -115,14 +116,38 @@ export default function ArtistReleaseDetail({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const id = audioIdOverride || releaseAudioId(release.slug);
+  const baseId = audioIdOverride || releaseAudioId(release.slug);
+  const id = isAcoustic ? `${baseId}:acoustic` : baseId;
   const mainAudioSrc = audioSrcOverride !== undefined ? audioSrcOverride : releaseAudioSrc(release.slug);
-  const audioSrc = isInstrumental && instrumentalSrcOverride ? instrumentalSrcOverride : mainAudioSrc;
+  const acousticSrc = isAcoustic ? acousticAudioSrc : null;
+  const audioSrc = acousticSrc || (isInstrumental && instrumentalSrcOverride ? instrumentalSrcOverride : mainAudioSrc);
+  const displayCover = isAcoustic && acousticCoverSrc ? acousticCoverSrc : release.coverArt;
+  const nowPlaying = isAcoustic
+    ? { title: `${release.title} (Acoustic)`, artist: release.artist || "CHXNDLER", artwork: displayCover }
+    : releaseNowPlaying(release);
+  togglePlaybackRef.current = () => {
+    if (audioSrc) toggle(id, audioSrc, nowPlaying);
+  };
   const isActive = activeId === id;
   const isPlaying = isActive && playing;
   const isLoading = isActive && loading;
   const shownTime = isActive ? currentTime : 0;
   const shownDuration = isActive ? duration : 0;
+  const availableAudioVersions = [
+    ...(mainAudioSrc ? [{ key: "electric" as const, label: "Electric" }] : []),
+    ...(acousticAudioSrc && acousticCoverSrc ? [{ key: "acoustic" as const, label: "Acoustic" }] : []),
+  ];
+  const selectAudioVersion = (acoustic: boolean) => {
+    if (acoustic === isAcoustic) return;
+    setIsAcoustic(acoustic);
+    setIsInstrumental(false);
+    const nextId = acoustic ? `${baseId}:acoustic` : baseId;
+    const nextSrc = acoustic ? acousticAudioSrc : mainAudioSrc;
+    const nextCover = acoustic && acousticCoverSrc ? acousticCoverSrc : release.coverArt;
+    if (nextSrc) play(nextId, nextSrc, acoustic
+      ? { title: `${release.title} (Acoustic)`, artist: release.artist || "CHXNDLER", artwork: nextCover }
+      : releaseNowPlaying(release));
+  };
 
   // Same lyrics source the HUD uses (lyrics/<slug>.md via /api/lyrics).
   useEffect(() => {
@@ -171,6 +196,7 @@ export default function ArtistReleaseDetail({
 
   return (
     <div ref={rootRef}>
+      {showSubjectToChangeNote && <p className="mb-3 text-center text-xs font-semibold text-[#ff3ea5]">Lyrics and artwork are subject to change.</p>}
       {/* Cover + title / player / streaming links */}
       <div className="grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center">
         {/* The cover doubles as a play/pause button. */}
@@ -180,7 +206,7 @@ export default function ArtistReleaseDetail({
           onClick={() => {
             if (!audioSrc) return;
             playClick();
-            toggle(id, audioSrc, releaseNowPlaying(release));
+            toggle(id, audioSrc, nowPlaying);
           }}
           onMouseEnter={playHover}
           aria-label={audioSrc ? `${isPlaying ? "Pause" : "Play"} ${release.title}` : `${release.title} cover art`}
@@ -188,7 +214,7 @@ export default function ArtistReleaseDetail({
           style={{ aspectRatio: "1 / 1", boxShadow: `0 0 2.5rem -1rem ${PINK}88`, outlineColor: PINK }}
         >
           <img
-            src={release.coverArt}
+            src={displayCover}
             alt=""
             className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
             data-no-lazy=""
@@ -237,7 +263,7 @@ export default function ArtistReleaseDetail({
               onClick={() => {
                 const nextIsInstrumental = !isInstrumental;
                 setIsInstrumental(nextIsInstrumental);
-                play(id, nextIsInstrumental ? instrumentalSrcOverride || mainAudioSrc : mainAudioSrc, releaseNowPlaying(release));
+                play(id, nextIsInstrumental ? instrumentalSrcOverride || mainAudioSrc : mainAudioSrc, nowPlaying);
               }}
               onMouseEnter={playHover}
               className={`inline-flex min-h-[2.5rem] items-center justify-center rounded-full border px-[1rem] py-[0.55rem] text-[0.6875rem] font-extrabold uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[0.15rem] disabled:cursor-not-allowed disabled:opacity-40 ${isInstrumental ? "border-[#ff3ea5] bg-[#ff3ea5] text-black" : "border-white/20 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white"}`}
@@ -255,18 +281,20 @@ export default function ArtistReleaseDetail({
           <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] text-[#ff3ea5] break-words`} style={{ textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
             {release.title}
           </h3>
-          {(release.oneLiner || release.slug !== "play-house") && <p className="mt-2 max-w-prose text-sm leading-6 text-white/75">{release.oneLiner || `${release.title} is ready for its next visual chapter.`}</p>}
-          {showSubjectToChangeNote && <p className="mt-2 text-xs font-semibold text-[#ff3ea5]">Lyrics and artwork are subject to change.</p>}
+          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className="mt-2 max-w-prose text-sm leading-6 text-white/75">{release.oneLiner}</p>}
+          {availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
+            {availableAudioVersions.map(version => <button key={version.key} type="button" aria-pressed={(version.key === "acoustic") === isAcoustic} onClick={() => selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`rounded-full px-4 py-2 text-xs font-extrabold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${(version.key === "acoustic") === isAcoustic ? "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]" : "text-white/60 hover:text-white"}`}>{version.label}</button>)}
+          </div>}
 
           {/* Player */}
-          <div className="mt-[1.25rem] flex items-center gap-[0.875rem]">
+          <div className="mt-3 flex items-center gap-[0.875rem]">
             <button
               type="button"
               disabled={!audioSrc}
               onClick={() => {
                 if (!audioSrc) return;
                 playClick();
-                toggle(id, audioSrc, releaseNowPlaying(release));
+                toggle(id, audioSrc, nowPlaying);
               }}
               onMouseEnter={playHover}
               aria-label={audioSrc ? `${isPlaying ? "Pause" : "Play"} ${release.title}` : `${release.title} audio coming soon`}
@@ -316,8 +344,8 @@ export default function ArtistReleaseDetail({
         </div>
       </div>
 
-      {collabChoicesOpen && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCollabChoicesOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="collab-options-title" className="w-full max-w-2xl rounded-t-3xl border border-white/10 bg-[#101014] p-5 text-white shadow-2xl sm:rounded-2xl sm:p-7"><div><p className="text-xs font-black uppercase tracking-[.2em] text-[#ff3ea5]">{release.title}</p><h2 id="collab-options-title" className="mt-2 text-2xl font-black">How would you like to collaborate?</h2>{release.videoConcept && release.collaborationOpportunities?.includes("video") && <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">Video vision: {release.videoConcept}</p>}</div><div className="mt-5 grid gap-2 sm:grid-cols-2">{([["feature", "SING / FEATURE", "Sing or rap a verse, or add a vocal feature.", "Vocals / Feature"], ["remix", "REMIX", "Shape the production, arrangement, or a remix.", "Production / Remix"], ["video", "CREATE MUSIC VIDEO", "Pitch a visual treatment or video collaboration.", "Music Video"]] as const).filter(([key]) => key === "remix" || (!release.isReleased && ((key === "feature" && (release.collaborationOpportunities?.includes("feature") || release.readyForCollab)) || (key === "video" && release.collaborationOpportunities?.includes("video"))))).map(([key, label, description, contribution]) => <button key={label} type="button" onClick={() => { setContributionType(contribution); setCollabChoiceNotice(""); }} aria-pressed={contributionType === contribution} className={`rounded-xl border p-4 text-left transition ${contributionType === contribution ? "border-[#ff3ea5] bg-[#ff3ea5]/10" : "border-white/10 bg-white/[.03] hover:border-white/25"}`}><span className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff", backgroundColor: key === "feature" ? "rgba(255,117,186,.12)" : key === "remix" ? "rgba(125,211,252,.12)" : "rgba(196,161,255,.12)" }}><ContributionIcon type={key} /></span><span className="font-bold" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff" }}>{label}</span></span><span className="mt-1 block text-xs leading-5 text-white/60">{description}</span></button>)}</div>{collabChoiceNotice && <p role="status" className="mt-4 rounded-lg border border-[#38B6FF]/25 bg-[#38B6FF]/[.08] p-3 text-sm text-white/80">{collabChoiceNotice}</p>}<div className="mt-5 flex flex-wrap justify-end gap-3"><button type="button" onClick={() => setCollabChoicesOpen(false)} className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/75">Cancel</button><button type="button" disabled={!contributionType} onClick={() => { if (!release.databaseId) { setCollabChoiceNotice("This opportunity is not connected to a song request workspace yet. Your choice has not been sent."); return; } setCollabChoicesOpen(false); setCollabOpen(true); }} className="rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button></div></section></div>}
-      {collabOpen && release.databaseId && <CollabRequestForm songId={release.databaseId} title={release.title} artwork={release.coverArt} invitedName={invitedName} invitedEmail={invitedEmail} initialContributionType={contributionType} initialMessage={collabInitialMessage} close={() => setCollabOpen(false)} />}
+      {collabChoicesOpen && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCollabChoicesOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="collab-options-title" className="w-full max-w-2xl rounded-t-3xl border border-white/10 bg-[#101014] p-5 text-white shadow-2xl sm:rounded-2xl sm:p-7"><div><p className="text-xs font-black uppercase tracking-[.2em] text-[#ff3ea5]">{release.title}{isAcoustic ? " · ACOUSTIC" : " · ELECTRIC"}</p><h2 id="collab-options-title" className="mt-2 text-2xl font-black">How would you like to collaborate?</h2>{release.videoConcept && release.collaborationOpportunities?.includes("video") && <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">Video vision: {release.videoConcept}</p>}</div><div className="mt-5 grid gap-2 sm:grid-cols-2">{([["feature", "SING / FEATURE", "Sing or rap a verse, or add a vocal feature.", "Vocals / Feature"], ["remix", "REMIX", "Shape the production, arrangement, or a remix.", "Production / Remix"], ["video", "CREATE MUSIC VIDEO", "Pitch a visual treatment or video collaboration.", "Music Video"]] as const).filter(([key]) => key === "remix" || (!release.isReleased && ((key === "feature" && (release.collaborationOpportunities?.includes("feature") || release.readyForCollab)) || (key === "video" && release.collaborationOpportunities?.includes("video"))))).map(([key, label, description, contribution]) => <button key={label} type="button" onClick={() => { setContributionType(contribution); setCollabChoiceNotice(""); }} aria-pressed={contributionType === contribution} className={`rounded-xl border p-4 text-left transition ${contributionType === contribution ? "border-[#ff3ea5] bg-[#ff3ea5]/10" : "border-white/10 bg-white/[.03] hover:border-white/25"}`}><span className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff", backgroundColor: key === "feature" ? "rgba(255,117,186,.12)" : key === "remix" ? "rgba(125,211,252,.12)" : "rgba(196,161,255,.12)" }}><ContributionIcon type={key} /></span><span className="font-bold" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff" }}>{label}</span></span><span className="mt-1 block text-xs leading-5 text-white/60">{description}</span></button>)}</div>{collabChoiceNotice && <p role="status" className="mt-4 rounded-lg border border-[#38B6FF]/25 bg-[#38B6FF]/[.08] p-3 text-sm text-white/80">{collabChoiceNotice}</p>}<div className="mt-5 flex flex-wrap justify-end gap-3"><button type="button" onClick={() => setCollabChoicesOpen(false)} className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/75">Cancel</button><button type="button" disabled={!contributionType} onClick={() => { if (!release.databaseId) { setCollabChoiceNotice("This opportunity is not connected to a song request workspace yet. Your choice has not been sent."); return; } setCollabChoicesOpen(false); setCollabOpen(true); }} className="rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button></div></section></div>}
+      {collabOpen && release.databaseId && <CollabRequestForm songId={release.databaseId} title={isAcoustic ? `${release.title} (Acoustic)` : release.title} artwork={displayCover} invitedName={invitedName} invitedEmail={invitedEmail} initialContributionType={contributionType} initialMessage={collabInitialMessage} close={() => setCollabOpen(false)} />}
 
       <div role="tabpanel" className="mt-4 min-h-[9rem] rounded-2xl border border-white/10 bg-black/25 p-4 sm:p-6">
           {detailTab === "lyrics" && (showLyricsSection || lyrics.status !== "missing") && (
