@@ -24,7 +24,8 @@ async function notify(row: any, title: string, message: string, to = row.email, 
 
 async function access(requestId: string, admin: boolean) {
   const db = getSupabaseAdmin();
-  let query = db.from("collaboration_requests").select("id,song_id,invite_id,authorized_person_id,artist_name,email,status,agreement_status,agreement_terms,agreement_type,agreement_version,signed_agreement_path,signed_agreement_version,master_royalty,workspace_status,delivery_deadline_override,songs(title,is_released),collaboration_invites(id,revoked_at,expires_at)").eq("id", requestId);
+  const fields = "id,song_id,invite_id,authorized_person_id,artist_name,email,status,agreement_status,agreement_terms,agreement_type,agreement_version,signed_agreement_path,signed_agreement_version,master_royalty,workspace_status,delivery_deadline_override,songs(title,is_released)";
+  let query = db.from("collaboration_requests").select(admin ? fields : `${fields},collaboration_invites(id,revoked_at,expires_at)`).eq("id", requestId);
   const { data: row, error } = await query.maybeSingle();
   if (error || !row) return { db, row: null, role: null as null | "admin" | "collaborator", error };
   if (admin) return { db, row, role: "admin" as const, error: null };
