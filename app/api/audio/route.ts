@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 // as query separators by the storage endpoint.
 const encodeStoragePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
+
 export async function GET(request: Request) {
   const path = new URL(request.url).searchParams.get("path") || "";
   if (!path || path.length > 500 || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")) {

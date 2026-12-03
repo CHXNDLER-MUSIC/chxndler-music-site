@@ -197,6 +197,10 @@ export const AUDIO_ASSETS_BY_SLUG: Record<string, {
     src: supabaseTrackUrl("SOMEBODY TOO v3.mp3"),
     cover: "/covers/SOMEBODY TOO.webp",
   },
+  "who-taught-you-to-love": {
+    src: supabaseTrackUrl("who-taught-you-to-love.mp3"),
+    cover: "/covers/WHO TAUGHT YOU TO LOVE.webp",
+  },
   // COLORS OF OUR HOME — variants
   "colors-of-our-home": {
     src: supabaseTrackUrl("COLORS-OF-OUR-HOME.opus"),
