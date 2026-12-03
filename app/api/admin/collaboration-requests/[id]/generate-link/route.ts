@@ -66,6 +66,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (update.error || !update.data) return NextResponse.json({ error: "The agreement changed while creating the private link. Refresh and try again." }, { status: 409 });
 
   await db.from("collaboration_request_events").insert({ request_id: id, event: refreshSentLink ? "agreement_link_refreshed" : "agreement_link_generated", details: { actor: auth.user.email, version: row.agreement_version, expires_at: expiresAt, sent: !!row.agreement_sent_at, previous_link_revoked: refreshSentLink } });
-  const base = "https://chxndler.world";
+  const requestOrigin = new URL(request.url).origin;
+  const isLocalOrigin = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(requestOrigin).hostname);
+  const base = isLocalOrigin ? requestOrigin : (process.env.NEXT_PUBLIC_SITE_URL || "https://chxndler.world").replace(/\/$/, "");
   return NextResponse.json({ ok: true, version: row.agreement_version, agreement_status: row.agreement_status, expiresAt, reviewUrl: `${base}/collab/agreement/${accessToken}` });
 }

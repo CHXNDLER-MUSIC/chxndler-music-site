@@ -30,7 +30,7 @@ function TabIcon({ name }: { name: IconName }) {
 
 export default function AdminTabs() {
   const [tab, setTab] = useState<Tab>("overview");
-  const [outreachSection, setOutreachSection] = useState<"pitches" | "templates" | "sync" | "collabs" | "gigs" | "contacts">("pitches");
+  const [outreachSection, setOutreachSection] = useState<"pitches" | "templates" | "sync" | "collabs" | "gigs" | "contacts">("collabs");
   const [outreachSongId, setOutreachSongId] = useState("");
   const [outreachRequestId, setOutreachRequestId] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
@@ -60,9 +60,11 @@ export default function AdminTabs() {
   }, [moreOpen]);
   const choose = (value: Tab) => {
     if (value !== tab) { try { sfx.play("change-channel", 0.3); } catch {} }
+    const nextOutreachSection = value === "outreach" ? "collabs" : outreachSection;
+    if (value === "outreach") setOutreachSection("collabs");
     setTab(value); setMoreOpen(false);
     const params = new URLSearchParams(window.location.search); params.set("view", value);
-    if (value === "outreach") params.set("section", outreachSection); else params.delete("section");
+    if (value === "outreach") params.set("section", nextOutreachSection); else params.delete("section");
     window.history.pushState(null, "", `${window.location.pathname}?${params.toString()}`);
   };
   return <>

@@ -3,7 +3,7 @@ import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth"
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { randomUUID } from "node:crypto";
 
-const keys = ["ownership", "royalties", "credits", "release_rights"] as const;
+const keys = ["contribution", "compensation_songwriting", "recording_release", "creative_credits", "general_terms"] as const;
 export async function GET() {
   const auth = await getApiUser(); if (!auth) return unauthorized(); if (!isAdminUser(auth.user)) return forbidden();
   const { data, error } = await getSupabaseAdmin().from("collaboration_terms").select("version,terms,active,created_at").order("created_at", { ascending: false });
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const auth = await getApiUser(); if (!auth) return unauthorized(); if (!isAdminUser(auth.user)) return forbidden();
   const body = await request.json(), terms: Record<string, string> = {};
   for (const key of keys) {
-    if (typeof body.terms?.[key] !== "string" || !body.terms[key].trim() || body.terms[key].length > 2000) return NextResponse.json({ error: "All four terms are required (maximum 2,000 characters each)." }, { status: 400 });
+    if (typeof body.terms?.[key] !== "string" || !body.terms[key].trim() || body.terms[key].length > 2000) return NextResponse.json({ error: "All five agreement sections are required (maximum 2,000 characters each)." }, { status: 400 });
     terms[key] = body.terms[key].trim();
   }
   const db = getSupabaseAdmin(), version = `collab-${new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14)}-${randomUUID().slice(0, 8)}`;

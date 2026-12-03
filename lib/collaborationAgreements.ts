@@ -389,10 +389,28 @@ export function agreementSections(type: AgreementType, terms: Record<string, any
   // Version 7/8 are specifically the full-master-ownership agreements. Older
   // versions continue to render their original clauses; video services retain
   // their separate agreement template.
-  if (Number(terms.template_version || 0) >= 8 && type !== "videographer" && String(terms.master_owner || "").trim().toUpperCase() === "CHXNDLER") return agreementTermsV8.sections;
-  if (Number(terms.template_version || 0) >= 7 && type !== "videographer" && String(terms.master_owner || "").trim().toUpperCase() === "CHXNDLER") return agreementTermsV7.sections;
+  if (Number(terms.template_version || 0) >= 8 && type !== "videographer" && String(terms.master_owner || "").trim().toUpperCase() === "CHXNDLER") return applyAdminAgreementTerms(agreementTermsV8.sections, terms.admin_template_terms);
+  if (Number(terms.template_version || 0) >= 7 && type !== "videographer" && String(terms.master_owner || "").trim().toUpperCase() === "CHXNDLER") return applyAdminAgreementTerms(agreementTermsV7.sections, terms.admin_template_terms);
   if (Number(terms.template_version || 0) < 5) return agreementSectionsV4(type, terms);
   return agreementSectionsV6(type, terms);
+}
+
+function applyAdminAgreementTerms(sections: Array<{ title: string; body: string }>, customTerms: unknown) {
+  if (!customTerms || typeof customTerms !== "object") return sections;
+  const values = customTerms as Record<string, unknown>;
+  const keysByTitle: Record<string, string> = {
+    "01 · Contribution": "contribution",
+    "02 · Compensation & Songwriting": "compensation_songwriting",
+    "03 · Recording & Release": "recording_release",
+    "04 · Creative Use & Credits": "creative_credits",
+    "05 · General Terms": "general_terms",
+    "06 · General Terms": "general_terms",
+  };
+  return sections.map(section => {
+    const key = keysByTitle[section.title];
+    const value = key ? values[key] : undefined;
+    return typeof value === "string" && value.trim() ? { ...section, body: value.trim() } : section;
+  });
 }
 
 export function agreementPresentation(type: AgreementType, terms: Record<string, any>) {

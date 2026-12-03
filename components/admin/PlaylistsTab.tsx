@@ -38,7 +38,10 @@ export default function PlaylistsTab({ onPractice }: { onPractice?: (song: strin
     const term = search.trim().toLowerCase();
     return [...grouped.values()].filter(campaign => !term || campaign.song.toLowerCase().includes(term) || Object.values(campaign.records).some(row => row?.pitch.toLowerCase().includes(term))).sort((a, b) => a.song.localeCompare(b.song));
   }, [records, search]);
-  const completeCount = records.filter(row => row.complete).length;
+  const playlistRecords = records.filter(row => row.category === "PLAYLIST");
+  const playlistSongCount = new Set(playlistRecords.map(row => row.song)).size;
+  const completedPlaylistCount = playlistRecords.filter(row => row.complete).length;
+  const categoryCounts = categories.map(category => ({ category, count: records.filter(row => row.category === category).length }));
 
   async function openStage(song: string, category: Category) {
     setError(""); setSaved(false);
@@ -83,7 +86,11 @@ export default function PlaylistsTab({ onPractice }: { onPractice?: (song: strin
       <p className="text-xs font-bold uppercase tracking-[.2em] text-[#ff66b4]">Campaigns by song</p>
       <h2 className="mt-1 text-2xl font-black">Song campaign workflow</h2>
       <p className="mt-2 text-sm text-white/55">One campaign per song. Move from practice to playlist pitching, sync, and music video.</p>
-      <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-white/55"><span>{campaigns.length} song campaigns</span><span>{completeCount} outreach steps complete</span><span>{records.length - completeCount} remaining</span></div>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {([["Playlist pitches", playlistRecords.length, "#ff66b4"], ["Songs pitched", playlistSongCount, "#7dd3fc"], ["Completed pitches", completedPlaylistCount, "#86efac"]] as const).map(([label, count, color]) => <div key={label} className="rounded-xl border border-white/10 bg-black/20 px-4 py-3"><p className="text-xs font-semibold" style={{ color }}>{label}</p><p className="mt-1 text-3xl font-black tabular-nums" style={{ color }}>{count}</p></div>)}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2" aria-label="Outreach counts by category">{categoryCounts.map(({ category, count }) => <span key={category} className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-xs text-white/65">{category}: <strong className="text-white">{count}</strong></span>)}</div>
+      <p className="mt-2 text-xs text-white/40">Each song campaign below shows playlist pitch progress by song.</p>
     </header>
 
     <div className="mb-4 flex flex-wrap gap-3">

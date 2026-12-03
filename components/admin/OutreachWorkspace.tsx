@@ -27,7 +27,7 @@ const songTextColor = (title:string) => {
 const blank = { song_id:"", contact_id:"", opportunity_url:"", contact_method:"", record_type:"opportunity", playlist_name:"", platform:"", playlist_genre:"", link:"", category:"Playlists", contact_name:"", organization:"", contact_email:"", pitch:"", sent_at:"", status:"Planned", follow_up_at:"", notes:"", result:"" };
 const inputClass = "mt-1 w-full rounded-lg border border-white/10 bg-[#101014] px-3 py-2.5 text-sm text-white";
 
-export default function OutreachWorkspace({ initialSection = "pitches", onSectionChange, initialSongId = "", requestId = "" }: { initialSection?: Section; onSectionChange?: (section:Section) => void; initialSongId?: string; requestId?: string }) {
+export default function OutreachWorkspace({ initialSection = "collabs", onSectionChange, initialSongId = "", requestId = "" }: { initialSection?: Section; onSectionChange?: (section:Section) => void; initialSongId?: string; requestId?: string }) {
   const [section, setSection] = useState<Section>(initialSongId && initialSection === "gigs" ? "pitches" : initialSection);
   const [rows, setRows] = useState<Row[]>([]), [songs, setSongs] = useState<Array<{id:string;title:string}>>([]), [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true), [error, setError] = useState(""), [query, setQuery] = useState(""), [statusFilter, setStatusFilter] = useState("All statuses"), [categoryFilter, setCategoryFilter] = useState("All categories");

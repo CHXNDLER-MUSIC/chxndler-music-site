@@ -24,9 +24,16 @@ async function notify(row: any, title: string, message: string, to = row.email, 
 
 async function access(requestId: string, admin: boolean) {
   const db = getSupabaseAdmin();
-  const fields = "id,song_id,invite_id,authorized_person_id,artist_name,email,status,agreement_status,agreement_terms,agreement_type,agreement_version,signed_agreement_path,signed_agreement_version,master_royalty,workspace_status,delivery_deadline_override,songs(title,is_released)";
-  let query = db.from("collaboration_requests").select(admin ? fields : `${fields},collaboration_invites(id,revoked_at,expires_at)`).eq("id", requestId);
-  const { data: row, error } = await query.maybeSingle();
+  const fields = "id,song_id,invite_id,artist_name,email,status,agreement_status,agreement_terms,agreement_type,agreement_version,signed_agreement_path,signed_agreement_version,master_royalty,workspace_status,delivery_deadline_override,songs(title,is_released)";
+  const inviteFields = `${fields},authorized_person_id,collaboration_invites(id,revoked_at,expires_at)`;
+  let result = await db.from("collaboration_requests").select(admin ? fields : inviteFields).eq("id", requestId).maybeSingle();
+  // Older deployments have invite sessions but predate authorized-person
+  // access. Keep invite-linked workspaces usable there; admin access does not
+  // need this optional column at all.
+  if (!admin && result.error?.message.includes("authorized_person_id")) {
+    result = await db.from("collaboration_requests").select(`${fields},collaboration_invites(id,revoked_at,expires_at)`).eq("id", requestId).maybeSingle();
+  }
+  const { data: row, error } = result;
   if (error || !row) return { db, row: null, role: null as null | "admin" | "collaborator", error };
   if (admin) return { db, row, role: "admin" as const, error: null };
   const invite = await getCollabInviteSession();
@@ -72,7 +79,7 @@ export async function GET(request: Request) {
   }
   const [{ data: allDemos, error: demoError }, { data: contributions }, { data: activities }, { data: extensions }] = await Promise.all([
     ctx.role === "admin"
-      ? db.from("collab_demo_versions").select("id,song_id,version,storage_path,original_filename,mime_type,file_size,notes,status,allow_download,uploaded_by,uploaded_at,shared_at").eq("song_id", row.song_id).order("version", { ascending: false })
+      ? db.from("collab_demo_versions").select("id,song_id,version,storage_path,original_filename,mime_type,file_size,notes,status,allow_download,uploaded_by,uploaded_at,shared_at,draft_resolution_selections").eq("song_id", row.song_id).order("version", { ascending: false })
       : db.from("collab_demo_versions").select("id,song_id,version,storage_path,original_filename,mime_type,file_size,notes,status,allow_download,uploaded_by,uploaded_at,shared_at,collab_demo_shares!inner(request_id)").eq("song_id", row.song_id).eq("status", "shared").eq("collab_demo_shares.request_id", row.id).order("version", { ascending: false }),
     db.from("collab_contribution_versions").select("id,version,storage_path,original_filename,mime_type,file_size,notes,uploaded_by_role,uploaded_by,review_status,review_instructions,reviewed_by,reviewed_at,created_at").eq("request_id", row.id).order("version", { ascending: false }),
     db.from("collab_workspace_activity").select("id,actor_role,actor_name,event_type,details,created_at").eq("request_id", row.id).order("created_at", { ascending: false }).limit(100),
@@ -95,9 +102,16 @@ export async function GET(request: Request) {
     ]);
     return { ...item, file_url: signed?.signedUrl || null, download_url: download?.signedUrl || null };
   }));
+  const { data: sharedFiles } = await db.from("collab_shared_files").select("id,storage_path,original_filename,mime_type,file_size,description,uploaded_by_role,uploaded_by,created_at").eq("request_id", row.id).order("created_at", { ascending: false });
+  const sharedFileRows = await Promise.all((sharedFiles || []).map(async (item: any) => {
+    const { data: signed } = await db.storage.from(BUCKET).createSignedUrl(item.storage_path, 60 * 10);
+    return { ...item, file_url: signed?.signedUrl || null };
+  }));
   const selectedVersion = new URL(request.url).searchParams.get("version") || demos[0]?.id;
-  const [{ data: feedback }, agreement] = await Promise.all([
-    selectedVersion ? db.from("collab_feedback").select("*,collab_feedback_replies(*)").eq("request_id", row.id).eq("demo_version_id", selectedVersion).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+  const visibleDemoIds = demos.map((demo: any) => demo.id);
+  const [{ data: feedback }, { data: revisionItems }, agreement] = await Promise.all([
+    visibleDemoIds.length ? db.from("collab_feedback").select("*,collab_feedback_replies(*),collab_demo_versions(version)").eq("request_id", row.id).in("demo_version_id", visibleDemoIds).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+    visibleDemoIds.length ? db.from("collab_demo_revision_items").select("id,demo_version_id,feedback_id,change_description,collab_feedback(id,comment,category,scope,start_seconds,end_seconds,demo_version_id),collab_demo_versions!inner(version)").in("demo_version_id", visibleDemoIds) : Promise.resolve({ data: [] }),
     tab === "agreement" ? (async () => {
       const { data: signed } = row.signed_agreement_path ? await db.storage.from(AGREEMENT_BUCKET).createSignedUrl(row.signed_agreement_path, 60 * 5, { download: `CHXNDLER-Collaboration-Agreement-v${row.signed_agreement_version || row.agreement_version}.pdf` }) : { data: null };
       return { type: row.agreement_type, status: row.agreement_status, version: row.agreement_version, terms: row.agreement_terms || {}, signed_agreement_url: signed?.signedUrl || null };
@@ -107,7 +121,7 @@ export async function GET(request: Request) {
   const derivedStatus = row.workspace_status || (row.agreement_status === "awaiting_signature" ? "awaiting_signature" : row.status === "completed" ? "completed" : row.status === "signed" || row.status === "in_progress" ? "in_progress" : "awaiting_review");
   const song = Array.isArray(row.songs) ? row.songs[0] : row.songs;
   const { data: collaborators } = ctx.role === "admin" ? await db.from("collaboration_requests").select("id,artist_name,email,workspace_status").eq("song_id", row.song_id).in("status", ["approved", "agreement_pending", "signed", "in_progress", "completed"]).or("workspace_status.is.null,workspace_status.neq.terminated").order("submitted_at", { ascending: true }) : { data: null };
-  return NextResponse.json({ workspace: { id: row.id, song_id: row.song_id, song_title: song?.title || "Collaboration", artist_name: row.artist_name, collaborator_email: ctx.role === "admin" ? row.email : undefined, role: ctx.role, status: derivedStatus, deadline: currentDeadline, overdue: currentDeadline ? currentDeadline < new Date().toISOString().slice(0, 10) : false }, demos, contributions: contributionRows, feedback: feedback || [], activity: activities || [], extensions: extensions || [], ...(collaborators ? { collaborators } : {}), ...(agreement ? { agreement } : {}) });
+  return NextResponse.json({ workspace: { id: row.id, song_id: row.song_id, song_title: song?.title || "Collaboration", artist_name: row.artist_name, collaborator_email: ctx.role === "admin" ? row.email : undefined, role: ctx.role, status: derivedStatus, deadline: currentDeadline, overdue: currentDeadline ? currentDeadline < new Date().toISOString().slice(0, 10) : false }, demos, contributions: contributionRows, shared_files: sharedFileRows, feedback: feedback || [], revision_items: revisionItems || [], activity: activities || [], extensions: extensions || [], ...(collaborators ? { collaborators } : {}), ...(agreement ? { agreement } : {}) });
 }
 
 export async function POST(request: Request) {
@@ -149,12 +163,23 @@ export async function POST(request: Request) {
         const ids = Array.isArray(body.requestIds) ? body.requestIds.filter((id: unknown) => typeof id === "string") : [row.id];
         const { data: targets } = await db.from("collaboration_requests").select("id,invite_id,email,artist_name,songs(title)").in("id", ids).eq("song_id", row.song_id).in("status", ["approved", "agreement_pending", "signed", "in_progress", "completed"]).or("workspace_status.is.null,workspace_status.neq.terminated");
         if (!targets?.length) return fail("Select at least one approved collaborator for sharing.");
-        const sharing = await db.from("collab_demo_shares").upsert(targets.map((target: any) => ({ demo_version_id: demo.id, request_id: target.id, invite_id: target.invite_id })), { onConflict: "demo_version_id,request_id" });
-        if (sharing.error) return fail("Upload finished, but demo sharing could not be saved.", 500);
-        await db.from("collab_demo_versions").update({ status: "shared", shared_at: new Date().toISOString() }).eq("id", demo.id);
-        for (const target of targets) { await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version }); try { await notify(target, `New demo V${demo.version} shared`, "A new song demo is ready to hear.", target.email, `collab-demo-${demo.id}-${target.id}`); } catch {} }
+        const resolutions = Array.isArray(body.resolutions) ? body.resolutions.filter((item: any) => item && typeof item.feedbackId === "string").map((item: any) => ({ feedback_id: item.feedbackId, description: text(item.description, 1000) })) : [];
+        const { data: published, error: publishError } = await db.rpc("publish_collab_demo_version", { p_demo_id: demo.id, p_request_ids: targets.map((target: any) => target.id), p_resolutions: resolutions, p_actor: actor });
+        if (publishError) return fail("Upload finished, but sharing could not be completed. Your draft is safe; try sharing again.", 500);
+        if (!published?.already_shared) for (const target of targets) {
+          await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version, resolved_count: Number(published?.resolved || 0) });
+          try { await notify(target, `${row.song_title || "Song"} — Version ${demo.version} is ready`, `${actor} shared a new version. ${Number(published?.resolved || 0)} feedback items resolved. Listen and continue the discussion in your workspace.`, target.email, `collab-demo-${demo.id}-${target.id}`); } catch {}
+        }
       } else await log(db, row.id, "admin", actor, "demo_uploaded_draft", { version: demo.version });
       return NextResponse.json({ ok: true, version: demo.version });
+    }
+    if (action === "save-draft-checklist") {
+      if (role !== "admin") return fail("Only CHXNDLER can edit a private draft.", 403);
+      const demoId = text(body.demoId, 80);
+      const selections = Array.isArray(body.resolutions) ? body.resolutions.filter((item: any) => item && typeof item.feedbackId === "string").map((item: any) => ({ feedback_id: text(item.feedbackId, 80), description: text(item.description, 1000) })) : [];
+      const { error } = await db.from("collab_demo_versions").update({ draft_resolution_selections: selections }).eq("id", demoId).eq("song_id", row.song_id).eq("status", "draft");
+      if (error) return fail("Draft checklist could not be saved. Apply the studio workspace migration.", 503);
+      return NextResponse.json({ ok: true });
     }
     if (action === "reserve-contribution-upload") {
       if (role !== "collaborator") return fail("Only the collaborator can submit contribution files.", 403);
@@ -179,6 +204,28 @@ export async function POST(request: Request) {
       await log(db, row.id, role, actor, "contribution_submitted", { version: contribution.version });
       try { await notify(row, "Contribution submitted", `${actor} submitted contribution V${contribution.version} for review.`, ADMIN_EMAIL, `collab-contribution-${contribution.id}`); } catch {}
       return NextResponse.json({ ok: true, version: contribution.version });
+    }
+    if (action === "reserve-supporting-file") {
+      const filename = text(body.filename, 240), mime = text(body.mimeType || "application/octet-stream", 160), size = Number(body.fileSize);
+      if (!filename || !Number.isSafeInteger(size) || size < 1 || size > 150 * 1024 * 1024) return fail("Choose a file under 150 MB.");
+      const id = crypto.randomUUID(), safeName = filename.replace(/[\\/\0-\x1f]/g, "_");
+      const path = `files/${row.id}/${id}/${safeName}`;
+      const signed = await db.storage.from(BUCKET).createSignedUploadUrl(path);
+      if (signed.error || !signed.data) return fail("Could not create a secure upload URL.", 500);
+      return NextResponse.json({ id, path, token: signed.data.token, mimeType: mime, fileSize: size, filename });
+    }
+    if (action === "finish-supporting-file") {
+      const path = text(body.path, 500), id = text(body.id, 80), filename = text(body.filename, 240), mime = text(body.mimeType, 160) || "application/octet-stream", size = Number(body.fileSize);
+      if (!path.startsWith(`files/${row.id}/`) || !filename || !Number.isSafeInteger(size) || size < 1) return fail("Supporting file details are invalid.");
+      const parts = path.split("/"), folder = parts.slice(0, -1).join("/"), objectName = parts.at(-1) || "";
+      const { data: objects } = await db.storage.from(BUCKET).list(folder, { search: objectName, limit: 5 });
+      if (!objects?.some((object: any) => object.name === objectName && Number(object.metadata?.size || size) === size)) return fail("The file upload is not complete yet.", 409);
+      const { error } = await db.from("collab_shared_files").insert({ id, request_id: row.id, storage_path: path, original_filename: filename, mime_type: mime, file_size: size, description: text(body.description, 1000), uploaded_by_role: role, uploaded_by: actor });
+      if (error) return fail("The file uploaded, but could not be added to Shared Files.", 500);
+      await log(db, row.id, role, actor, "supporting_file_shared", { file_id: id, filename });
+      const recipient = role === "admin" ? row.email : ADMIN_EMAIL;
+      try { await notify(row, "A supporting file was shared", `${actor} shared ${filename} in your collaboration workspace.`, recipient, `collab-file-${id}`); } catch {}
+      return NextResponse.json({ ok: true, id });
     }
     if (action === "upload-demo") {
       if (role !== "admin" || !form) return fail("Only CHXNDLER can upload demos.", 403);
@@ -231,13 +278,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
     if (action === "feedback") {
-      const demoId = text(body.demoId, 80), category = text(body.category, 30), scope = text(body.scope, 20), comment = text(body.comment, 5000);
-      if (!comment || !["Vocals", "Music", "Lyrics", "Other"].includes(category) || !["moment", "section", "song"].includes(scope)) return fail("Add a comment and choose a valid category and scope.");
+      const demoId = text(body.demoId, 80), scope = text(body.scope, 20), comment = text(body.comment, 5000);
+      const allowedCategories = ["Lyrics", "Vocals", "Music", "Production", "General"];
+      const categories = Array.isArray(body.categories) ? [...new Set(body.categories.filter((value: unknown) => typeof value === "string" && allowedCategories.includes(value)))] : [];
+      const category = categories[0] || (allowedCategories.includes(text(body.category, 30)) ? text(body.category, 30) : "General");
+      if (!comment || !["moment", "section", "song"].includes(scope)) return fail("Add a comment and select a timestamp, range, or whole song.");
       const { data: share } = await db.from("collab_demo_shares").select("demo_version_id").eq("request_id", row.id).eq("demo_version_id", demoId).maybeSingle();
       if (role !== "admin" && !share) return fail("This demo is not shared with you.", 403);
       const start = scope === "song" ? null : Number(body.startSeconds), end = scope === "section" ? Number(body.endSeconds) : null;
       if (scope !== "song" && (start === null || !Number.isFinite(start) || start < 0) || scope === "section" && (end === null || !Number.isFinite(end) || end <= Number(start))) return fail("Choose valid feedback timestamps.");
-      const { data: note, error } = await db.from("collab_feedback").insert({ request_id: row.id, demo_version_id: demoId, author_role: role, author_name: actor, category, scope, comment, start_seconds: start, end_seconds: end }).select("id").single();
+      const { data: note, error } = await db.from("collab_feedback").insert({ request_id: row.id, demo_version_id: demoId, author_role: role, author_name: actor, category, categories: categories.length ? categories : [category], scope, comment, start_seconds: start, end_seconds: end }).select("id").single();
       if (error) return fail("Feedback could not be saved.", 500);
       await log(db, row.id, role, actor, "feedback_submitted", { feedback_id: note.id, category });
       const adminEmail = ADMIN_EMAIL;
@@ -257,12 +307,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
     if (action === "feedback-status") {
-      if (role !== "admin") return fail("Only CHXNDLER can resolve feedback.", 403);
       const status = body.status === "resolved" ? "resolved" : body.status === "open" ? "open" : "";
       if (!status) return fail("Choose open or resolved.");
-      const { error } = await db.from("collab_feedback").update({ status }).eq("id", text(body.feedbackId, 80)).eq("request_id", row.id);
+      const feedbackId = text(body.feedbackId, 80);
+      const { data: existing } = await db.from("collab_feedback").select("id,status,author_role,demo_version_id").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
+      if (!existing) return fail("Feedback thread not found.", 404);
+      if (status === "resolved" && role !== "admin") return fail("Only CHXNDLER can resolve feedback.", 403);
+      if (status === "open" && role !== "admin" && existing.author_role !== "collaborator") return fail("You cannot reopen this feedback.", 403);
+      const updateValues = status === "resolved" ? { status, resolved_by: actor, resolved_at: new Date().toISOString(), resolution_demo_version_id: null } : { status, resolved_by: null, resolved_at: null, resolution_demo_version_id: null };
+      const { error } = await db.from("collab_feedback").update(updateValues).eq("id", feedbackId).eq("request_id", row.id);
       if (error) return fail("Feedback status could not be updated.", 500);
-      await log(db, row.id, role, actor, status === "resolved" ? "feedback_resolved" : "feedback_reopened", { feedback_id: body.feedbackId });
+      await log(db, row.id, role, actor, status === "resolved" ? "feedback_resolved" : "feedback_reopened", { feedback_id: feedbackId, resolved_at: status === "resolved" ? updateValues.resolved_at : null });
       return NextResponse.json({ ok: true });
     }
     if (action === "download-permission") {
