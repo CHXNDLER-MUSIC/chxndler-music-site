@@ -10,6 +10,7 @@ import type { ArtistRelease } from "@/components/brand-pitch/artistRelease";
 import { getSongBySlug } from "@/lib/songs-consolidated";
 import { getCollabInviteSession } from "@/lib/collabAccess";
 import CollabAccessGate from "@/components/collab/CollabAccessGate";
+import { AUDIO_ASSETS_BY_SLUG } from "@/data/audioAssets";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -190,9 +191,20 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
       if (!trackPaths) return release;
       const expectedUrl = new URL(releaseAudioSrc(release.slug), "https://local.invalid");
       const expected = (expectedUrl.searchParams.get("path") || decodeURIComponent(expectedUrl.pathname.split("/tracks/").pop() || "")).toLowerCase();
+      // The public player catalog is the source of truth for current uploads.
+      // Prefer its filename when it differs from the older MP3 convention used
+      // by releaseAudioSrc (many updated tracks are now Opus or custom-named).
+      const catalogSrc = AUDIO_ASSETS_BY_SLUG[release.slug]?.src;
+      const catalogUrl = catalogSrc ? new URL(catalogSrc, "https://local.invalid") : null;
+      const catalogPath = catalogUrl
+        ? (catalogUrl.searchParams.get("path") || decodeURIComponent(catalogUrl.pathname.split("/tracks/").pop() || "")).toLowerCase()
+        : "";
       const expectedKey = keyFor(fileParts(expected).stem);
+      const catalogKey = catalogPath ? keyFor(fileParts(catalogPath).stem) : "";
       const titleKey = keyFor(release.title);
-      const actualPath = trackPaths.find((path) => path.toLowerCase() === expected)
+      const actualPath = trackPaths.find((path) => catalogPath && path.toLowerCase() === catalogPath)
+        ?? trackPaths.find((path) => path.toLowerCase() === expected)
+        ?? trackPaths.find((path) => catalogKey && keyFor(fileParts(path.split("/").pop() || path).stem) === catalogKey)
         ?? trackPaths.find((path) => keyFor(fileParts(path.split("/").pop() || path).stem) === expectedKey)
         ?? trackPaths.find((path) => keyFor(fileParts(path.split("/").pop() || path).stem) === titleKey);
       let audioUrl: string | undefined;

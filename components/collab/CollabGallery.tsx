@@ -11,7 +11,7 @@ import { playCollabClickSound } from "@/components/collab/playCollabClickSound";
 import { useInteractionSound } from "@/components/brand-pitch/useInteractionSound";
 import CollabRequestForm from "@/components/collab/CollabRequestForm";
 
-type Tab = "collabs" | "video" | "complete";
+type Tab = "collabs" | "video";
 type VideoReleaseTab = "released" | "unreleased";
 type SelectedItem = {
   id: string;
@@ -26,7 +26,7 @@ type SelectedItem = {
   from: Tab;
 };
 
-const TAB_LABELS: Record<Tab, string> = { collabs: "Open for Collab", video: "Video Needed", complete: "Complete" };
+const TAB_LABELS: Record<Tab, string> = { collabs: "Open for Collab", video: "CHXNDLER" };
 
 function placeholderCover(title: string) {
   const text = title.replace(/[&<>]/g, " ");
@@ -94,8 +94,8 @@ function CollabGalleryContent({
     const catalog = [...artistReleases, ...unreleasedSongs].filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId) === index);
     const filteredCatalog = filterCollabCatalog(catalog, tab).filter(song => {
       if (tab !== "video") return true;
-      const released = song.isReleased === true || song.audioStatus === "Final" || song.audioStatus === "Released";
-      return videoReleaseTab === "released" ? released : !released && song.readyForCollab !== true;
+      const released = song.isReleased === true || song.audioStatus === "Released";
+      return videoReleaseTab === "released" ? released : !released;
     });
     const songs = filteredCatalog.sort((a, b) =>
       a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }) || a.slug.localeCompare(b.slug),
@@ -255,7 +255,7 @@ function CollabGalleryContent({
       ) : (
         <div className="collab-empty">
           <p>NO SONGS IN THIS VIEW YET.</p>
-        <span>{tab === "collabs" ? "No songs are currently marked Ready for Collab." : tab === "video" ? videoReleaseTab === "unreleased" ? "No unreleased songs outside Open for Collab currently need a music video." : "No released songs currently need a music video." : "No final or released songs yet."}</span>
+        <span>{tab === "collabs" ? "No songs are currently marked Ready for Collab." : videoReleaseTab === "unreleased" ? "No unreleased songs are available." : "No released songs are available."}</span>
         </div>
       ))}
 
@@ -292,7 +292,7 @@ function CollabGalleryContent({
             showLyricsSection={false}
             showInstrumentalControl={false}
             meaningUrlOverride={null}
-            showCollabRequest={selected.from !== "complete"}
+            showCollabRequest
             showStreamingLinks={selected.release.isReleased === true}
             invitedName={invitedDisplayName}
             invitedEmail={invitedEmail}
