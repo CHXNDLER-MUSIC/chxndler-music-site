@@ -20,7 +20,11 @@ export async function GET(request: Request) {
   }
   const db = getSupabaseAdmin();
   const stem = path.split("/").pop()!.replace(/\.[^.]+$/, "");
-  const fileKey = slugify(stem.replace(/-(acoustic|instrumental|remix|demo|live|full|full-version)$/i, ""));
+  // Track uploads sometimes carry a version suffix (for example
+  // "SOMEBODY TOO v3.mp3"). It identifies the audio revision, not another
+  // song, so resolve authorization against the base song title.
+  const baseStem = stem.replace(/[\s_-]+v\d+$/i, "");
+  const fileKey = slugify(baseStem.replace(/-(acoustic|instrumental|remix|demo|live|full|full-version)$/i, ""));
   const titleKey = fileKey.replaceAll("-", " ");
   const { data: song, error } = await db.from("songs").select("id,slug,title,is_released,ready_for_collab")
     .or(`slug.eq.${fileKey},title.ilike.${titleKey}`).limit(1).maybeSingle();
@@ -41,7 +45,7 @@ export async function GET(request: Request) {
     const expectedKeys = new Set([slugify(song.slug), slugify(song.title)]);
     const matches = (candidatePath: string) => {
       const filename = candidatePath.split("/").pop() || "";
-      const candidateStem = filename.replace(/\.[^.]+$/, "");
+      const candidateStem = filename.replace(/\.[^.]+$/, "").replace(/[\s_-]+v\d+$/i, "");
       const variant = /-instrumental$/i.test(candidateStem) ? "instrumental" : /-(full|full-version)$/i.test(candidateStem) ? "full" : "";
       const base = slugify(candidateStem.replace(/-(instrumental|full|full-version)$/i, ""));
       return variant === requestedVariant && expectedKeys.has(base);

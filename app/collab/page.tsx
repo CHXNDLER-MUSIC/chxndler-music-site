@@ -1,6 +1,7 @@
 import CollabGallery from "@/components/collab/CollabGallery";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { songCoverPath } from "@/lib/songCover";
+import { songReleaseDate } from "@/lib/songReleaseDates";
 import { resolveSongLinks } from "@/lib/chxndlerLinks";
 import { toYouTubeEmbed } from "@/lib/youtube";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
@@ -39,7 +40,7 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
   try {
     if (onlySongIds && !onlySongIds.length) return { released: [], unreleased: [] };
     const supabase = getSupabaseAdmin();
-    let songQuery = supabase.from("songs").select("id, slug, title, is_released, audio_status, collaboration_enabled, ready_for_collab, collab_interests, collaboration_opportunities, video_concept, collaboration_description, release_date, spotify_url, apple_music_url, youtube_music_video_url, sky_video_url");
+    let songQuery = supabase.from("songs").select("id, slug, title, meaning, is_released, audio_status, collaboration_enabled, ready_for_collab, collab_interests, collaboration_opportunities, video_concept, collaboration_description, release_date, spotify_url, apple_music_url, youtube_music_video_url, sky_video_url");
     if (onlySongIds) songQuery = songQuery.in("id", onlySongIds);
     const [initialSongsRes, cardsRes, videoProjectsRes, youtubeContentRes] = await Promise.all([
       songQuery,
@@ -147,11 +148,18 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
             collaborationDescription: typeof row.collaboration_description === "string" ? row.collaboration_description : "",
             videoConcept: typeof row.video_concept === "string" ? row.video_concept : "",
             videoPlan: projectPlans.get(String(row.id)),
-            releaseDate: typeof row.release_date === "string" ? row.release_date : null,
+            releaseDate: songReleaseDate(title, released, typeof row.release_date === "string" ? row.release_date : null),
             title,
             oneLiner: (() => {
+              const meaning = typeof row.meaning === "string" ? row.meaning.trim() : "";
+              if (meaning) {
+                const firstSentence = meaning.split(/(?<=[.!?])\s+/)[0] || meaning;
+                return firstSentence.length > 180 ? `${firstSentence.slice(0, 177).trimEnd()}…` : firstSentence;
+              }
               const subtitle = getSongBySlug(slug)?.subtitle;
-              return subtitle && !subtitle.startsWith("Channel ") ? subtitle : slug === "play-house" ? "" : `${title} is ready for its next visual chapter.`;
+              if (subtitle && !subtitle.startsWith("Channel ")) return subtitle;
+              if (slug === "somebody-too") return "A reminder that you deserve to be somebody’s someone, too.";
+              return slug === "play-house" ? "" : `${title} is ready for its next visual chapter.`;
             })(),
             artist: "CHXNDLER",
             coverArt: songCoverPath(slug, title),

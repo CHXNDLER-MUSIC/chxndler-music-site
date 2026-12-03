@@ -5,7 +5,7 @@ import ArtistReleaseDetail from "@/components/brand-pitch/ArtistReleaseDetail";
 import { BrandAudioProvider, useBrandAudio } from "@/components/brand-pitch/BrandAudioContext";
 import MediaViewerModal from "@/components/brand-pitch/MediaViewerModal";
 import SkyVideoBackground from "@/components/brand-pitch/SkyVideoBackground";
-import { releaseAudioSrc, releaseNowPlaying, type ArtistRelease } from "@/components/brand-pitch/artistRelease";
+import { releaseAudioSrc, type ArtistRelease } from "@/components/brand-pitch/artistRelease";
 import { COLLAB_CATALOG_FILTERS, filterCollabCatalog } from "@/lib/collabCatalog.mjs";
 import { playCollabClickSound } from "@/components/collab/playCollabClickSound";
 import { useInteractionSound } from "@/components/brand-pitch/useInteractionSound";
@@ -147,8 +147,6 @@ function CollabGalleryContent({
     playCoverOpenSound();
     audio.pause();
     setSelected(item);
-    const src = item.audioUrl ?? (item.release.audioAvailable === false ? "" : releaseAudioSrc(item.release.slug));
-    if (src) audio.play(item.id, src, releaseNowPlaying(item.release));
   };
 
   const closeDetail = () => {
@@ -328,8 +326,8 @@ function CollabGalleryContent({
         .collab-tabs button[data-tab="video"]{--tab-color:#ff3ea5}
         .collab-tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--tab-color) 23%,#17171a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tab-color) 38%,transparent);color:var(--tab-color);opacity:1}
         .collab-tabs button:hover:not([aria-selected="true"]){opacity:1}
-        .collab-release-tabs{display:flex;justify-content:center;gap:.65rem;max-width:900px;margin:-.75rem auto 1.5rem}
-        .collab-release-tabs button{border:1px solid rgba(105,224,192,.3);border-radius:999px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.62);padding:.8rem 1.45rem;font-size:.95rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+        .collab-release-tabs{display:flex;justify-content:center;gap:.65rem;width:min(100%,900px);margin:-.75rem auto 1.5rem}
+        .collab-release-tabs button{flex:1 1 0;max-width:460px;min-width:0;border:1px solid rgba(105,224,192,.3);border-radius:999px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.62);padding:.8rem 1.45rem;font-size:.95rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
         .collab-release-tabs button[aria-selected="true"]:first-child{border-color:rgba(105,224,192,.65);background:rgba(105,224,192,.14);color:#69e0c0}
         .collab-release-tabs button[aria-selected="true"]:last-child{border-color:rgba(131,201,255,.65);background:rgba(131,201,255,.14);color:#83c9ff}
         .collab-release-tabs button:focus-visible{outline:2px solid #69e0c0;outline-offset:2px}
@@ -363,7 +361,7 @@ function CollabGalleryContent({
         @media(min-width:700px){.collab-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.collab-tabs button{font-size:1rem}}
         @media(min-width:760px){.collab-video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(min-width:1100px){.collab-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-        @media(max-width:520px){.collab-tabs button{font-size:.82rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem 1.2rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}}
+        @media(max-width:520px){.collab-tabs button{font-size:.82rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}}
         @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button{transition:none}}
       `}</style>
     </main>

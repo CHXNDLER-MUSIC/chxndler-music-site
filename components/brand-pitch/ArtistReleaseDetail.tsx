@@ -249,10 +249,10 @@ export default function ArtistReleaseDetail({
         )}
 
         <div className="min-w-0 w-full max-w-[42rem] mx-auto">
-          <p className="text-[0.6875rem] font-bold tracking-[0.35em] uppercase" style={{ color: PINK }}>
-            CHXNDLER
+          <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white/85">
+            CHXNDLER × {invitedName?.trim() || "COLLABORATOR"}
           </p>
-          <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] text-white break-words`} style={{ textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
+          <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] text-[#ff3ea5] break-words`} style={{ textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
             {release.title}
           </h3>
           {(release.oneLiner || release.slug !== "play-house") && <p className="mt-2 max-w-prose text-sm leading-6 text-white/75">{release.oneLiner || `${release.title} is ready for its next visual chapter.`}</p>}
