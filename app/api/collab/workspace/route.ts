@@ -4,6 +4,7 @@ import { getCollabInviteSession } from "@/lib/collabAccess";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { sendResendEmail } from "@/lib/resendEmail";
 import { canReleaseConditionalRoyalty } from "@/lib/collaborationRules.mjs";
+import { songCoverPath } from "@/lib/songCover";
 
 export const dynamic = "force-dynamic";
 const BUCKET = "collaboration-workspace";
@@ -24,7 +25,7 @@ async function notify(row: any, title: string, message: string, to = row.email, 
 
 async function access(requestId: string, admin: boolean) {
   const db = getSupabaseAdmin();
-  const fields = "id,song_id,invite_id,artist_name,email,status,agreement_status,agreement_terms,agreement_type,agreement_version,signed_agreement_path,signed_agreement_version,master_royalty,workspace_status,delivery_deadline_override,songs(title,is_released)";
+  const fields = "id,song_id,invite_id,artist_name,email,status,agreement_status,agreement_terms,agreement_type,agreement_version,signed_agreement_path,signed_agreement_version,master_royalty,workspace_status,delivery_deadline_override,songs(title,slug,is_released)";
   const inviteFields = `${fields},authorized_person_id,collaboration_invites(id,revoked_at,expires_at)`;
   let result = await db.from("collaboration_requests").select(admin ? fields : inviteFields).eq("id", requestId).maybeSingle();
   // Older deployments have invite sessions but predate authorized-person
@@ -75,7 +76,7 @@ export async function GET(request: Request) {
     ]);
     const song = Array.isArray(row.songs) ? row.songs[0] : row.songs;
     const currentDeadline = row.delivery_deadline_override || row.agreement_terms?.delivery_deadline || null;
-    return NextResponse.json({ workspace: { id: row.id, song_id: row.song_id, song_title: song?.title || "Collaboration", artist_name: row.artist_name, role: ctx.role, status: "terminated", deadline: currentDeadline, overdue: false }, demos: [], contributions: [], feedback: [], activity: history || [], extensions: [], agreement: { type: row.agreement_type, status: row.agreement_status, version: row.agreement_version, terms: row.agreement_terms || {}, signed_agreement_url: signed?.signedUrl || null } });
+    return NextResponse.json({ workspace: { id: row.id, song_id: row.song_id, song_title: song?.title || "Collaboration", artwork_url: songCoverPath(song?.slug || "", song?.title || "Collaboration"), artist_name: row.artist_name, role: ctx.role, status: "terminated", agreement_status: row.agreement_status, deadline: currentDeadline, overdue: false }, demos: [], contributions: [], feedback: [], activity: history || [], extensions: [], agreement: { type: row.agreement_type, status: row.agreement_status, version: row.agreement_version, terms: row.agreement_terms || {}, signed_agreement_url: signed?.signedUrl || null } });
   }
   const [{ data: allDemos, error: demoError }, { data: contributions }, { data: activities }, { data: extensions }] = await Promise.all([
     ctx.role === "admin"
@@ -109,9 +110,12 @@ export async function GET(request: Request) {
   }));
   const selectedVersion = new URL(request.url).searchParams.get("version") || demos[0]?.id;
   const visibleDemoIds = demos.map((demo: any) => demo.id);
+  const feedbackRequestIds = ctx.role === "admin"
+    ? ((await db.from("collaboration_requests").select("id").eq("song_id", row.song_id).in("status", ["approved", "agreement_pending", "signed", "in_progress", "completed"]).or("workspace_status.is.null,workspace_status.neq.terminated")).data || []).map((item: any) => item.id)
+    : [row.id];
   const [{ data: feedback }, { data: revisionItems }, agreement] = await Promise.all([
-    visibleDemoIds.length ? db.from("collab_feedback").select("*,collab_feedback_replies(*),collab_demo_versions(version)").eq("request_id", row.id).in("demo_version_id", visibleDemoIds).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
-    visibleDemoIds.length ? db.from("collab_demo_revision_items").select("id,demo_version_id,feedback_id,change_description,collab_feedback(id,comment,category,scope,start_seconds,end_seconds,demo_version_id),collab_demo_versions!inner(version)").in("demo_version_id", visibleDemoIds) : Promise.resolve({ data: [] }),
+    visibleDemoIds.length && feedbackRequestIds.length ? db.from("collab_feedback").select("*,collab_feedback_replies(*),collab_demo_versions(version)").in("request_id", feedbackRequestIds).in("demo_version_id", visibleDemoIds).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+    visibleDemoIds.length ? (() => { let query = db.from("collab_demo_revision_items").select("id,demo_version_id,feedback_id,change_description,revision_start_seconds,revision_end_seconds,collab_feedback!inner(id,request_id,comment,category,scope,start_seconds,end_seconds,demo_version_id),collab_demo_versions!inner(version)").in("demo_version_id", visibleDemoIds); if (ctx.role !== "admin") query = query.eq("collab_feedback.request_id", row.id); return query; })() : Promise.resolve({ data: [] }),
     tab === "agreement" ? (async () => {
       const { data: signed } = row.signed_agreement_path ? await db.storage.from(AGREEMENT_BUCKET).createSignedUrl(row.signed_agreement_path, 60 * 5, { download: `CHXNDLER-Collaboration-Agreement-v${row.signed_agreement_version || row.agreement_version}.pdf` }) : { data: null };
       return { type: row.agreement_type, status: row.agreement_status, version: row.agreement_version, terms: row.agreement_terms || {}, signed_agreement_url: signed?.signedUrl || null };
@@ -121,7 +125,7 @@ export async function GET(request: Request) {
   const derivedStatus = row.workspace_status || (row.agreement_status === "awaiting_signature" ? "awaiting_signature" : row.status === "completed" ? "completed" : row.status === "signed" || row.status === "in_progress" ? "in_progress" : "awaiting_review");
   const song = Array.isArray(row.songs) ? row.songs[0] : row.songs;
   const { data: collaborators } = ctx.role === "admin" ? await db.from("collaboration_requests").select("id,artist_name,email,workspace_status").eq("song_id", row.song_id).in("status", ["approved", "agreement_pending", "signed", "in_progress", "completed"]).or("workspace_status.is.null,workspace_status.neq.terminated").order("submitted_at", { ascending: true }) : { data: null };
-  return NextResponse.json({ workspace: { id: row.id, song_id: row.song_id, song_title: song?.title || "Collaboration", artist_name: row.artist_name, collaborator_email: ctx.role === "admin" ? row.email : undefined, role: ctx.role, status: derivedStatus, deadline: currentDeadline, overdue: currentDeadline ? currentDeadline < new Date().toISOString().slice(0, 10) : false }, demos, contributions: contributionRows, shared_files: sharedFileRows, feedback: feedback || [], revision_items: revisionItems || [], activity: activities || [], extensions: extensions || [], ...(collaborators ? { collaborators } : {}), ...(agreement ? { agreement } : {}) });
+  return NextResponse.json({ workspace: { id: row.id, song_id: row.song_id, song_title: song?.title || "Collaboration", artwork_url: songCoverPath(song?.slug || "", song?.title || "Collaboration"), artist_name: row.artist_name, collaborator_email: ctx.role === "admin" ? row.email : undefined, role: ctx.role, status: derivedStatus, agreement_status: row.agreement_status, deadline: currentDeadline, overdue: currentDeadline ? currentDeadline < new Date().toISOString().slice(0, 10) : false }, demos, contributions: contributionRows, shared_files: sharedFileRows, feedback: feedback || [], revision_items: revisionItems || [], activity: activities || [], extensions: extensions || [], ...(collaborators ? { collaborators } : {}), ...(agreement ? { agreement } : {}) });
 }
 
 export async function POST(request: Request) {
@@ -163,11 +167,11 @@ export async function POST(request: Request) {
         const ids = Array.isArray(body.requestIds) ? body.requestIds.filter((id: unknown) => typeof id === "string") : [row.id];
         const { data: targets } = await db.from("collaboration_requests").select("id,invite_id,email,artist_name,songs(title)").in("id", ids).eq("song_id", row.song_id).in("status", ["approved", "agreement_pending", "signed", "in_progress", "completed"]).or("workspace_status.is.null,workspace_status.neq.terminated");
         if (!targets?.length) return fail("Select at least one approved collaborator for sharing.");
-        const resolutions = Array.isArray(body.resolutions) ? body.resolutions.filter((item: any) => item && typeof item.feedbackId === "string").map((item: any) => ({ feedback_id: item.feedbackId, description: text(item.description, 1000) })) : [];
+        const resolutions = Array.isArray(body.resolutions) ? body.resolutions.filter((item: any) => item && typeof item.feedbackId === "string").map((item: any) => ({ feedback_id: item.feedbackId, description: text(item.description, 1000), start_seconds: item.startSeconds == null ? null : Number(item.startSeconds), end_seconds: item.endSeconds == null ? null : Number(item.endSeconds) })) : [];
         const { data: published, error: publishError } = await db.rpc("publish_collab_demo_version", { p_demo_id: demo.id, p_request_ids: targets.map((target: any) => target.id), p_resolutions: resolutions, p_actor: actor });
         if (publishError) return fail("Upload finished, but sharing could not be completed. Your draft is safe; try sharing again.", 500);
-        if (!published?.already_shared) for (const target of targets) {
-          await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version, resolved_count: Number(published?.resolved || 0) });
+        for (const target of targets) {
+          if (!published?.already_shared) await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version, resolved_count: Number(published?.resolved || 0) });
           try { await notify(target, `${row.song_title || "Song"} — Version ${demo.version} is ready`, `${actor} shared a new version. ${Number(published?.resolved || 0)} feedback items resolved. Listen and continue the discussion in your workspace.`, target.email, `collab-demo-${demo.id}-${target.id}`); } catch {}
         }
       } else await log(db, row.id, "admin", actor, "demo_uploaded_draft", { version: demo.version });
@@ -176,7 +180,7 @@ export async function POST(request: Request) {
     if (action === "save-draft-checklist") {
       if (role !== "admin") return fail("Only CHXNDLER can edit a private draft.", 403);
       const demoId = text(body.demoId, 80);
-      const selections = Array.isArray(body.resolutions) ? body.resolutions.filter((item: any) => item && typeof item.feedbackId === "string").map((item: any) => ({ feedback_id: text(item.feedbackId, 80), description: text(item.description, 1000) })) : [];
+      const selections = Array.isArray(body.resolutions) ? body.resolutions.filter((item: any) => item && typeof item.feedbackId === "string").map((item: any) => ({ feedback_id: text(item.feedbackId, 80), description: text(item.description, 1000), start_seconds: item.startSeconds == null ? null : Number(item.startSeconds), end_seconds: item.endSeconds == null ? null : Number(item.endSeconds) })) : [];
       const { error } = await db.from("collab_demo_versions").update({ draft_resolution_selections: selections }).eq("id", demoId).eq("song_id", row.song_id).eq("status", "draft");
       if (error) return fail("Draft checklist could not be saved. Apply the studio workspace migration.", 503);
       return NextResponse.json({ ok: true });
@@ -258,13 +262,20 @@ export async function POST(request: Request) {
     if (action === "share-demo") {
       if (role !== "admin") return fail("Only CHXNDLER can share a demo.", 403);
       const demoId = text(body.demoId, 80), ids = Array.isArray(body.requestIds) ? body.requestIds.filter((id: unknown) => typeof id === "string") : [row.id];
-      const { data: demo } = await db.from("collab_demo_versions").select("id,song_id,version").eq("id", demoId).eq("song_id", row.song_id).maybeSingle();
+      const { data: demo } = await db.from("collab_demo_versions").select("id,song_id,version,status,storage_path,draft_resolution_selections").eq("id", demoId).eq("song_id", row.song_id).maybeSingle();
       const { data: targets } = await db.from("collaboration_requests").select("id,invite_id,email,artist_name,songs(title)").in("id", ids).eq("song_id", row.song_id).in("status", ["approved", "agreement_pending", "signed", "in_progress", "completed"]).or("workspace_status.is.null,workspace_status.neq.terminated");
       if (!demo || !targets?.length) return fail("Select an available demo and active collaborator.");
-      await db.from("collab_demo_shares").upsert(targets.map((target: any) => ({ demo_version_id: demoId, request_id: target.id, invite_id: target.invite_id })), { onConflict: "demo_version_id,request_id" });
-      await db.from("collab_demo_versions").update({ status: "shared", shared_at: new Date().toISOString() }).eq("id", demo.id);
-      for (const target of targets) { await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version }); try { await notify(target, `New demo V${demo.version} shared`, "A new song demo is ready to hear.", target.email, `collab-demo-${demo.id}-${target.id}`); } catch {} }
-      return NextResponse.json({ ok: true });
+      const parts = demo.storage_path.split("/"), filename = parts.at(-1) || "", folder = parts.slice(0, -1).join("/");
+      const { data: objects } = await db.storage.from(BUCKET).list(folder, { search: filename, limit: 10 });
+      if (!objects?.some((object: any) => object.name === filename)) return fail("The audio upload is not complete yet.", 409);
+      const resolutions = Array.isArray(demo.draft_resolution_selections) ? demo.draft_resolution_selections : [];
+      const { data: published, error: publishError } = await db.rpc("publish_collab_demo_version", { p_demo_id: demo.id, p_request_ids: targets.map((target: any) => target.id), p_resolutions: resolutions, p_actor: actor });
+      if (publishError) return fail("The version could not be shared. The draft and feedback checklist are safe; try again.", 500);
+      for (const target of targets) {
+        if (!published?.already_shared) await log(db, target.id, "admin", actor, "demo_shared", { version: demo.version, resolved_count: Number(published?.resolved || 0) });
+        try { await notify(target, `${target.songs?.title || row.song_title || "Song"} — Version ${demo.version} is ready`, `${actor} shared a new version. ${Number(published?.resolved || 0)} feedback items resolved. Listen and continue the discussion in your workspace.`, target.email, `collab-demo-${demo.id}-${target.id}`); } catch {}
+      }
+      return NextResponse.json({ ok: true, resolved: Number(published?.resolved || 0) });
     }
     if (action === "unshare-demo") {
       if (role !== "admin") return fail("Only CHXNDLER can change demo sharing.", 403);
@@ -297,8 +308,8 @@ export async function POST(request: Request) {
     if (action === "reply") {
       const feedbackId = text(body.feedbackId, 80), comment = text(body.comment, 3000);
       if (!comment) return fail("Write a reply first.");
-      const { data: note } = await db.from("collab_feedback").select("id,request_id,author_role,category").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
-      if (!note) return fail("Feedback note not found.", 404);
+      const { data: note } = await db.from("collab_feedback").select("id,request_id,author_role,category,deleted_at").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
+      if (!note || note.deleted_at) return fail("Feedback note not found.", 404);
       const { data: reply, error } = await db.from("collab_feedback_replies").insert({ feedback_id: feedbackId, author_role: role, author_name: actor, comment }).select("id").single();
       if (error) return fail("Reply could not be saved.", 500);
       await log(db, row.id, role, actor, "feedback_reply", { feedback_id: feedbackId });
@@ -306,14 +317,36 @@ export async function POST(request: Request) {
       try { await notify(row, "New feedback reply", `${actor} replied: ${comment}`, recipient, `collab-feedback-reply-${reply.id}`); } catch {}
       return NextResponse.json({ ok: true });
     }
+    if (action === "feedback-edit") {
+      const feedbackId = text(body.feedbackId, 80), comment = text(body.comment, 5000);
+      if (!comment) return fail("Write a comment first.");
+      const { data: existing } = await db.from("collab_feedback").select("id,author_role,comment,revision_history,deleted_at").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
+      if (!existing || existing.deleted_at) return fail("This feedback thread is unavailable.", 404);
+      if (existing.author_role !== role) return fail("You can edit only comments you wrote.", 403);
+      const history = Array.isArray(existing.revision_history) ? existing.revision_history : [];
+      const { error } = await db.from("collab_feedback").update({ comment, edited_at: new Date().toISOString(), revision_history: [...history, { comment: existing.comment, edited_at: new Date().toISOString(), edited_by: actor }] }).eq("id", feedbackId);
+      if (error) return fail("Feedback could not be edited.", 500);
+      await log(db, row.id, role, actor, "feedback_edited", { feedback_id: feedbackId });
+      return NextResponse.json({ ok: true });
+    }
+    if (action === "feedback-delete") {
+      const feedbackId = text(body.feedbackId, 80);
+      const { data: existing } = await db.from("collab_feedback").select("id,author_role,comment,revision_history,deleted_at").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
+      if (!existing || existing.deleted_at) return fail("This feedback thread is unavailable.", 404);
+      if (existing.author_role !== role) return fail("You can remove only comments you wrote.", 403);
+      const history = Array.isArray(existing.revision_history) ? existing.revision_history : [];
+      const { error } = await db.from("collab_feedback").update({ deleted_at: new Date().toISOString(), revision_history: [...history, { comment: existing.comment, deleted_at: new Date().toISOString(), deleted_by: actor }] }).eq("id", feedbackId);
+      if (error) return fail("Feedback could not be removed.", 500);
+      await log(db, row.id, role, actor, "feedback_deleted", { feedback_id: feedbackId });
+      return NextResponse.json({ ok: true });
+    }
     if (action === "feedback-status") {
       const status = body.status === "resolved" ? "resolved" : body.status === "open" ? "open" : "";
       if (!status) return fail("Choose open or resolved.");
       const feedbackId = text(body.feedbackId, 80);
-      const { data: existing } = await db.from("collab_feedback").select("id,status,author_role,demo_version_id").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
-      if (!existing) return fail("Feedback thread not found.", 404);
+      const { data: existing } = await db.from("collab_feedback").select("id,status,author_role,demo_version_id,deleted_at").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
+      if (!existing || existing.deleted_at) return fail("Feedback thread not found.", 404);
       if (status === "resolved" && role !== "admin") return fail("Only CHXNDLER can resolve feedback.", 403);
-      if (status === "open" && role !== "admin" && existing.author_role !== "collaborator") return fail("You cannot reopen this feedback.", 403);
       const updateValues = status === "resolved" ? { status, resolved_by: actor, resolved_at: new Date().toISOString(), resolution_demo_version_id: null } : { status, resolved_by: null, resolved_at: null, resolution_demo_version_id: null };
       const { error } = await db.from("collab_feedback").update(updateValues).eq("id", feedbackId).eq("request_id", row.id);
       if (error) return fail("Feedback status could not be updated.", 500);
