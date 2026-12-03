@@ -53,6 +53,7 @@ export default function ArtistReleaseDetail({
   showInstrumentalControl = false,
   showCollabRequest = false,
   showStreamingLinks = true,
+  showSubjectToChangeNote = false,
   invitedName = "",
   invitedEmail = "",
 }: {
@@ -66,6 +67,7 @@ export default function ArtistReleaseDetail({
   showInstrumentalControl?: boolean;
   showCollabRequest?: boolean;
   showStreamingLinks?: boolean;
+  showSubjectToChangeNote?: boolean;
   invitedName?: string;
   invitedEmail?: string;
 }) {
@@ -254,6 +256,7 @@ export default function ArtistReleaseDetail({
             {release.title}
           </h3>
           {(release.oneLiner || release.slug !== "play-house") && <p className="mt-2 max-w-prose text-sm leading-6 text-white/75">{release.oneLiner || `${release.title} is ready for its next visual chapter.`}</p>}
+          {showSubjectToChangeNote && <p className="mt-2 text-xs font-semibold text-[#ff3ea5]">Lyrics and artwork are subject to change.</p>}
 
           {/* Player */}
           <div className="mt-[1.25rem] flex items-center gap-[0.875rem]">

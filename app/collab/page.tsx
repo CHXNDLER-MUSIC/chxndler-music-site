@@ -11,6 +11,7 @@ import { getSongBySlug } from "@/lib/songs-consolidated";
 import { getCollabInviteSession } from "@/lib/collabAccess";
 import CollabAccessGate from "@/components/collab/CollabAccessGate";
 import { AUDIO_ASSETS_BY_SLUG } from "@/data/audioAssets";
+import { getApiUser } from "@/lib/apiAuth";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -232,6 +233,8 @@ export default async function CollabPage({ searchParams }: { searchParams: Promi
   const next = typeof params.next === "string" && params.next.startsWith("/collab/workspace") && !params.next.startsWith("//") ? params.next : "/collab";
   if (!inviteSession) return <CollabAccessGate returnTo={next} />;
   if (next !== "/collab") redirect(next);
+  const auth = await getApiUser();
+  const showSwitchArtist = auth?.user.email?.trim().toLowerCase() === "contact@alien.world";
   let musicVideos: Array<{ id: string; song_id: string; public_concept: string; public_status: string; songs?: { title: string; slug: string } }> = [];
   try {
     const { data } = await getSupabaseAdmin().from("music_video_projects")
@@ -252,5 +255,5 @@ export default async function CollabPage({ searchParams }: { searchParams: Promi
         : [];
   const released = permittedCatalog.filter(song => song.audioStatus === "Released" || song.audioStatus === "Final");
   const unreleased = permittedCatalog.filter(song => song.audioStatus !== "Released" && song.audioStatus !== "Final");
-  return <CollabGallery artistReleases={released} unreleasedSongs={unreleased} invitedSongSlug={inviteSession.scope === "song" ? invitedSong?.slug || null : null} defaultView={inviteSession.scope === "video" ? "video" : "collabs"} invitedDisplayName={inviteSession.display_name} invitedEmail={inviteSession.email || ""} musicVideos={musicVideos} canViewFeatures />;
+  return <CollabGallery artistReleases={released} unreleasedSongs={unreleased} invitedSongSlug={inviteSession.scope === "song" ? invitedSong?.slug || null : null} defaultView={inviteSession.scope === "video" ? "video" : "collabs"} invitedDisplayName={inviteSession.display_name} invitedEmail={inviteSession.email || ""} musicVideos={musicVideos} canViewFeatures showSwitchArtist={showSwitchArtist} />;
 }

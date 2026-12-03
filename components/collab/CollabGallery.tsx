@@ -43,6 +43,7 @@ export default function CollabGallery({
   musicVideos,
   invitedDisplayName = "",
   canViewFeatures = true,
+  showSwitchArtist = false,
 }: {
   artistReleases: ArtistRelease[];
   unreleasedSongs: ArtistRelease[];
@@ -52,10 +53,11 @@ export default function CollabGallery({
   musicVideos: Array<{ id: string; song_id: string; public_concept: string; public_status: string; songs?: { title: string; slug: string } }>;
   invitedDisplayName?: string;
   canViewFeatures?: boolean;
+  showSwitchArtist?: boolean;
 }) {
   return (
     <BrandAudioProvider>
-      <CollabGalleryContent artistReleases={artistReleases} unreleasedSongs={unreleasedSongs} invitedSongSlug={invitedSongSlug} defaultView={defaultView} invitedEmail={invitedEmail} musicVideos={musicVideos} invitedDisplayName={invitedDisplayName} canViewFeatures={canViewFeatures} />
+      <CollabGalleryContent artistReleases={artistReleases} unreleasedSongs={unreleasedSongs} invitedSongSlug={invitedSongSlug} defaultView={defaultView} invitedEmail={invitedEmail} musicVideos={musicVideos} invitedDisplayName={invitedDisplayName} canViewFeatures={canViewFeatures} showSwitchArtist={showSwitchArtist} />
     </BrandAudioProvider>
   );
 }
@@ -69,6 +71,7 @@ function CollabGalleryContent({
   musicVideos,
   invitedDisplayName,
   canViewFeatures,
+  showSwitchArtist,
 }: {
   artistReleases: ArtistRelease[];
   unreleasedSongs: ArtistRelease[];
@@ -78,6 +81,7 @@ function CollabGalleryContent({
   musicVideos: Array<{ id: string; song_id: string; public_concept: string; public_status: string; songs?: { title: string; slug: string } }>;
   invitedDisplayName: string;
   canViewFeatures: boolean;
+  showSwitchArtist: boolean;
 }) {
   const [category, setCategory] = useState<"features" | "videos">(canViewFeatures && (defaultView !== "video" || musicVideos.length === 0) ? "features" : "videos");
   const [tab, setTab] = useState<Tab>(defaultView);
@@ -95,7 +99,7 @@ function CollabGalleryContent({
     const filteredCatalog = filterCollabCatalog(catalog, tab).filter(song => {
       if (tab !== "video") return true;
       const released = song.isReleased === true || song.audioStatus === "Released";
-      return videoReleaseTab === "released" ? released : !released;
+      return videoReleaseTab === "released" ? released : !released && song.readyForCollab !== true;
     });
     const songs = filteredCatalog.sort((a, b) =>
       a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }) || a.slug.localeCompare(b.slug),
@@ -169,7 +173,7 @@ function CollabGalleryContent({
     <main className="collab-page">
       <header className="collab-heading" style={{ justifyContent: "space-between", letterSpacing: "normal" }}>
         <a className="collab-wordmark" href="/">CHXNDLER</a>
-        <button type="button" onClick={async () => { await fetch("/api/collab/logout", { method: "POST" }); window.location.assign("/collab"); }} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold tracking-normal text-white/65 transition hover:border-[#FD52AF]/50 hover:text-white">Switch artist</button>
+        {showSwitchArtist && <button type="button" onClick={async () => { await fetch("/api/collab/logout", { method: "POST" }); window.location.assign("/collab"); }} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold tracking-normal text-white/65 transition hover:border-[#FD52AF]/50 hover:text-white">Switch artist</button>}
       </header>
 
       {category === "features" && <div className="collab-tabs" role="tablist" aria-label="Music feature filters">
@@ -294,6 +298,7 @@ function CollabGalleryContent({
             meaningUrlOverride={null}
             showCollabRequest
             showStreamingLinks={selected.release.isReleased === true}
+            showSubjectToChangeNote={selected.from === "collabs"}
             invitedName={invitedDisplayName}
             invitedEmail={invitedEmail}
           />
@@ -313,19 +318,18 @@ function CollabGalleryContent({
         .collab-extra-cta a,.collab-extra-cta button{display:inline-flex;align-items:center;gap:.4rem;border:1px solid #ff3ea5;border-radius:999px;padding:.7rem 1rem;background:#ff3ea5;color:#100910;text-decoration:none;font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;transition:background .2s,border-color .2s,transform .2s;box-shadow:0 0 20px rgba(255,62,165,.2)}
         .collab-extra-cta a:hover,.collab-extra-cta button:hover{background:#ff66b8;border-color:#ff66b8;transform:translateY(-1px)}
         .collab-extra-cta a:focus-visible,.collab-extra-cta button:focus-visible{outline:2px solid #ff3ea5;outline-offset:3px}
-        .collab-wordmark{color:#ff3ea5;text-decoration:none;font-size:.8rem;letter-spacing:.18em}
+        .collab-wordmark{color:#ff3ea5;text-decoration:none;font-size:1rem;letter-spacing:.18em}
         .collab-category-tabs{display:flex;gap:.5rem;max-width:900px;margin:0 auto 1rem;padding:.25rem;border:1px solid rgba(255,255,255,.09);border-radius:999px;background:rgba(255,255,255,.035)}
         .collab-category-tabs button{flex:1;border:0;border-radius:999px;background:transparent;color:rgba(255,255,255,.58);padding:.8rem;font-size:.7rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
         .collab-category-tabs button[aria-selected="true"]{background:rgba(255,62,165,.14);color:#ff62b0;box-shadow:inset 0 0 0 1px rgba(255,62,165,.38)}
-        .collab-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:900px;margin:0 auto 1.5rem;padding:.25rem;border-radius:999px;background:rgba(255,255,255,.055)}
-        .collab-tabs button{border:0;border-radius:999px;background:transparent;color:var(--tab-color);opacity:.7;padding:.75rem .5rem;font-size:.7rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,opacity .2s}
+        .collab-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:900px;margin:0 auto 1.5rem;padding:.25rem;border-radius:999px;background:rgba(255,255,255,.055)}
+        .collab-tabs button{border:0;border-radius:999px;background:transparent;color:var(--tab-color);opacity:.7;padding:.9rem .5rem;font-size:.95rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,opacity .2s}
         .collab-tabs button[data-tab="collabs"]{--tab-color:#fcd34d}
         .collab-tabs button[data-tab="video"]{--tab-color:#ff3ea5}
-        .collab-tabs button[data-tab="complete"]{--tab-color:#69e0c0}
         .collab-tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--tab-color) 23%,#17171a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tab-color) 38%,transparent);color:var(--tab-color);opacity:1}
         .collab-tabs button:hover:not([aria-selected="true"]){opacity:1}
-        .collab-release-tabs{display:flex;justify-content:center;gap:.5rem;max-width:900px;margin:-.75rem auto 1.5rem}
-        .collab-release-tabs button{border:1px solid rgba(105,224,192,.3);border-radius:999px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.62);padding:.55rem 1rem;font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+        .collab-release-tabs{display:flex;justify-content:center;gap:.65rem;max-width:900px;margin:-.75rem auto 1.5rem}
+        .collab-release-tabs button{border:1px solid rgba(105,224,192,.3);border-radius:999px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.62);padding:.8rem 1.45rem;font-size:.95rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
         .collab-release-tabs button[aria-selected="true"]:first-child{border-color:rgba(105,224,192,.65);background:rgba(105,224,192,.14);color:#69e0c0}
         .collab-release-tabs button[aria-selected="true"]:last-child{border-color:rgba(131,201,255,.65);background:rgba(131,201,255,.14);color:#83c9ff}
         .collab-release-tabs button:focus-visible{outline:2px solid #69e0c0;outline-offset:2px}
@@ -356,10 +360,10 @@ function CollabGalleryContent({
         .collab-modal-background img,.collab-modal-background video{width:100%;height:100%;object-fit:cover;filter:blur(4px);transform:scale(1.04);opacity:.68}
         .collab-modal-background img[src]{filter:blur(5px);}
         .collab-modal-scrim{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(16,16,20,.46),rgba(16,16,20,.78) 45%,rgba(16,16,20,.9))}
-        @media(min-width:700px){.collab-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.collab-tabs button{font-size:.8rem}}
+        @media(min-width:700px){.collab-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.collab-tabs button{font-size:1rem}}
         @media(min-width:760px){.collab-video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(min-width:1100px){.collab-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-        @media(max-width:520px){.collab-tabs button{font-size:.57rem;letter-spacing:.08em;padding:.7rem .25rem}.collab-heading{font-size:.58rem}}
+        @media(max-width:520px){.collab-tabs button{font-size:.82rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem 1.2rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}}
         @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button{transition:none}}
       `}</style>
     </main>

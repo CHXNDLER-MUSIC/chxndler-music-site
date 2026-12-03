@@ -5,6 +5,7 @@ import { agreementStatusLabel, agreementTypeForContribution, agreementTypes, typ
 import AgreementBuilder from "@/components/admin/AgreementBuilder";
 import CollaborationInviteManager from "@/components/admin/CollaborationInviteManager";
 import CollaborationTermsEditor from "@/components/admin/CollaborationTermsEditor";
+import CollaborationWorkspace from "@/components/collab/CollaborationWorkspace";
 
 type RequestRow = { id: string; song_id: string | null; artist_name: string; first_name?: string | null; last_name?: string | null; contribution_type: string; recording_arrangement?: string | null; music_video_participation?: string | null; status: string; submitted_at: string; message: string | null; profile_link?: string | null; agreement_status?: string; project_status?: string; songs?: { title?: string } | null };
 type Song = { id: string; title: string };
@@ -29,6 +30,7 @@ export default function CollaborationOutreachTab({ songId = "", requestId = "" }
   const [inviteAgreementType, setInviteAgreementType] = useState<AgreementType>("singer_feature");
   const [inviteLink, setInviteLink] = useState("");
   const [selectedRequest, setSelectedRequest] = useState<Record<string, any> | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [requestLoading, setRequestLoading] = useState(false);
   const [agreementOpen, setAgreementOpen] = useState(false);
   const [agreementBusy, setAgreementBusy] = useState(false);
@@ -37,7 +39,7 @@ export default function CollaborationOutreachTab({ songId = "", requestId = "" }
   const [agreementLinkBusy, setAgreementLinkBusy] = useState(false);
 
   const openRequest = useCallback(async (id: string, preserve = false) => {
-    if (!preserve) { setSelectedRequest(null); setRequestLoading(true); setAgreementCopyLink(""); }
+    if (!preserve) { setSelectedRequest(null); setRequestLoading(true); setAgreementCopyLink(""); setWorkspaceOpen(false); }
     const response = await fetch(`/api/admin/collaboration-requests?id=${encodeURIComponent(id)}`, { cache: "no-store" });
     const result = await response.json();
     if (response.ok) {
@@ -49,6 +51,7 @@ export default function CollaborationOutreachTab({ songId = "", requestId = "" }
 
   function closeRequest() {
     setSelectedRequest(null);
+    setWorkspaceOpen(false);
     setRequestLoading(false);
     setAgreementOpen(false);
     setAgreementCopyLink("");
@@ -154,10 +157,11 @@ export default function CollaborationOutreachTab({ songId = "", requestId = "" }
       </div>
       {["awaiting_signature", "offer_sent", "sent"].includes(String(selectedRequest.agreement_status)) && !selectedRequest.collaborator_signed_at && <div className="mt-4 rounded-xl border border-[#FD52AF]/20 bg-[#FD52AF]/[.04] p-3"><p className="text-xs font-semibold text-white/75">Private agreement link</p>{agreementCopyLink ? <div className="mt-2 flex flex-wrap gap-2"><input aria-label="Private agreement link" readOnly value={agreementCopyLink} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/35 px-3 py-2 text-xs text-white/80"/><button type="button" onClick={() => void navigator.clipboard.writeText(agreementCopyLink).then(() => setAgreementNotice("Agreement link copied."))} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/75">Copy Link</button></div> : <div className="mt-2 flex flex-wrap items-center gap-3"><button type="button" disabled={agreementLinkBusy} onClick={() => void refreshAgreementLink()} className="rounded-lg border border-[#FD52AF]/35 px-3 py-2 text-xs font-semibold text-[#ff9bcd] disabled:opacity-50">{agreementLinkBusy ? "Generating…" : "Generate Copy Link"}</button><span className="text-[11px] text-white/45">Generates a replacement link; any previous link will stop working.</span></div>}</div>}
       <div className="mt-5"><p className="text-xs text-white/40">Your idea</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-white/80">{selectedRequest.message || "No idea provided."}</p></div>
-      {selectedRequest.song_id && <a href={`/admin/collaborations/${encodeURIComponent(selectedRequest.id)}/workspace`} className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FD52AF]/25 bg-[#FD52AF]/[.05] px-4 py-3 transition hover:border-[#FD52AF]/50 hover:bg-[#FD52AF]/[.09]">
+      {selectedRequest.song_id && <button type="button" aria-expanded={workspaceOpen} onClick={() => setWorkspaceOpen(value => !value)} className="mt-5 flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FD52AF]/25 bg-[#FD52AF]/[.05] px-4 py-3 text-left transition hover:border-[#FD52AF]/50 hover:bg-[#FD52AF]/[.09]">
         <span><span className="block text-sm font-semibold text-white">Song feedback</span><span className="mt-1 block text-xs text-white/55">Share a demo with {selectedRequest.artist_name || "this collaborator"} and collect timestamped feedback.</span></span>
-        <span className="text-sm font-semibold text-[#ff80c4]">Open workspace →</span>
-      </a>}
+        <span className="text-sm font-semibold text-[#ff80c4]">{workspaceOpen ? "Close workspace ↑" : "Open workspace →"}</span>
+      </button>}
+      {selectedRequest.song_id && workspaceOpen && <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-3 sm:p-4"><CollaborationWorkspace requestId={selectedRequest.id} admin embedded /></div>}
       {selectedRequest.events?.filter((event: any) => event.event === "agreement_changes_requested").slice(-1).map((event: any) => <div key={event.id} className="mt-4 rounded-xl border border-[#FD52AF]/25 bg-[#FD52AF]/[.05] p-3"><p className="text-xs font-bold text-[#ff9dcd]">Collaborator requested agreement changes · {new Date(event.created_at).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-white/75">{event.details?.note || "No note included."}</p></div>)}
       <label className="mt-4 block text-xs text-white/55">Request review status<select value={requestReviewStatus(selectedRequest)} disabled={agreementBusy || requestReviewStatus(selectedRequest) === "signed"} onChange={event => void updateRequestStatus(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#101014] px-3 py-2.5 text-sm text-white">{reviewStatuses.map(status => <option key={status} value={status}>{status[0].toUpperCase() + status.slice(1)}</option>)}</select></label>
       <div className="mt-4 border-t border-white/10 pt-3"><p className="text-xs font-semibold text-white/65">Agreement versions</p>{(selectedRequest.agreementVersions || []).length ? selectedRequest.agreementVersions.map((version: any) => <p key={version.id} className="mt-2 text-xs text-white/45">v{version.version} · {agreementTypes.find(type => type.value === version.agreement_type)?.label || version.agreement_type} · {agreementStatusLabel(version.agreement_status)} · {new Date(version.created_at).toLocaleString()} {version.document_url && <a href={version.document_url} target="_blank" rel="noreferrer" className="ml-2 text-[#ff80c4]">Document</a>} {version.signed_document_url && <a href={version.signed_document_url} target="_blank" rel="noreferrer" className="ml-2 text-emerald-200">Executed PDF</a>}</p>) : <p className="mt-1 text-xs text-white/35">No saved versions yet.</p>}</div>
