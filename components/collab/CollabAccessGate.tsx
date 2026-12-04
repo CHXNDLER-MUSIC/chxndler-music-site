@@ -7,33 +7,54 @@ export default function CollabAccessGate({ returnTo = "/collab" }: { returnTo?: 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [warpActive, setWarpActive] = useState(false);
+  const buttonAudioRef = useRef<HTMLAudioElement | null>(null);
   const warpAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    const button = new Audio("/audio/button.mp3");
+    button.preload = "auto";
+    buttonAudioRef.current = button;
+    button.load();
     const audio = new Audio("/audio/warp.mp3");
     audio.preload = "auto";
     audio.volume = 0.34;
     warpAudioRef.current = audio;
     audio.load();
     return () => {
+      button.pause();
+      buttonAudioRef.current = null;
       audio.pause();
       warpAudioRef.current = null;
     };
   }, []);
 
+  function playAndWait(audio: HTMLAudioElement | null, fallbackMs = 1800) {
+    return new Promise<void>(resolve => {
+      if (!audio) { resolve(); return; }
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(timeout);
+        audio.removeEventListener("ended", finish);
+        resolve();
+      };
+      const timeout = window.setTimeout(finish, fallbackMs);
+      audio.addEventListener("ended", finish, { once: true });
+      try {
+        audio.currentTime = 0;
+        void audio.play().catch(finish);
+      } catch { finish(); }
+    });
+  }
+
   async function enter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setError("");
-    // Start the warp sound in the click gesture so browser autoplay policies
-    // allow it. It is stopped again if access validation fails.
-    try {
-      const audio = warpAudioRef.current;
-      if (audio) {
-        audio.currentTime = 0;
-        void audio.play().catch(() => {});
-      }
-    } catch {}
+    // Play the button cue from the click gesture, then begin the warp after
+    // access has been verified and the cue finishes.
+    const buttonSound = playAndWait(buttonAudioRef.current);
     try {
       const response = await fetch("/api/collab/name-entry", {
         method: "POST",
@@ -42,9 +63,13 @@ export default function CollabAccessGate({ returnTo = "/collab" }: { returnTo?: 
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "We couldn't verify your collaboration access.");
+      await buttonSound;
+      void playAndWait(warpAudioRef.current, 3000);
       setWarpActive(true);
-      window.setTimeout(() => window.location.assign(returnTo), 2800);
+      window.setTimeout(() => window.location.replace(returnTo), 2800);
     } catch (cause) {
+      buttonAudioRef.current?.pause();
+      if (buttonAudioRef.current) buttonAudioRef.current.currentTime = 0;
       warpAudioRef.current?.pause();
       if (warpAudioRef.current) warpAudioRef.current.currentTime = 0;
       setError(cause instanceof Error ? cause.message : "We couldn't verify your collaboration access.");

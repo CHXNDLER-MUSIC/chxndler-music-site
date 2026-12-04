@@ -47,8 +47,15 @@ export async function POST(request: Request) {
     connection_status: allowedStatuses.includes(body.connection_status) ? body.connection_status : "not_contacted",
     follow_up_at: followUp,
   };
+  if (typeof row.email === "string" && row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  if (typeof row.email === "string") row.email = row.email.toLowerCase();
   if (!row.first_name && !row.last_name && !row.email && !row.phone) return NextResponse.json({ error: "Enter a name, email, or phone number." }, { status: 400 });
-  const { data, error } = await getSupabaseAdmin().from("marketing_contacts").insert(row).select("id").single();
+  const db = getSupabaseAdmin();
+  if (typeof row.email === "string" && row.email) {
+    const { data: existing } = await db.from("marketing_contacts").select("id").ilike("email", row.email).limit(1).maybeSingle();
+    if (existing) return NextResponse.json({ id: existing.id, existing: true });
+  }
+  const { data, error } = await db.from("marketing_contacts").insert(row).select("id").single();
   if (error) return NextResponse.json({ error: "Unable to save this contact." }, { status: 500 });
   return NextResponse.json({ id: data.id });
 }

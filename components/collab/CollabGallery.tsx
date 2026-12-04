@@ -256,7 +256,6 @@ function CollabGalleryContent({
                 </>
               )}
               {tab === "video" && videoReleaseTab === "unreleased" && item.release.releaseDate && <span data-release-status="expected" className="collab-release-date">{new Date(`${item.release.releaseDate}T00:00:00`).toLocaleDateString("en-US", { year: "numeric", month: "numeric", day: "numeric" })}</span>}
-              {item.release.readyForCollab && <span className="collab-card-badge collab-collab-badge">Open for Collab</span>}
             </button>
           ))}
         </section>

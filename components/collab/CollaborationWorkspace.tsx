@@ -176,15 +176,36 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
     setBusy(true); setUploadProgress(0); setUploadStage("Uploading securely…"); setError("");
     try {
       const mimeType = file.type || (file.name.toLowerCase().endsWith(".mp3") ? "audio/mpeg" : file.name.toLowerCase().endsWith(".wav") ? "audio/wav" : "audio/mp4");
-      const reserve = await fetch("/api/collab/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reserve-demo-upload", requestId, filename: file.name, mimeType, fileSize: file.size, notes: uploadNotes }) });
-      const reserved = await reserve.json(); if (!reserve.ok) throw new Error(reserved.error || "Could not prepare the upload.");
-      setUploadProgress(12); setUploadStage("Uploading audio to secure storage…");
-      const { error: uploadError } = await supabaseClient.storage.from("collaboration-workspace").uploadToSignedUrl(reserved.path, reserved.token, file, { contentType: mimeType, upsert: false });
-      if (uploadError) throw new Error(uploadError.message || "The audio upload failed.");
-      setUploadProgress(88); setUploadStage("Saving version…");
-      const finish = await fetch("/api/collab/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "finish-demo-upload", requestId, demoId: reserved.id, shareNow, requestIds: selectedRequests.length ? selectedRequests : [requestId] }) });
-      const result = await finish.json(); if (!finish.ok) throw new Error(result.error || "The version could not be finalized.");
-      result.id ||= reserved.id;
+      let result: any;
+      if (file.size <= 4 * 1024 * 1024) {
+        const form = new FormData();
+        form.set("action", "upload-demo"); form.set("requestId", requestId); form.set("file", file); form.set("notes", uploadNotes); form.set("shareNow", String(shareNow)); form.set("requestIds", (selectedRequests.length ? selectedRequests : [requestId]).join(","));
+        result = await new Promise<any>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", "/api/collab/workspace");
+          xhr.upload.onprogress = event => { if (event.lengthComputable) { setUploadProgress(Math.max(1, Math.round((event.loaded / event.total) * 88))); setUploadStage("Uploading audio securely…"); } };
+          xhr.upload.onload = () => { setUploadProgress(90); setUploadStage("Saving version…"); };
+          xhr.onerror = () => reject(new Error("Audio upload failed. Check your connection and retry."));
+          xhr.onabort = () => reject(new Error("Audio upload was cancelled."));
+          xhr.onload = () => {
+            let payload: any = {};
+            try { payload = JSON.parse(xhr.responseText || "{}"); } catch {}
+            if (xhr.status < 200 || xhr.status >= 300) reject(new Error(payload.error || "The audio version could not be saved."));
+            else resolve(payload);
+          };
+          xhr.send(form);
+        });
+      } else {
+        const reserve = await fetch("/api/collab/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reserve-demo-upload", requestId, filename: file.name, mimeType, fileSize: file.size, notes: uploadNotes }) });
+        const reserved = await reserve.json(); if (!reserve.ok) throw new Error(reserved.error || "Could not prepare the upload.");
+        setUploadProgress(12); setUploadStage("Uploading audio to secure storage…");
+        const { error: uploadError } = await supabaseClient.storage.from("collaboration-workspace").uploadToSignedUrl(reserved.path, reserved.token, file, { contentType: mimeType, upsert: false });
+        if (uploadError) throw new Error(uploadError.message || "The audio upload failed.");
+        setUploadProgress(88); setUploadStage("Saving version…");
+        const finish = await fetch("/api/collab/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "finish-demo-upload", requestId, demoId: reserved.id, shareNow, requestIds: selectedRequests.length ? selectedRequests : [requestId] }) });
+        result = await finish.json(); if (!finish.ok) throw new Error(result.error || "The version could not be finalized.");
+        result.id ||= reserved.id;
+      }
       if (!result.id) throw new Error("The upload finished, but the version record was not returned. Refresh the workspace before retrying.");
       setUploadProgress(100); setUploadStage("Upload complete.");
       setVersionId(result.id); setUploadOpen(false); setUploadFile(null); setUploadNotes("");
