@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CheckCircle2, Circle, Clapperboard, Cloud, Lightbulb, Music2, PencilLine, Rocket } from "lucide-react";
+import { CheckCircle2, Circle, Clapperboard, Cloud, Lightbulb, Rocket } from "lucide-react";
 import SongPractice from "@/components/admin/SongPractice";
 import SongContent from "@/components/admin/SongContent";
 import OutreachWorkspace from "@/components/admin/OutreachWorkspace";
-import SongProductionProgress from "@/components/admin/SongProductionProgress";
+import SongWorkspaceOverview from "@/components/admin/SongWorkspaceOverview";
 import MusicVideoWorkspace from "@/components/admin/MusicVideoWorkspace";
-import PostReleaseIconRow, { type PostReleaseKey, type PostReleaseState } from "@/components/admin/PostReleaseIconRow";
+import { type PostReleaseKey, type PostReleaseState } from "@/components/admin/PostReleaseIconRow";
 import { songProductionLabel } from "@/lib/songWorkflow";
 
 type SongProfile = {
@@ -42,7 +42,6 @@ const postReleaseStage: Record<PostReleaseKey, string> = {
   spotifyCanvas: "spotify_canvas", sky: "sky", chxndlerCard: "chxndler_card", musicVideo: "music_video_released",
   contentReleased: "content_released", playlistPitched: "playlist_pitch", syncPlacement: "sync_placement",
 };
-
 function musicVideoStages(project: MusicVideoProject) {
   const workspace = project.workspace || {};
   const creative = (workspace.creative || {}) as Record<string, any>;
@@ -60,99 +59,6 @@ function musicVideoStages(project: MusicVideoProject) {
   ];
 }
 
-type SongTask = {
-  id: string; song_id: string | null; parent_task_id: string | null; title: string;
-  description: string; status: string; priority: string; due_at: string | null;
-  task_category?: string; content?: { id: string; song_id: string; title: string } | null;
-};
-
-function SongTasksOverview({ songId, songTitle }: { songId: string; songTitle: string }) {
-  const [tasks, setTasks] = useState<SongTask[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/admin/tasks", { cache: "no-store" })
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Unable to load song tasks.");
-        if (active) setTasks(data.tasks || []);
-      })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load song tasks."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [songId]);
-
-  const songTasks = (() => {
-    const related = new Set(tasks.filter(task => task.song_id === songId || task.content?.song_id === songId).map(task => task.id));
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const task of tasks) {
-        if (task.parent_task_id && related.has(task.parent_task_id) && !related.has(task.id)) {
-          related.add(task.id);
-          changed = true;
-        }
-      }
-    }
-    return tasks.filter(task => related.has(task.id)).sort((a, b) =>
-      Number(Boolean(a.parent_task_id)) - Number(Boolean(b.parent_task_id)) ||
-      (a.due_at || "9999-12-31").localeCompare(b.due_at || "9999-12-31") || a.title.localeCompare(b.title),
-    );
-  })();
-  const openCount = songTasks.filter(task => task.status !== "done").length;
-
-  async function changeStatus(task: SongTask, status: string) {
-    const previous = tasks;
-    setTasks(current => current.map(item => item.id === task.id ? { ...item, status } : item));
-    setError("");
-    try {
-      const response = await fetch("/api/admin/tasks", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: task.id, status }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to update task status.");
-    } catch (reason) {
-      setTasks(previous);
-      setError(reason instanceof Error ? reason.message : "Unable to update task status.");
-    }
-  }
-
-  const taskIcon = (task: SongTask) => {
-    if (/\bsky\b/i.test(task.title)) return { Icon: Cloud, color: "#7dcfff" };
-    if (task.task_category === "music") return { Icon: Music2, color: "#52c9e9" };
-    if (task.task_category === "editing") return { Icon: PencilLine, color: "#bb93ff" };
-    return { Icon: PencilLine, color: "#f3bd59" };
-  };
-  const formatDate = (date: string | null) => date
-    ? new Date(`${date}T00:00:00`).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" })
-    : "No date";
-  return <details open className="rounded-xl border border-white/[.08] bg-[#111116]" aria-labelledby="song-tasks-heading">
-    <summary className="flex cursor-pointer list-none items-center gap-4 px-4 py-3.5 marker:hidden sm:px-5">
-      <span className="mr-auto"><span id="song-tasks-heading" className="block text-[.62rem] font-bold uppercase tracking-[.18em] text-white/45">Your task list</span><span className="mt-1 block text-sm font-bold text-white">Up Next</span></span>
-      <span className="text-xs text-white/50">{loading ? "Loading…" : `${songTasks.length} tasks · ${openCount} open`}</span>
-      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4 text-white/45"><path strokeLinecap="round" strokeLinejoin="round" d="m5 7.5 5 5 5-5"/></svg>
-    </summary>
-    <div className="border-t border-white/[.07] px-3 pb-2 sm:px-5">
-      {error && <p role="alert" className="rounded-lg border border-rose-300/20 bg-rose-300/[.05] px-3 py-2 text-xs text-rose-200">{error}</p>}
-      {loading ? <p className="py-5 text-sm text-white/45">Loading tasks…</p> : songTasks.length ? <div className="overflow-x-auto">
-        <table className="w-full min-w-[34rem] border-collapse text-left">
-          <thead><tr className="border-b border-white/[.08] text-[.62rem] font-bold uppercase tracking-[.16em] text-white/40"><th scope="col" className="w-10 px-1 py-3"/><th scope="col" className="px-2 py-3">Task</th><th scope="col" className="w-40 px-3 py-3">Song</th><th scope="col" className="w-32 px-2 py-3 text-right">Date</th></tr></thead>
-          <tbody>{songTasks.map(task => {
-            const { Icon, color } = taskIcon(task);
-            const complete = task.status === "done";
-            return <tr key={task.id} className="border-b border-white/[.07] last:border-0 hover:bg-white/[.018]">
-              <td className="px-1 py-3.5 align-middle"><button type="button" aria-label={complete ? `Reopen ${task.title}` : `Complete ${task.title}`} title={complete ? "Reopen task" : "Mark complete"} onClick={() => void changeStatus(task, complete ? "todo" : "done")} className={`inline-flex h-6 w-6 items-center justify-center rounded-full outline-none transition focus-visible:ring-2 focus-visible:ring-[#FD52AF] ${complete ? "text-emerald-300" : "text-white/35 hover:text-white/75"}`}>{complete ? <CheckCircle2 size={19}/> : <Circle size={19}/>}</button></td>
-              <td className="px-2 py-3.5"><div className="flex min-w-0 items-center gap-2.5"><Icon aria-hidden="true" size={17} strokeWidth={1.8} style={{ color }} className="shrink-0"/><span className={`min-w-0 text-sm font-semibold ${complete ? "text-white/40 line-through" : "text-white/85"}`}>{task.content ? <Link href={`/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`} className="hover:text-white">{task.title}</Link> : task.title}</span></div></td>
-              <td className="px-3 py-3.5 text-sm font-semibold text-[#ff9078]">{songTitle}</td>
-              <td className="whitespace-nowrap px-2 py-3.5 text-right text-sm tabular-nums text-white/45"><time dateTime={task.due_at || undefined}>{formatDate(task.due_at)}</time></td>
-            </tr>;
-          })}</tbody>
-        </table>
-      </div> : <p className="py-5 text-sm text-white/45">No tasks are linked to this song yet.</p>}
-    </div>
-  </details>;
-}
-
 export default function SongWorkspace({ id, embedded = false, onBack }: { id: string; embedded?: boolean; onBack?: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [lyrics, setLyrics] = useState("");
@@ -163,6 +69,14 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [workspaceProgress, setWorkspaceProgress] = useState({ production: 0, productionTotal: 4, assets: 0, assetsTotal: 6 });
+  const updateWorkspaceProgress = useCallback((progress: { production: number; productionTotal: number; assets: number; assetsTotal: number }) => {
+    setWorkspaceProgress(current => current.production === progress.production && current.productionTotal === progress.productionTotal && current.assets === progress.assets && current.assetsTotal === progress.assetsTotal ? current : progress);
+  }, []);
+  const [editingReleaseDate, setEditingReleaseDate] = useState(false);
+  const [releaseDateDraft, setReleaseDateDraft] = useState("");
+  const [catalogReleaseDate, setCatalogReleaseDate] = useState("");
+  const [savingReleaseDate, setSavingReleaseDate] = useState(false);
 
   async function load(): Promise<Profile | null> {
     setLoading(true); setProfile(null); setError("");
@@ -171,6 +85,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     if (!response.ok) { setError(data.error || "Unable to load song workspace."); setLoading(false); return null; }
     setProfile(data);
     setMeaning(data.meaning || "");
+    setCatalogReleaseDate(data.song.release_date || "");
     setLinkValues(Object.fromEntries(links.map(([label, key]) => [key, data.song[key] || ""])));
     setLoading(false);
     try {
@@ -203,23 +118,6 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     }
   }
 
-  async function patchSong(body: Record<string, unknown>) {
-    if (!profile) return false;
-    setBusy(true); setError("");
-    const response = await fetch("/api/admin/song-tracker", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id, ...body }) });
-    const data = await response.json(); setBusy(false);
-    if (!response.ok) { setError(data.error || "Unable to save song."); return false; }
-    setProfile(current => {
-      if (!current) return current;
-      const song = { ...current.song, ...body } as SongProfile;
-      if (typeof body.stage === "string" && typeof body.complete === "boolean") song.production_stages = { ...(current.song.production_stages || {}), [body.stage]: body.complete };
-      if (typeof body.workflow_stage === "string") song.production_tracking_started = true;
-      const stageKey = typeof body.stage === "string" ? (Object.entries(postReleaseStage).find(([, value]) => value === body.stage)?.[0] as PostReleaseKey | undefined) : undefined;
-      return { ...current, song, postRelease: stageKey && typeof body.complete === "boolean" ? { ...current.postRelease, [stageKey]: body.complete } : current.postRelease };
-    });
-    return true;
-  }
-
   async function saveCatalog(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaved(false); setError("");
     const form = new FormData(event.currentTarget);
@@ -231,7 +129,24 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     const result = await response.json();
     if (!response.ok) { setError(result.error || "Unable to save song details."); return; }
     setProfile(current => current ? { ...current, song: { ...current.song, ...body, metadata_provenance: Object.fromEntries(Object.entries(current.song.metadata_provenance || {}).filter(([key]) => !(key in body))) } as SongProfile, meaning: String(body.meaning || "") } : current);
+    setCatalogReleaseDate(String(body.release_date || ""));
     setMeaning(String(body.meaning || "")); setSaved(true);
+  }
+
+  async function saveReleaseDate() {
+    setSavingReleaseDate(true); setError("");
+    try {
+      const response = await fetch("/api/admin/song-profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id, release_date: releaseDateDraft || null }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save release date.");
+      setProfile(current => current ? { ...current, song: { ...current.song, release_date: releaseDateDraft || null, metadata_provenance: Object.fromEntries(Object.entries(current.song.metadata_provenance || {}).filter(([key]) => key !== "release_date")) } } : current);
+      setCatalogReleaseDate(releaseDateDraft);
+      setEditingReleaseDate(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to save release date.");
+    } finally {
+      setSavingReleaseDate(false);
+    }
   }
 
   async function savePracticeSetup(values: { bpm: number | null; musical_key: string; capo_fret: number | null; chord_shape: string }) {
@@ -257,6 +172,15 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     if (!response.ok) { setError(data.error || "Unable to save performance notes."); return false; }
     setProfile(current => current ? { ...current, song: { ...current.song, practice_notes: value } } : current);
     return true;
+  }
+
+  async function toggleOtherRelease(key: "contentReleased" | "playlistPitched" | "syncPlacement", complete: boolean) {
+    const stage = postReleaseStage[key];
+    const response = await fetch("/api/admin/song-tracker", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id, stage, complete }) });
+    const data = await response.json();
+    if (!response.ok) { setError(data.error || "Unable to update release tracking."); return; }
+    setProfile(current => current ? { ...current, song: { ...current.song, production_stages: data.song?.production_stages || { ...(current.song.production_stages || {}), [stage]: complete } }, postRelease: { ...current.postRelease, [key]: complete } } : current);
+    setError("");
   }
 
   async function saveLinks() {
@@ -287,22 +211,14 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
 
       <header className="mb-5 flex flex-wrap items-center gap-4 sm:gap-5">
         <img src={profile.coverUrl} alt={`${song.title} artwork`} className="h-20 w-20 shrink-0 rounded-xl border border-white/10 object-cover shadow-[0_10px_32px_rgba(0,0,0,.3)] sm:h-24 sm:w-24" />
-        <div className="min-w-0 flex-1"><p className="text-[.62rem] font-bold uppercase tracking-[.18em] text-[#EF43A3]">Song workspace</p><h1 className="mt-1 break-words text-2xl font-black tracking-tight sm:text-3xl">{song.title}</h1><div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/50"><span><span className="text-white/30">Release status</span> <strong className="font-semibold text-white/75">{song.is_released ? "Released" : "Unreleased"}</strong></span><span aria-hidden="true" className="text-white/20">·</span><span><span className="text-white/30">Production stage</span> <strong className="font-semibold text-white/75">{songProductionLabel(song)}</strong></span>{song.release_date && <><span aria-hidden="true" className="text-white/20">·</span><span><span className="text-white/30">Release date</span> <strong className="font-semibold text-white/75">{song.release_date}</strong></span></>}</div></div>
+        <div className="min-w-0 flex-1"><p className="text-[.62rem] font-bold uppercase tracking-[.18em] text-[#EF43A3]">Song workspace</p><h1 className="mt-1 break-words text-2xl font-black tracking-tight sm:text-3xl">{song.title}</h1><div className="mt-3 flex flex-wrap gap-2.5"><span className={`inline-flex flex-col rounded-lg border px-3 py-2 ${song.is_released ? "border-[#34D399]/30 bg-[#34D399]/[.08]" : "border-[#FF4FA3]/30 bg-[#FF4FA3]/[.08]"}`}><span className={`text-[.58rem] font-extrabold uppercase tracking-[.14em] ${song.is_released ? "text-[#6EE7B7]" : "text-[#FF80B8]"}`}>Release status</span><strong className={`mt-0.5 text-sm font-extrabold ${song.is_released ? "text-[#34D399]" : "text-[#FF4FA3]"}`}>{song.is_released ? "Released" : "Unreleased"}</strong></span><span className="inline-flex flex-col rounded-lg border border-[#C084FC]/30 bg-[#C084FC]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#D8B4FE]">Music Production</span><strong className="mt-0.5 text-sm font-extrabold text-[#C084FC]">{workspaceProgress.production}/{workspaceProgress.productionTotal} complete</strong><span className="mt-0.5 text-[.62rem] font-semibold text-[#D8B4FE]/80">Stage · {songProductionLabel(song)}</span></span><span className="inline-flex flex-col rounded-lg border border-[#22D3EE]/30 bg-[#22D3EE]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#67E8F9]">Release Assets</span><strong className="mt-0.5 text-sm font-extrabold text-[#22D3EE]">{workspaceProgress.assets}/{workspaceProgress.assetsTotal} complete</strong></span><span className="inline-flex flex-col rounded-lg border border-[#FACC15]/30 bg-[#FACC15]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#FDE047]">Release date</span>{editingReleaseDate ? <span className="mt-1 inline-flex items-center gap-1"><input autoFocus aria-label="Release date" type="date" value={releaseDateDraft} onChange={event => setReleaseDateDraft(event.target.value)} className="w-32 rounded border border-white/15 bg-[#111116] px-1 py-1 text-xs text-white focus:border-[#FACC15]/60 focus:outline-none"/><button type="button" disabled={savingReleaseDate} onClick={() => void saveReleaseDate()} className="rounded bg-[#FACC15] px-2 py-1 text-xs font-semibold text-black disabled:opacity-50">{savingReleaseDate ? "Saving…" : "Save"}</button><button type="button" disabled={savingReleaseDate} onClick={() => setEditingReleaseDate(false)} className="px-1 py-1 text-xs text-white/50 hover:text-white">Cancel</button></span> : <strong className="mt-0.5 text-sm font-extrabold text-[#FACC15]"><button type="button" title="Edit release date" onClick={() => { setReleaseDateDraft(song.release_date || ""); setEditingReleaseDate(true); }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FACC15]">{song.release_date || "Set date"}</button></strong>}</span></div></div>
       </header>
 
       <nav aria-label="Song workspace" className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-[#111116] p-1">{tabs.map(item => <button key={item} type="button" onClick={() => selectTab(item)} aria-current={tab === item ? "page" : undefined} className={`shrink-0 rounded-lg px-3.5 py-2.5 text-xs font-semibold uppercase transition sm:flex-1 sm:text-sm ${tab === item ? "bg-[#EF43A3]/12 text-white shadow-[inset_0_0_0_1px_rgba(239,67,163,.28)]" : "text-white/45 hover:bg-white/[.04] hover:text-white/80"}`}>{item}</button>)}</nav>
       {error && <p role="alert" className="mb-4 rounded-lg border border-red-300/20 bg-red-300/[.06] px-3 py-2.5 text-sm text-red-200">{error}</p>}
 
       {tab === "Overview" && <div className="space-y-4">
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,.8fr)]">
-          <SongProductionProgress song={song} onSaved={updated => setProfile(current => current ? { ...current, song: { ...current.song, ...updated } } : current)} />
-          <section className="rounded-xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="song-post-release-progress">
-            <div className="mb-2"><h2 id="song-post-release-progress" className="text-sm font-bold uppercase tracking-[.08em]">POST RELEASE</h2></div>
-            <PostReleaseIconRow compact state={profile.postRelease} onToggle={(key, value) => void patchSong({ stage: postReleaseStage[key], complete: value })} />
-          </section>
-        </div>
-
-        <SongTasksOverview songId={id} songTitle={song.title} />
+        <SongWorkspaceOverview song={song} otherReleaseStatus={{ contentReleased: profile.postRelease.contentReleased, playlistPitched: profile.postRelease.playlistPitched, syncPlacement: profile.postRelease.syncPlacement }} onToggleOtherRelease={(key, complete) => void toggleOtherRelease(key, complete)} onOpen={selectTab} onProgress={updateWorkspaceProgress} />
 
         <section className="rounded-xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="song-music-video">
           <div className="flex flex-wrap items-start gap-3"><div className="mr-auto"><h2 id="song-music-video" className="text-sm font-bold uppercase tracking-[.08em]">MUSIC VIDEO</h2><p className={`mt-1 text-xs ${profile.postRelease.musicVideo ? "text-emerald-300" : "text-white/45"}`}>{profile.postRelease.musicVideo ? "Completed" : profile.musicVideo ? "Project in progress" : "No project started."}</p></div>{profile.musicVideo && <button type="button" onClick={() => selectTab("Music Video")} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#EF43A3]/40 hover:text-white">Open Project</button>}</div>
@@ -313,9 +229,9 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
           <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 text-sm font-semibold text-white/75 marker:hidden sm:px-5"><span className="mr-auto">Song Details</span><span className="text-[.65rem] font-normal text-white/35">Metadata, release links &amp; promotion</span><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="m5 7.5 5 5 5-5"/></svg></summary>
           <div className="space-y-5 border-t border-white/[.07] px-4 py-4 sm:px-5">
             <form onSubmit={saveCatalog} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {([ ["Meaning", "meaning", meaning], ["Category", "category", song.category], ["Genre", "genre", song.genre], ["Sub-genre", "sub_genre", song.sub_genre], ["Sub-genre 2", "sub_genre_2", song.sub_genre_2] ] as const).map(([label, name, value]) => <label key={name} className="text-xs font-medium text-white/45">{label}{song.metadata_provenance?.[name] === "inferred" && <span className="ml-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[.58rem] font-bold tracking-wide text-amber-200">INFERRED</span>}{name === "meaning" ? <textarea name={name} defaultValue={value || ""} rows={4} className="mt-1.5 w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /> : <input name={name} defaultValue={value || ""} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" />}</label>)}
-              <label className="text-xs font-medium text-white/45">BPM{song.metadata_provenance?.bpm === "inferred" && <span className="ml-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[.58rem] font-bold tracking-wide text-amber-200">INFERRED</span>}<input name="bpm" type="number" min="1" max="400" defaultValue={song.bpm ?? ""} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /></label>
-              <label className="text-xs font-medium text-white/45">Release date{song.metadata_provenance?.release_date === "inferred" && <span className="ml-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[.58rem] font-bold tracking-wide text-amber-200">INFERRED</span>}<input name="release_date" type="date" defaultValue={song.release_date || ""} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /></label>
+              {([ ["Meaning", "meaning", meaning], ["Category", "category", song.category], ["Genre", "genre", song.genre], ["Sub-genre", "sub_genre", song.sub_genre], ["Sub-genre 2", "sub_genre_2", song.sub_genre_2] ] as const).map(([label, name, value]) => <label key={name} className="text-xs font-medium text-white/45">{label}{name === "meaning" ? <textarea name={name} defaultValue={value || ""} rows={4} className="mt-1.5 w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /> : <input name={name} defaultValue={value || ""} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" />}</label>)}
+              <label className="text-xs font-medium text-white/45">BPM<input name="bpm" type="number" min="1" max="400" defaultValue={song.bpm ?? ""} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /></label>
+              <label className="text-xs font-medium text-white/45">Release date<input name="release_date" type="date" value={catalogReleaseDate} onChange={event => setCatalogReleaseDate(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /></label>
               <button type="submit" className="self-end justify-self-start rounded-lg bg-[#EF43A3] px-4 py-2.5 text-xs font-bold text-[#170d14] transition hover:brightness-110">Save song details</button>{saved && <span role="status" className="self-center text-xs text-emerald-300">Saved</span>}
             </form>
 

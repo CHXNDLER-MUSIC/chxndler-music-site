@@ -79,9 +79,10 @@ export async function PATCH(request: Request) {
   if (typeof body.priority === "string" && priorities.includes(body.priority)) update.priority = body.priority;
   if (typeof body.title === "string" && body.title.trim()) update.title = body.title.trim().slice(0, 180);
   if (typeof body.description === "string") update.description = body.description.trim().slice(0, 5000);
-  if (body.due_at === null || body.due_at === "") update.due_at = null;
+  if (body.due_at === null || body.due_at === "") { update.due_at = null; update.due_at_is_manual = true; }
   else if (typeof body.due_at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.due_at)) {
     update.due_at = body.due_at;
+    update.due_at_is_manual = true;
   }
   if (Object.keys(update).length === 1) return NextResponse.json({ error: "No valid changes provided." }, { status: 400 });
   const { data, error } = await getSupabaseAdmin().from("admin_tasks").update(update).eq("id", body.id).select("id").maybeSingle();

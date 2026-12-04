@@ -62,7 +62,7 @@ export default function RecordingArrangementSelect({ id, name, value, onChange, 
       <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-white/65 transition-transform ${open ? "rotate-180" : ""}`}/>
     </button>
     {open && <div id={`${id}-options`} role="listbox" aria-label="Recording arrangement options" className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-[160] overflow-hidden rounded-xl border border-white/15 bg-black py-1 shadow-[0_16px_42px_rgba(0,0,0,.75)]">
-      {options.map((option, index) => <button key={option.value} ref={element => { optionRefs.current[index] = element; }} type="button" role="option" aria-selected={value === option.value} onClick={() => select(option.value)} onKeyDown={event => {
+      {options.map((option, index) => <button key={option.value} ref={element => { optionRefs.current[index] = element; }} type="button" role="option" aria-selected={value === option.value} onPointerDown={() => setOpen(false)} onClick={() => select(option.value)} onKeyDown={event => {
         if (event.key === "ArrowDown") { event.preventDefault(); moveFocus(index, 1); }
         if (event.key === "ArrowUp") { event.preventDefault(); moveFocus(index, -1); }
         if (event.key === "Escape") { event.preventDefault(); setOpen(false); triggerRef.current?.focus(); }

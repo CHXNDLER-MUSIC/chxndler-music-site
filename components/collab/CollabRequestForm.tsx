@@ -35,7 +35,6 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
   const [termsVersion, setTermsVersion] = useState(defaultVersion);
   const [termsText, setTermsText] = useState(defaultTerms);
   const dialogRef = useRef<HTMLElement>(null);
-  const emailRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef(close);
   const submissionKey = useRef("");
   const isPublicVideoApplication = !invitedName && !invitedEmail && Boolean(videoProjectId);
@@ -69,7 +68,9 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
     const previousFocus = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    emailRef.current?.focus();
+    // Keep initial focus on the dialog itself. Focusing the email field here
+    // triggers Safari's saved-contact autofill popover as soon as the form opens.
+    dialogRef.current?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -152,7 +153,7 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
   }
 
   return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeRef.current(); }}>
-    <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="collab-form-title" className="relative max-h-[100dvh] w-full max-w-[48rem] overflow-y-auto overscroll-contain rounded-t-3xl border border-white/[.12] bg-[#101014] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 text-white shadow-[0_0_0_1px_rgba(253,82,175,.06),0_2rem_5rem_rgba(0,0,0,.6)] sm:max-h-[92dvh] sm:rounded-3xl sm:px-9 sm:pb-6 sm:pt-6">
+    <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="collab-form-title" className="relative max-h-[100dvh] w-full max-w-[48rem] overflow-y-auto overscroll-contain rounded-t-3xl border border-white/[.12] bg-[#101014] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 text-white shadow-[0_0_0_1px_rgba(253,82,175,.06),0_2rem_5rem_rgba(0,0,0,.6)] sm:max-h-[92dvh] sm:rounded-3xl sm:px-9 sm:pb-6 sm:pt-6">
       {!done && <button type="button" onClick={close} aria-label="Close collaboration request" className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full text-lg text-white/45 transition hover:bg-white/[.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]">×</button>}
       {done ? <div className="flex min-h-[24rem] flex-col items-center justify-center px-2 py-10 text-center">
         <img src="/elements/alien.webp" alt="CHXNDLER alien logo" className="mb-5 h-24 w-24 object-contain" />
@@ -178,7 +179,7 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
               <input id="collab-artist-name" name="artistName" type="text" required autoComplete="nickname" maxLength={120} placeholder="ARTIST OR PROJECT NAME" className={fieldClass}/>
             </label>
             <label htmlFor="collab-email" className="block text-xs font-semibold uppercase text-white/75">EMAIL ADDRESS <span className="text-[#FD52AF]">*</span>
-              <input ref={emailRef} id="collab-email" name="email" type="email" required autoComplete="email" maxLength={320} value={email} onChange={event => setEmail(event.target.value)} placeholder="YOU@EXAMPLE.COM" className={fieldClass}/>
+              <input id="collab-email" name="email" type="email" required autoComplete="email" maxLength={320} value={email} onChange={event => setEmail(event.target.value)} placeholder="YOU@EXAMPLE.COM" className={fieldClass}/>
             </label>
             <label htmlFor="collab-profile" className="block text-xs font-semibold uppercase text-white/75">INSTAGRAM / MUSIC PROFILE <span className="font-normal text-white/40">OPTIONAL</span>
               <input id="collab-profile" name="profileLink" type="text" autoComplete="url" maxLength={500} placeholder="@YOURHANDLE OR PROFILE URL" className={fieldClass}/>

@@ -208,7 +208,6 @@ export default function ArtistReleaseDetail({
 
   return (
     <div ref={rootRef}>
-      {showSubjectToChangeNote && <p className="mb-3 text-center text-xs font-semibold text-[#ff3ea5]">Lyrics and artwork are subject to change.</p>}
       {/* Cover + title / player / streaming links */}
       <div className="grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center">
         {/* The cover doubles as a play/pause button. */}
@@ -253,6 +252,8 @@ export default function ArtistReleaseDetail({
           </span>}
         </button>
 
+        {showSubjectToChangeNote && <p className="-mt-3 -mb-1 text-center text-xs font-semibold text-[#ff3ea5]">Lyrics and artwork are subject to change.</p>}
+
         {showCollabRequest && <button
           type="button"
           onClick={() => { setCollabChoiceNotice(""); setCollabChoicesOpen(true); }}
@@ -295,7 +296,13 @@ export default function ArtistReleaseDetail({
           </h3>
           {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className="mt-2 max-w-prose text-sm leading-6 text-white/75">{release.oneLiner}</p>}
           {availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
-            {availableAudioVersions.map(version => <button key={version.key} type="button" aria-pressed={(version.key === "acoustic") === isAcoustic} onClick={() => selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`rounded-full px-4 py-2 text-xs font-extrabold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${(version.key === "acoustic") === isAcoustic ? "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]" : "text-white/60 hover:text-white"}`}>{version.label}</button>)}
+            {availableAudioVersions.map(version => {
+              const isActive = (version.key === "acoustic") === isAcoustic;
+              const activeStyle = version.key === "acoustic"
+                ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
+                : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
+              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`rounded-full px-4 py-2 text-xs font-extrabold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+            })}
           </div>}
 
           {/* Player */}

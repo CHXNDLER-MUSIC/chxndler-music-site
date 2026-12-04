@@ -19,6 +19,12 @@ function validatePlaylistInput(row: Record<string, unknown>) {
 }
 async function gate() { const auth = await getApiUser(); if (!auth) return { response: unauthorized(), email: "" }; if (!isAdminUser(auth.user)) return { response: forbidden(), email: "" }; return { response: null, email: auth.user.email || "CHXNDLER" }; }
 const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
+function databaseFailure(area: string, issue: { code?: string; message?: string } | null | undefined) {
+  console.error(`[playlist-outreach] ${area} query failed`, { code: issue?.code || null, message: issue?.message || null });
+  if (issue?.code === "PGRST200") return fail(`${area} could not load because a related table join is unavailable: ${issue.message || "relationship not found"}`, 503);
+  if (["PGRST205", "42P01", "42703"].includes(issue?.code || "")) return fail(`${area} schema is incomplete: ${issue?.message || "required table or column not found"}`, 503);
+  return fail(`${area} could not load from the database${issue?.code ? ` (${issue.code})` : ""}.`, 503);
+}
 const tokenKey = () => createHash("sha256").update(process.env.SUPABASE_SERVICE_ROLE_KEY || "").digest();
 function sealToken(token: string) { const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", tokenKey(), iv); const encrypted = Buffer.concat([cipher.update(token,"utf8"),cipher.final()]); return `${iv.toString("base64url")}.${cipher.getAuthTag().toString("base64url")}.${encrypted.toString("base64url")}`; }
 function revealToken(value: string | null) { if (!value || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null; try { const [iv,tag,encrypted]=value.split(".");const decipher=createDecipheriv("aes-256-gcm",tokenKey(),Buffer.from(iv,"base64url"));decipher.setAuthTag(Buffer.from(tag,"base64url"));return Buffer.concat([decipher.update(Buffer.from(encrypted,"base64url")),decipher.final()]).toString("utf8"); } catch { return null; } }
@@ -31,16 +37,16 @@ export async function GET(request: Request) {
     const [curators, playlists, opportunities] = await Promise.all([
       db.from("playlist_curators").select("*").order("updated_at",{ascending:false}).limit(2000),
       db.from("playlists").select("*").order("playlist_name").limit(3000),
-      db.from("playlist_opportunities").select("id,curator_id,song_id,recording_key,status,updated_at,songs(title),playlist_invitations(id,status,created_at),playlist_invitation_responses(response,message,created_at),playlist_outreach_activity(event_type,happened_at,details)").order("updated_at",{ascending:false}).limit(5000),
+      db.from("playlist_opportunities").select("id,curator_id,song_id,recording_key,status,updated_at,songs(title),playlist_invitations(id,status,created_at),playlist_outreach_activity(event_type,happened_at,details)").order("updated_at",{ascending:false}).limit(5000),
     ]);
-    const issue=[curators.error,playlists.error,opportunities.error].find(Boolean);if(issue)return fail("Curator database is unavailable. Apply the playlist outreach migration.",503);
+    const issue=[curators.error,playlists.error,opportunities.error].find(Boolean);if(issue)return databaseFailure("Curator database", issue);
     return NextResponse.json({curators:(curators.data||[]).map(curator=>({...curator,playlists:(playlists.data||[]).filter(p=>p.curator_id===curator.id),history:(opportunities.data||[]).filter(o=>o.curator_id===curator.id).slice(0,20),outreach_count:(opportunities.data||[]).filter(o=>o.curator_id===curator.id).length}))});
   }
   if (!uuid(songId)) return fail("Choose a song workspace.");
   const [songRes, profileRes, opportunityRes, curatorRes, playlistRes, demosRes, historyRes] = await Promise.all([
     db.from("songs").select("id,title,slug,meaning,genre,sub_genre,sub_genre_2,bpm,musical_key,lyrics,is_released,release_date,spotify_url,apple_music_url,youtube_music_video_url,sky_video_url").eq("id", songId).maybeSingle(),
     db.from("song_targeting_profiles").select("profile,recording_key").eq("song_id", songId),
-    db.from("playlist_opportunities").select("*,playlist_curators(*),playlist_opportunity_items(*,playlists(*)),playlist_invitations(id,status,created_at,expires_at,revoked_at,token_ciphertext),playlist_outreach_activity(id,event_type,details,happened_at),playlist_invitation_responses(*)").eq("song_id", songId).eq("recording_key", recordingKey).order("updated_at", { ascending: false }),
+    db.from("playlist_opportunities").select("*,playlist_curators(*),playlist_opportunity_items(*,playlists(*)),playlist_invitations(id,status,created_at,expires_at,revoked_at,token_ciphertext,playlist_invitation_responses(*)),playlist_outreach_activity(id,event_type,details,happened_at)").eq("song_id", songId).eq("recording_key", recordingKey).order("updated_at", { ascending: false }),
     db.from("playlist_curators").select("*").order("updated_at", { ascending: false }).limit(1000),
     db.from("playlists").select("*,playlist_curators(*)").order("updated_at", { ascending: false }).limit(2000),
     db.from("collab_demo_versions").select("id,version,status,notes,uploaded_at,shared_at,storage_path,original_filename").eq("song_id", songId).eq("status", "shared").order("version", { ascending: false }),
@@ -48,9 +54,12 @@ export async function GET(request: Request) {
   ]);
   if (songRes.error || !songRes.data) return fail("Song workspace not found.", 404);
   const error = [profileRes.error, opportunityRes.error, curatorRes.error, playlistRes.error, demosRes.error, historyRes.error].find(Boolean);
-  if (error) return fail("Playlist outreach tables are unavailable. Apply the playlist outreach migration first.", 503);
+  if (error) return databaseFailure("Playlist outreach", error);
   const counts = Object.fromEntries(statuses.map(status => [status, (opportunityRes.data || []).filter(row => row.status === status).length]));
-  const opportunities=(opportunityRes.data||[]).map(row=>({...row,playlist_invitations:(row.playlist_invitations||[]).map((invite:Row)=>({...invite,token:revealToken(invite.token_ciphertext)})),relationship_history:row.curator_id?(historyRes.data||[]).filter((entry:Row)=>entry.curator_id===row.curator_id && (entry.song_id!==songId || entry.recording_key!==recordingKey)).slice(0,12):[]}));
+  const opportunities=(opportunityRes.data||[]).map(row=>{
+    const invitations=(row.playlist_invitations||[]).map((invite:Row)=>({...invite,token:revealToken(invite.token_ciphertext)}));
+    return {...row,playlist_invitations:invitations,playlist_invitation_responses:invitations.flatMap((invite:Row)=>invite.playlist_invitation_responses||[]),relationship_history:row.curator_id?(historyRes.data||[]).filter((entry:Row)=>entry.curator_id===row.curator_id && (entry.song_id!==songId || entry.recording_key!==recordingKey)).slice(0,12):[]};
+  });
   return NextResponse.json({ song: songRes.data, profile: (profileRes.data || []).find(row => row.recording_key === recordingKey)?.profile || {}, opportunities, curators: curatorRes.data || [], playlists: playlistRes.data || [], recordings: [{ key: "primary", label: "Primary recording" }, ...(demosRes.data || []).map(demo => ({ key: demo.id, label: `Version ${demo.version}${demo.notes ? ` · ${demo.notes}` : ""}`, demoId: demo.id }))], counts });
 }
 

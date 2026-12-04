@@ -1,16 +1,39 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 export default function CollabAccessGate({ returnTo = "/collab" }: { returnTo?: string }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [warpActive, setWarpActive] = useState(false);
+  const warpAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const audio = new Audio("/audio/warp.mp3");
+    audio.preload = "auto";
+    audio.volume = 0.34;
+    warpAudioRef.current = audio;
+    audio.load();
+    return () => {
+      audio.pause();
+      warpAudioRef.current = null;
+    };
+  }, []);
 
   async function enter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setError("");
+    // Start the warp sound in the click gesture so browser autoplay policies
+    // allow it. It is stopped again if access validation fails.
+    try {
+      const audio = warpAudioRef.current;
+      if (audio) {
+        audio.currentTime = 0;
+        void audio.play().catch(() => {});
+      }
+    } catch {}
     try {
       const response = await fetch("/api/collab/name-entry", {
         method: "POST",
@@ -19,15 +42,18 @@ export default function CollabAccessGate({ returnTo = "/collab" }: { returnTo?: 
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "We couldn't verify your collaboration access.");
-      window.location.assign(returnTo);
+      setWarpActive(true);
+      window.setTimeout(() => window.location.assign(returnTo), 2800);
     } catch (cause) {
+      warpAudioRef.current?.pause();
+      if (warpAudioRef.current) warpAudioRef.current.currentTime = 0;
       setError(cause instanceof Error ? cause.message : "We couldn't verify your collaboration access.");
-    } finally {
       setLoading(false);
     }
   }
 
-  return <main style={{ background: "#050505" }} className="grid min-h-[100svh] place-items-center px-5 py-12 text-center text-white">
+  return <main style={{ background: "#050505" }} className="relative grid min-h-[100svh] place-items-center overflow-hidden px-5 py-12 text-center text-white">
+    {warpActive && <video autoPlay muted playsInline aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 h-full w-full object-cover"><source src="/skies/lightspeed.mp4" type="video/mp4" /></video>}
     <section className="w-full max-w-md">
       <img src="/elements/about.webp" alt="" className="mx-auto mb-6 h-20 w-20 object-contain [filter:drop-shadow(0_0_14px_rgba(253,82,175,.4))]" />
       <p className="text-xs font-bold tracking-[.24em] text-[#FD52AF]">CHXNDLER</p>
