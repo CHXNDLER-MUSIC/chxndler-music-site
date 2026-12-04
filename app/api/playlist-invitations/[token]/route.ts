@@ -16,7 +16,7 @@ type Context = { params: Promise<{ token: string }> };
 async function findInvite(token: string) {
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return null;
   const db = getSupabaseAdmin();
-  const { data } = await db.from("playlist_invitations").select("id,opportunity_id,outreach_record_id,curator_id,song_id,recording_key,demo_version_id,personal_note,status,expires_at,playlist_curators(first_name,full_name,organization),outreach_records(contact_name,playlist_name,organization,platform,category,opportunity_url,link,pitch,project_type,company_music_supervisor),songs(id,title,slug,meaning,is_released,release_date,spotify_url,apple_music_url,youtube_music_video_url,sky_video_url,lyrics)").eq("token_hash", hash(token)).maybeSingle();
+  const { data } = await db.from("playlist_invitations").select("id,opportunity_id,outreach_record_id,curator_id,song_id,recording_key,demo_version_id,personal_note,status,expires_at,playlist_curators(first_name,full_name,organization),outreach_records(contact_name,playlist_name,target_name,organization,platform,category,opportunity_url,link,pitch,project_type,company_music_supervisor,sync_idea_id,playlist_id),songs(id,title,slug,meaning,is_released,release_date,spotify_url,apple_music_url,youtube_music_video_url,sky_video_url,lyrics,genre,sub_genre,bpm)").eq("token_hash", hash(token)).maybeSingle();
   if (!data || data.status !== "active" || data.expires_at && Date.parse(data.expires_at) <= Date.now()) return null;
   return data;
 }
@@ -72,7 +72,8 @@ export async function GET(request: Request, { params }: Context) {
     if (typeof value !== "string") return false;
     try { return ["http:", "https:"].includes(new URL(value).protocol); } catch { return false; }
   }) || "";
-  const related = outreach ? { kind, platform: outreach.platform || null, opportunityName: outreach.playlist_name || outreach.organization || outreach.company_music_supervisor || outreach.contact_name || outreach.project_type || null, opportunityUrl } : null;
+  const { data: syncIdea } = outreach?.sync_idea_id ? await db.from("sync_ideas").select("reference_title,reference_type,big_category,core_emotion,text_hooks,scenes_to_search").eq("id", outreach.sync_idea_id).maybeSingle() : { data: null };
+  const related = outreach ? { kind, platform: outreach.platform || null, opportunityName: outreach.target_name || outreach.playlist_name || outreach.organization || outreach.company_music_supervisor || outreach.contact_name || outreach.project_type || null, opportunityUrl, projectType: outreach.project_type || null, genre: song.genre || "", subGenre: song.sub_genre || "", bpm: song.bpm || null, creativeIdea: kind === "sync" ? syncIdea : null } : null;
   const links = { spotifyUrl: song.spotify_url || "", appleMusicUrl: song.apple_music_url || "" };
   const workspaceVideo = videoProject.data?.workspace?.release?.videoUrl;
   const videoUrl = song.youtube_music_video_url || (typeof workspaceVideo === "string" ? workspaceVideo : null) || catalogVideo.data?.video_link || "";

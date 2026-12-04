@@ -41,13 +41,13 @@ export async function POST(request: Request) {
   const { data, error } = await db.from("outreach_communications").insert({ outreach_record_id: id, channel, occurred_at: occurredAt.toISOString(), summary }).select("id,channel,occurred_at,summary").single();
   if (error) return NextResponse.json({ error: "Unable to save communication history." }, { status: 500 });
   if (requestedChannel === "response") {
-    await db.from("outreach_records").update({ status: "In Conversation", updated_at: new Date().toISOString() }).eq("id", id).eq("status", "Contacted");
+    await db.from("outreach_records").update({ status: "In Discussion", updated_at: new Date().toISOString() }).eq("id", id).in("status", ["Sent", "Contacted"]);
     await db.from("playlist_outreach_activity").insert({ opportunity_id: null, outreach_record_id: id, event_type: "manual_response", details: { summary } });
     return NextResponse.json({ communication: data }, { status: 201 });
   }
   if (channel !== "note") {
-    const patch: Record<string, unknown> = { sent_at: occurredAt.toISOString().slice(0, 10), updated_at: new Date().toISOString() };
-    if (!record.status || record.status === "Planned") patch.status = "Contacted";
+    const patch: Record<string, unknown> = { sent_at: occurredAt.toISOString().slice(0, 10), last_contacted_at: occurredAt.toISOString(), updated_at: new Date().toISOString() };
+    if (!record.status || record.status === "Planned") patch.status = "Sent";
     const { data: current } = await db.from("outreach_records").select("follow_up_at").eq("id", id).maybeSingle();
     if (!current?.follow_up_at && (!record.status || record.status === "Planned")) patch.follow_up_at = new Date(new Date(occurredAt).getTime() + 7 * 86400000).toISOString().slice(0, 10);
     await db.from("outreach_records").update(patch).eq("id", id);

@@ -13,6 +13,10 @@ type DirectoryContact = {
   venue: string | null;
   note: string | null;
   industry_category: string;
+  categories: string[];
+  role_title: string | null;
+  website_url: string | null;
+  social_profiles: Record<string, string>;
   relationship: string | null;
   referred_by: string | null;
   connection_status: string;
@@ -75,6 +79,10 @@ function makeContact(input: Partial<DirectoryContact> & { id: string; name?: str
     venue: input.venue || input.organization || null,
     note: input.note || null,
     industry_category: input.industry_category || input.category || "Other",
+    categories: input.categories?.length ? input.categories : [input.industry_category || input.category || "Other"],
+    role_title: input.role_title || input.relationship || input.role || null,
+    website_url: input.website_url || null,
+    social_profiles: input.social_profiles || {},
     relationship: input.relationship || input.role || null,
     referred_by: input.referred_by || null,
     connection_status: input.connection_status || "not_contacted",
@@ -124,6 +132,10 @@ function mergeDuplicates(rows: DirectoryContact[]) {
       venue: primary.venue || ordered.find(row => row.venue)?.venue || null,
       note: primary.note || ordered.find(row => row.note)?.note || null,
       industry_category: primary.industry_category || ordered.find(row => row.industry_category)?.industry_category || "Other",
+      categories: [...new Set(group.flatMap(row => row.categories || [row.industry_category || "Other"]))],
+      role_title: primary.role_title || ordered.find(row => row.role_title)?.role_title || null,
+      website_url: primary.website_url || ordered.find(row => row.website_url)?.website_url || null,
+      social_profiles: primary.social_profiles || ordered.find(row => row.social_profiles && Object.keys(row.social_profiles).length)?.social_profiles || {},
       relationship: primary.relationship || ordered.find(row => row.relationship)?.relationship || null,
       site_profile_status: profileStatus,
       sources: [...new Set(group.flatMap(row => row.sources))],
@@ -140,7 +152,7 @@ export async function GET() {
 
   try {
     const [marketing, outreach, pitchLeads, profiles, guests, gigs, invites, collaborations, phoneSignups] = await Promise.all([
-      readAll("marketing_contacts", "id,first_name,last_name,email,phone,venue,note,industry_category,relationship,referred_by,connection_status,last_contacted_at,follow_up_at,site_profile_status", "first_name", "id"),
+      readAll("marketing_contacts", "id,first_name,last_name,email,phone,venue,note,industry_category,categories,role_title,website_url,social_profiles,relationship,referred_by,connection_status,last_contacted_at,follow_up_at,site_profile_status", "first_name", "id"),
       readAll("outreach_records", "id,first_name,last_name,email,contact_name,contact_email,organization,playlist_name,category,platform,song_title,status,sent_at,follow_up_at,pitch,notes", "id"),
       readAll("chx_pitch_opportunities", "import_lead_key,organization,category,lead_type,first_name,last_name,job_role,professional_email,submission_route", "import_lead_key"),
       readAll("profiles", "id,name,email,phone,profile_complete,created_at", "name", "id"),

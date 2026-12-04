@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     const [song, contact, playlist, idea] = await Promise.all([
       db.from("songs").select("id,title").eq("id", songId).maybeSingle(),
       contactId ? db.from("marketing_contacts").select("id,first_name,last_name,email,venue,relationship").eq("id", contactId).maybeSingle() : Promise.resolve({ data: null }),
-      playlistId ? db.from("playlists").select("id,playlist_name,platform,playlist_url").eq("id", playlistId).maybeSingle() : Promise.resolve({ data: null }),
+      playlistId ? db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_categories").eq("id", playlistId).maybeSingle() : Promise.resolve({ data: null }),
       ideaId ? db.from("sync_ideas").select("id,song_id,song_title,big_category,core_emotion,scenes_to_search").eq("id", ideaId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     if (!song.data) return fail("Song not found.", 404);
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
     if (!target) return fail("Enter the licensing target or project name.");
     if (idea.data?.song_id && idea.data.song_id !== songId) return fail("The selected sync idea belongs to a different song.");
     let duplicate = db.from("outreach_records").select("id,status,sent_at").eq("category", category).eq("song_id", songId).eq("record_type", "opportunity");
-    duplicate = category === "Playlists" ? duplicate.eq("playlist_id", playlistId) : duplicate.eq("contact_id", contactId || "00000000-0000-0000-0000-000000000000").ilike("target_name", target);
+    duplicate = category === "Playlists" ? duplicate.eq("playlist_id", playlistId) : duplicate.eq("contact_id", contactId || "00000000-0000-0000-0000-000000000000").eq("target_name", target);
     const existing = await duplicate.limit(1).maybeSingle();
     if (existing.data) return NextResponse.json({ existing: existing.data }, { status: 409 });
     const contactName = contact.data ? [contact.data.first_name, contact.data.last_name].filter(Boolean).join(" ") : "";
@@ -108,14 +108,14 @@ export async function POST(request: Request) {
       target_name: category === "Sync" ? target : null,
       project_type: category === "Sync" ? text(body.placementType, 100) || "Other" : null,
       opportunity_url: category === "Sync" ? text(body.targetUrl, 1000) : null,
-      playlist_genre: category === "Playlists" ? (playlist.data!.playlist_categories || []).join(", ") : null,
+      playlist_genre: category === "Playlists" ? (((playlist.data as any)?.playlist_categories || []) as string[]).join(", ") : null,
       pitch: "", email_subject: "", notes: "",
     };
     const created = await db.from("outreach_records").insert(row).select("id").single();
     if (created.error) {
       if (created.error.code === "23505") {
         let retry = db.from("outreach_records").select("id,status,sent_at").eq("category", category).eq("song_id", songId);
-        retry = category === "Playlists" ? retry.eq("playlist_id", playlistId) : retry.eq("contact_id", contactId || "00000000-0000-0000-0000-000000000000").ilike("target_name", target);
+        retry = category === "Playlists" ? retry.eq("playlist_id", playlistId) : retry.eq("contact_id", contactId || "00000000-0000-0000-0000-000000000000").eq("target_name", target);
         const row = await retry.limit(1).maybeSingle();
         if (row.data) return NextResponse.json({ existing: row.data }, { status: 409 });
       }
@@ -133,6 +133,8 @@ export async function PATCH(request: Request) {
   const allowed = ["song_id", "contact_id", "playlist_id", "sync_idea_id", "target_name", "project_type", "opportunity_url", "email_subject", "pitch", "status", "follow_up_at", "notes"];
   const update: Row = { updated_at: new Date().toISOString() };
   for (const field of allowed) if (field in body) update[field] = body[field] === "" ? null : body[field];
+  if (update.status && !["Planned", "Sent", "In Discussion", "Accepted", "Completed", "Declined", "Closed", "Contacted", "In Conversation"].includes(update.status)) return fail("Choose a valid outreach status.");
+  if (["Completed", "Declined", "Closed"].includes(String(update.status || ""))) update.follow_up_at = null;
   const result = await getSupabaseAdmin().from("outreach_records").update(update).eq("id", body.id).select("id").maybeSingle();
   if (result.error || !result.data) return fail("Unable to update this opportunity.", result.error ? 500 : 404);
   return NextResponse.json({ ok: true });

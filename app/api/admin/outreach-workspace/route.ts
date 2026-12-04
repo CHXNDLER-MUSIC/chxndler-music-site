@@ -44,7 +44,7 @@ function clean(body: Dict) {
 
 async function ensureInvite(db: ReturnType<typeof getSupabaseAdmin>, recordId: string, requestOrigin = "") {
   const base = publicSiteUrl();
-  const { data: record } = await db.from("outreach_records").select("id,song_id,contact_name,playlist_name,organization,platform,category,opportunity_url,link,pitch,songs(id,is_released,slug)").eq("id", recordId).maybeSingle();
+  const { data: record } = await db.from("outreach_records").select("id,song_id,contact_name,playlist_name,target_name,organization,platform,category,opportunity_url,link,pitch,songs(id,is_released,slug)").eq("id", recordId).maybeSingle();
   if (!record?.song_id) return { link: null as string | null, invitationId: null as string | null };
   const { data: existing } = await db.from("playlist_invitations").select("id,token_ciphertext,song_id").eq("outreach_record_id", recordId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (existing) {

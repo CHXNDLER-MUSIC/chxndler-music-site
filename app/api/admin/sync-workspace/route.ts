@@ -30,6 +30,15 @@ const nullable = new Set(["deadline", "submitted_at", "follow_up_at", "placement
 export async function POST(request: Request) {
   const denied = await gate(); if (denied) return denied;
   const body = await request.json();
+  if (body.kind === "idea") {
+    const songId = typeof body.song_id === "string" && /^[0-9a-f-]{36}$/i.test(body.song_id) ? body.song_id : null;
+    const title = typeof body.song_title === "string" ? body.song_title.trim().slice(0, 240) : "";
+    if (!title) return NextResponse.json({ error: "Choose a song for this sync idea." }, { status: 400 });
+    const row = { song_id: songId, song_title: title, reference_title: typeof body.reference_title === "string" ? body.reference_title.trim().slice(0, 300) : "", reference_type: typeof body.reference_type === "string" ? body.reference_type.trim().slice(0, 80) : "Film", core_emotion: typeof body.core_emotion === "string" ? body.core_emotion.trim().slice(0, 500) : "", big_category: typeof body.big_category === "string" ? body.big_category.trim().slice(0, 240) : "", movies: typeof body.movies === "string" ? body.movies.trim().slice(0, 3000) : "", tv_cartoons: typeof body.tv_cartoons === "string" ? body.tv_cartoons.trim().slice(0, 3000) : "", anime: typeof body.anime === "string" ? body.anime.trim().slice(0, 3000) : "", playlists: typeof body.playlists === "string" ? body.playlists.trim().slice(0, 3000) : "", text_hooks: typeof body.text_hooks === "string" ? body.text_hooks.trim().slice(0, 4000) : "", scenes_to_search: typeof body.scenes_to_search === "string" ? body.scenes_to_search.trim().slice(0, 4000) : "", notes: typeof body.notes === "string" ? body.notes.trim().slice(0, 6000) : "", is_favorite: body.is_favorite === true };
+    const result = await getSupabaseAdmin().from("sync_ideas").insert(row).select("id").single();
+    if (result.error) return NextResponse.json({ error: "Unable to save this sync idea." }, { status: 500 });
+    return NextResponse.json({ id: result.data.id }, { status: 201 });
+  }
   if (typeof body.kind !== "string" || !Object.hasOwn(tables, body.kind)) return NextResponse.json({ error: "Choose an opportunity or placement." }, { status: 400 });
   const kind = body.kind as keyof typeof tables;
   const allowed = kind === "opportunity"
@@ -50,7 +59,7 @@ export async function PATCH(request: Request) {
   const body = await request.json();
   if (body.kind === "idea") {
     if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return NextResponse.json({ error: "Choose a valid sync idea." }, { status: 400 });
-    const allowed = ["song_id", "song_title", "core_emotion", "big_category", "movies", "tv_cartoons", "anime", "playlists", "text_hooks", "scenes_to_search", "notes", "status", "is_favorite"];
+    const allowed = ["song_id", "song_title", "reference_title", "reference_type", "core_emotion", "big_category", "movies", "tv_cartoons", "anime", "playlists", "text_hooks", "scenes_to_search", "notes", "status", "is_favorite"];
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
     for (const field of allowed) if (field in body) update[field] = body[field] === "" && field === "song_id" ? null : body[field];
     if (typeof update.song_title === "string" && !update.song_title.trim()) return NextResponse.json({ error: "Song title is required." }, { status: 400 });

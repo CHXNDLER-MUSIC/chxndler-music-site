@@ -15,6 +15,13 @@ alter table public.playlists
   add column if not exists submission_method text;
 update public.playlists set platform = case when spotify_playlist_id is not null then 'Spotify' else coalesce(platform, 'Other') end where platform is null;
 
+alter table public.sync_ideas
+  add column if not exists reference_title text not null default '',
+  add column if not exists reference_type text not null default 'Film';
+update public.sync_ideas set reference_title = coalesce(nullif(reference_title, ''), nullif(movies, ''), nullif(tv_cartoons, ''), nullif(anime, ''), '') where reference_title = '';
+alter table public.sync_ideas drop constraint if exists sync_ideas_song_title_key;
+create index if not exists sync_ideas_song_title_idx on public.sync_ideas(song_title);
+
 create table if not exists public.playlist_contacts (
   playlist_id uuid not null references public.playlists(id) on delete cascade,
   contact_id uuid not null references public.marketing_contacts(id) on delete cascade,
@@ -30,7 +37,7 @@ insert into public.playlist_contacts (playlist_id, contact_id, is_primary)
 select p.id, c.id, true
 from public.playlists p
 join public.playlist_curators pc on pc.id = p.curator_id
-join public.marketing_contacts c on lower(trim(c.email)) = lower(trim(pc.email))
+join lateral (select mc.id from public.marketing_contacts mc where lower(trim(mc.email)) = lower(trim(pc.email)) order by mc.created_at, mc.id limit 1) c on true
 where nullif(trim(pc.email), '') is not null
 on conflict (playlist_id, contact_id) do nothing;
 
@@ -38,12 +45,15 @@ alter table public.outreach_records
   add column if not exists playlist_id uuid references public.playlists(id) on delete set null,
   add column if not exists sync_idea_id uuid references public.sync_ideas(id) on delete set null,
   add column if not exists target_name text,
+  add column if not exists last_contacted_at timestamptz,
   add column if not exists placement_type text,
   add column if not exists legacy_playlist_item_id uuid references public.playlist_opportunity_items(id) on delete set null,
   add column if not exists legacy_sync_opportunity_id uuid references public.sync_opportunities(id) on delete set null,
   add column if not exists sent_recipient_email text,
   add column if not exists sent_email_subject text,
   add column if not exists sent_email_body text;
+
+update public.outreach_records set last_contacted_at = sent_at::timestamptz where last_contacted_at is null and sent_at is not null;
 
 create unique index if not exists outreach_records_legacy_playlist_item_unique
   on public.outreach_records(legacy_playlist_item_id) where legacy_playlist_item_id is not null;
@@ -56,6 +66,11 @@ create unique index if not exists outreach_records_sync_pitch_unique
   where category = 'Sync' and song_id is not null and contact_id is not null and legacy_sync_opportunity_id is null;
 create index if not exists outreach_records_playlist_idx on public.outreach_records(playlist_id, updated_at desc) where playlist_id is not null;
 create index if not exists outreach_records_sync_idea_idx on public.outreach_records(sync_idea_id) where sync_idea_id is not null;
+
+-- Accept both canonical and preserved legacy values before data backfill.
+alter table public.outreach_records drop constraint if exists outreach_records_status_check;
+alter table public.outreach_records add constraint outreach_records_status_check
+  check (status is null or status in ('Planned','Sent','Contacted','In Discussion','In Conversation','Accepted','Completed','Declined','Closed','Interested','Won','Not interested','Follow-up'));
 
 alter table public.outreach_communications
   add column if not exists recipient_email text,
@@ -99,11 +114,6 @@ select 'Sync', 'opportunity', so.song_id,
   so.submitted_at, so.follow_up_at, so.notes, so.id, so.created_at, so.updated_at
 from public.sync_opportunities so
 where not exists (select 1 from public.outreach_records existing where existing.legacy_sync_opportunity_id = so.id);
-
--- Add the shared statuses while preserving legacy values already in use.
-alter table public.outreach_records drop constraint if exists outreach_records_status_check;
-alter table public.outreach_records add constraint outreach_records_status_check
-  check (status is null or status in ('Planned','Sent','Contacted','In Discussion','In Conversation','Accepted','Completed','Declined','Closed','Interested','Won','Not interested','Follow-up'));
 
 do $$ declare table_name text; begin
   foreach table_name in array array['playlist_contacts'] loop
