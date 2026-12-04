@@ -9,7 +9,7 @@ import { createOptOutToken } from "@/lib/outreachOptOut";
 
 export const runtime = "nodejs";
 const statuses = ["Planned", "Contacted", "In Conversation", "Accepted", "Completed", "Declined", "Closed"];
-const fields = ["song_id", "contact_id", "opportunity_url", "contact_method", "record_type", "playlist_name", "platform", "playlist_genre", "link", "category", "contact_name", "organization", "contact_email", "pitch", "email_subject", "follow_up_subject", "follow_up_message", "sent_at", "status", "follow_up_at", "notes", "result"] as const;
+const fields = ["song_id", "contact_id", "playlist_id", "sync_idea_id", "target_name", "project_type", "opportunity_url", "contact_method", "record_type", "playlist_name", "platform", "playlist_genre", "link", "category", "contact_name", "organization", "contact_email", "pitch", "email_subject", "follow_up_subject", "follow_up_message", "sent_at", "status", "follow_up_at", "notes", "result"] as const;
 type Dict = Record<string, any>;
 const text = (value: unknown, max = 10000) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const uuid = (value: unknown) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
@@ -24,7 +24,7 @@ function clean(body: Dict) {
   const row: Dict = {};
   for (const field of fields) if (field in body) {
     const value = body[field];
-    if (field === "song_id" || field === "contact_id") {
+    if (["song_id", "contact_id", "playlist_id", "sync_idea_id"].includes(field)) {
       if (value && !uuid(value)) throw new Error(field === "song_id" ? "Choose a valid song." : "Choose a valid contact.");
       row[field] = value || null;
     } else if (field === "sent_at" || field === "follow_up_at") {
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
   const denied = await gate(); if (denied) return denied;
   const db = getSupabaseAdmin();
   const [records, songs, contacts, invites] = await Promise.all([
-    db.from("outreach_records").select("id,song_id,contact_id,opportunity_url,contact_method,record_type,playlist_name,platform,playlist_genre,link,song_title,category,contact_name,organization,contact_email,pitch,email_subject,follow_up_subject,follow_up_message,sent_at,status,follow_up_at,notes,result,created_at,updated_at").order("updated_at", { ascending: false }),
+    db.from("outreach_records").select("id,song_id,contact_id,playlist_id,sync_idea_id,target_name,project_type,opportunity_url,contact_method,record_type,playlist_name,platform,playlist_genre,link,song_title,category,contact_name,organization,contact_email,pitch,email_subject,follow_up_subject,follow_up_message,sent_at,status,follow_up_at,notes,result,created_at,updated_at").order("updated_at", { ascending: false }),
     db.from("songs").select("id,title,slug,is_released,release_date,meaning").order("title"),
     db.from("marketing_contacts").select("id,first_name,last_name,email,venue,industry_category,connection_status,last_contacted_at").order("first_name"),
     db.from("playlist_invitations").select("id,outreach_record_id,token_ciphertext,status").not("outreach_record_id", "is", null).eq("status", "active"),
@@ -91,20 +91,10 @@ export async function GET(request: Request) {
   const songMap = new Map((songs.data || []).map(song => [song.id, song]));
   const base = publicSiteUrl();
   const inviteMap = new Map((invites.data || []).map(invite => [invite.outreach_record_id, invite]));
-  const result = await Promise.all((records.data || []).map(async row => {
-    let invite: { id: string; outreach_record_id: string; token_ciphertext: string | null; status: string } | undefined = inviteMap.get(row.id), token = revealToken(invite?.token_ciphertext || null);
-    if (!invite && row.song_id && row.record_type === "opportunity") {
-      try {
-        const ensured = await ensureInvite(db, row.id, new URL(request.url).origin);
-        if (ensured.invitationId) {
-          const { data } = await db.from("playlist_invitations").select("id,token_ciphertext").eq("id", ensured.invitationId).maybeSingle();
-          invite = data ? { id: data.id, outreach_record_id: row.id, token_ciphertext: data.token_ciphertext, status: "active" } : undefined;
-          token = revealToken(data?.token_ciphertext || null);
-        }
-      } catch (error) { console.error("Unable to prepare private outreach invitation", error); }
-    }
+  const result = (records.data || []).map(row => {
+    const invite = inviteMap.get(row.id), token = revealToken(invite?.token_ciphertext || null);
     return { ...row, song_title: songMap.get(row.song_id)?.title || row.song_title || "", song_slug: songMap.get(row.song_id)?.slug || null, release_date: songMap.get(row.song_id)?.release_date || null, invitation_link: token ? `${base}/playlist-invite/${token}` : null, invitation_id: invite?.id || null };
-  }));
+  });
   return NextResponse.json({ songs: songs.data || [], contacts: contacts.data || [], records: result });
 }
 
@@ -115,7 +105,8 @@ async function send(request: Request, body: Dict) {
   if (!record) return fail("Opportunity not found.", 404);
   if (["Completed", "Declined", "Closed"].includes(record.status || "")) return fail("Reopen this opportunity before sending another message.", 409);
   if (followUp ? !record.sent_at : !!record.sent_at) return fail(followUp ? "Send an initial pitch before a follow-up." : "An initial pitch was already sent. Use Send Follow-up instead.", 409);
-  const email = text(record.contact_email, 320);
+  const { data: currentContact } = record.contact_id ? await db.from("marketing_contacts").select("first_name,last_name,email,venue,connection_status").eq("id", record.contact_id).maybeSingle() : { data: null };
+  const email = text(currentContact?.email || record.contact_email, 320);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Add a valid recipient email address before sending.");
   const { data: song } = record.song_id ? await db.from("songs").select("title,slug,is_released,release_date").eq("id", record.song_id).maybeSingle() : { data: null };
   const pitch = text(body.pitch, 10000);
@@ -128,16 +119,19 @@ async function send(request: Request, body: Dict) {
     updated_at: new Date().toISOString(),
   }).eq("id", id);
   if (saved.error) return fail("Pitch draft could not be saved.", 500);
-  const subjectName = text(record.contact_name, 180).split(/\s+/)[0];
-  const subject = followUp ? text(body.follow_up_subject, 500) || `Following up: ${text(body.email_subject, 500) || record.playlist_name || record.contact_name}` : text(body.email_subject, 500) || (song?.is_released === false ? `${subjectName ? `${subjectName}, ` : ""}an early listen to ${song.title || "my upcoming song"}` : `${subjectName ? `${subjectName}, ` : ""}a song for ${record.playlist_name || record.organization || "you"}`);
+  const currentContactName = currentContact ? [currentContact.first_name, currentContact.last_name].filter(Boolean).join(" ") : "";
+  const recipientContactName = currentContactName || record.contact_name || "";
+  const subjectName = text(recipientContactName, 180).split(/\s+/)[0];
+  const targetName = record.target_name || record.playlist_name || record.organization || record.company_music_supervisor;
+  const subject = followUp ? text(body.follow_up_subject, 500) || `Following up: ${text(body.email_subject, 500) || targetName || recipientContactName}` : text(body.email_subject, 500) || (song?.is_released === false ? `${subjectName ? `${subjectName}, ` : ""}an early listen to ${song.title || "my upcoming song"}` : `${subjectName ? `${subjectName}, ` : ""}a song for ${targetName || "you"}`);
   const message = followUp ? text(body.follow_up_message, 10000) : pitch;
   if (!message) return fail("Write a message before sending.");
   const invitation = await ensureInvite(db, id, new URL(request.url).origin);
   if (!invitation.link) return fail("Choose a released song or share an approved recording before creating the private invitation.", 409);
-  const recipient = text(record.contact_name || record.playlist_name || record.organization, 180) || "friend";
-  const firstName = text(record.contact_name, 180).trim().split(/\s+/)[0] || "there";
+  const recipient = text(recipientContactName || targetName, 180) || "friend";
+  const firstName = text(recipientContactName, 180).trim().split(/\s+/)[0] || "there";
   const songTitle = text(song?.title || record.song_title, 250) || "my song";
-  const resolvedPitch = pitch.replace(/{{\s*(recipient_first_name|first_name)\s*}}/gi, firstName).replace(/{{\s*(recipient_display_name|contact_name)\s*}}/gi, recipient).replace(/{{\s*song_title\s*}}/gi, songTitle).replace(/{{\s*(playlist_name|playlist_names)\s*}}/gi, text(record.playlist_name || record.organization, 200)).replace(/{{\s*artist_name\s*}}/gi, "CHXNDLER");
+  const resolvedPitch = pitch.replace(/{{\s*(recipient_first_name|first_name)\s*}}/gi, firstName).replace(/{{\s*(recipient_display_name|contact_name)\s*}}/gi, recipient).replace(/{{\s*song_title\s*}}/gi, songTitle).replace(/{{\s*(playlist_name|playlist_names)\s*}}/gi, text(record.playlist_name || "", 200)).replace(/{{\s*artist_name\s*}}/gi, "CHXNDLER");
   const emailMessage = followUp ? message : composeOutreachMessage(resolvedPitch, firstName, songTitle, song?.is_released !== false, song?.release_date);
   const coverUrl = song?.slug ? resolvePublicAsset(songCoverPath(song.slug, songTitle)) : "";
   const optOutUrl = record.contact_id ? `${publicSiteUrl()}/api/outreach/unsubscribe?token=${encodeURIComponent(createOptOutToken(record.contact_id))}` : null;
@@ -145,18 +139,15 @@ async function send(request: Request, body: Dict) {
   const html = renderOutreachEmailHtml(emailData);
   const plain = renderOutreachEmailText(emailData);
   try {
-    if (record.contact_id) {
-      const { data: contact } = await db.from("marketing_contacts").select("connection_status").eq("id", record.contact_id).maybeSingle();
-      if (contact?.connection_status === "do_not_contact") return fail("This contact is marked do not contact.", 409);
-    }
+    if (currentContact?.connection_status === "do_not_contact") return fail("This contact is marked do not contact.", 409);
     const delivery = await sendResendEmail({ to: email, subject, html, text: plain, idempotencyKey: followUp ? `outreach-${id}-followup-${idempotency}` : `outreach-${id}-initial` });
     const now = new Date(), date = now.toISOString().slice(0, 10), followUpDate = new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10);
-    const patch: Dict = { sent_at: date, status: record.status === "Planned" || !record.status ? "Contacted" : record.status, updated_at: now.toISOString() };
+    const patch: Dict = { sent_at: date, sent_recipient_email: email, sent_email_subject: subject, sent_email_body: emailMessage, status: record.status === "Planned" || !record.status ? "Sent" : record.status, updated_at: now.toISOString() };
     if (!record.follow_up_at) patch.follow_up_at = followUpDate;
     const update = await db.from("outreach_records").update(patch).eq("id", id);
     if (update.error) return fail("Email was accepted but outreach activity could not be saved. Contact history needs reconciliation.", 500);
     const label = followUp ? "Follow-up email sent" : "Initial pitch email sent";
-    const history = await db.from("outreach_communications").insert({ outreach_record_id: id, channel: "email", occurred_at: now.toISOString(), summary: `${label} · ${subject}\n${message}\nInvitation: ${invitation.link}\nProvider ID: ${delivery.id}` });
+    const history = await db.from("outreach_communications").insert({ outreach_record_id: id, channel: "email", occurred_at: now.toISOString(), recipient_email: email, subject, message: emailMessage, summary: `${label} · ${subject}\n${message}\nInvitation: ${invitation.link}\nProvider ID: ${delivery.id}` });
     await db.from("playlist_outreach_activity").insert({ opportunity_id: null, outreach_record_id: id, invitation_id: invitation.invitationId, event_type: followUp ? "follow_up_sent" : "pitch_sent", details: { provider: "resend", provider_id: delivery.id, subject } });
     if (record.contact_id) await db.from("marketing_contacts").update({ last_contacted_at: now.toISOString(), updated_at: now.toISOString() }).eq("id", record.contact_id);
     if (history.error) return fail("Email was sent, but its communication entry could not be saved.", 500);
@@ -181,6 +172,14 @@ export async function POST(request: Request) {
       const result = await sendResendEmail({ to: email, subject, html, text: renderOutreachEmailText(emailData), idempotencyKey: `outreach-template-test-${randomUUID()}` });
       return NextResponse.json({ ok: true, id: result.id });
     } catch (error) { return fail(error instanceof Error ? error.message : "Test email could not be sent.", 502); }
+  }
+  if (body.action === "create-invitation") {
+    if (!uuid(body.id)) return fail("Choose a valid opportunity.");
+    try {
+      const invitation = await ensureInvite(getSupabaseAdmin(), body.id, new URL(request.url).origin);
+      if (!invitation.link) return fail("Choose a released song or approved shared recording before creating the private invitation.", 409);
+      return NextResponse.json({ id: invitation.invitationId, link: invitation.link });
+    } catch (error) { return fail(error instanceof Error ? error.message : "Invitation could not be created.", 500); }
   }
   if (body.action === "send-pitch" || body.action === "send-follow-up") return send(request, body);
   try {
