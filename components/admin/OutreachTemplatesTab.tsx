@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { playlistOutreachTemplates } from "@/lib/playlistOutreachTemplates";
 
 type Template = { id: string; name: string; channel: string; subject?: string; body: string };
 
 const templates: Template[] = [
+  ...playlistOutreachTemplates,
   {
     id: "card-giveaway-personal",
     name: "Golden Card · Personal",

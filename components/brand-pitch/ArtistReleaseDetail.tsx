@@ -58,6 +58,9 @@ export default function ArtistReleaseDetail({
   showSubjectToChangeNote = false,
   invitedName = "",
   invitedEmail = "",
+  privateInvitation = false,
+  invitationContent,
+  onlyAvailableTabs = false,
 }: {
   release: ArtistRelease;
   audioSrcOverride?: string;
@@ -74,6 +77,9 @@ export default function ArtistReleaseDetail({
   showSubjectToChangeNote?: boolean;
   invitedName?: string;
   invitedEmail?: string;
+  privateInvitation?: boolean;
+  invitationContent?: React.ReactNode;
+  onlyAvailableTabs?: boolean;
 }) {
   const { activeId, playing, loading, error, currentTime, duration, toggle, play, seek } = useBrandAudio();
   const { playHover, playClick } = useInteractionSound();
@@ -81,6 +87,12 @@ export default function ArtistReleaseDetail({
   const [meaning, setMeaning] = useState<string | null>(null);
   const [meaningOpen, setMeaningOpen] = useState(false);
   const [detailTab, setDetailTab] = useState<"lyrics" | "collectible" | "video">("lyrics");
+  const detailTabs = ([
+    ["lyrics", "Lyrics", showLyricsSection || lyrics.status !== "missing"],
+    ["collectible", "Collectible", !!release.cardArt],
+    ["video", "Music Video", !!release.videoEmbedUrl || !!release.videoConcept || !!release.videoPlan?.concept],
+  ] as const).filter(([, , available]) => !onlyAvailableTabs || available);
+  useEffect(() => { if (detailTabs.length && !detailTabs.some(([key]) => key === detailTab)) setDetailTab(detailTabs[0][0]); }, [detailTab, detailTabs]);
   const [collabOpen, setCollabOpen] = useState(false);
   const [collabChoicesOpen, setCollabChoicesOpen] = useState(false);
   const [contributionType, setContributionType] = useState("");
@@ -276,7 +288,7 @@ export default function ArtistReleaseDetail({
 
         <div className="min-w-0 w-full max-w-[42rem] mx-auto">
           <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white/85">
-            CHXNDLER × {invitedName?.trim() || "COLLABORATOR"}
+            {privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>
           <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] text-[#ff3ea5] break-words`} style={{ textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
             {release.title}
@@ -338,11 +350,13 @@ export default function ArtistReleaseDetail({
           </div>
           {!audioSrc && <p className="mt-[0.5rem] text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white/40">Audio file coming soon</p>}
           {audioSrc && isActive && error && <p className="mt-[0.5rem] text-[0.75rem] text-white/50">{error}</p>}
-          <nav role="tablist" aria-label="Song details" className="mt-5 grid grid-cols-3 gap-2 rounded-full border border-white/10 bg-black/35 p-1">
-            {([ ["lyrics", "Lyrics"], ["collectible", "Collectible"], ["video", "Music Video"] ] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={detailTab === key} onClick={() => setDetailTab(key)} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: PINK, background: "rgba(255,62,165,.14)", boxShadow: `inset 0 0 0 1px ${PINK}88, 0 0 18px ${PINK}33`, textShadow: `0 0 10px ${PINK}88` } : { color: "rgba(255,255,255,.62)" }}>{label}</button>)}
-          </nav>
+          {detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mt-5 grid gap-2 rounded-full border border-white/10 bg-black/35 p-1" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
+            {detailTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={detailTab === key} onClick={() => setDetailTab(key)} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: PINK, background: "rgba(255,62,165,.14)", boxShadow: `inset 0 0 0 1px ${PINK}88, 0 0 18px ${PINK}33`, textShadow: `0 0 10px ${PINK}88` } : { color: "rgba(255,255,255,.62)" }}>{label}</button>)}
+          </nav>}
         </div>
       </div>
+
+      {invitationContent}
 
       {collabChoicesOpen && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCollabChoicesOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="collab-options-title" className="w-full max-w-2xl rounded-t-3xl border border-white/10 bg-[#101014] p-5 text-white shadow-2xl sm:rounded-2xl sm:p-7"><div><p className="text-xs font-black uppercase tracking-[.2em] text-[#ff3ea5]">{release.title}{isAcoustic ? " · ACOUSTIC" : " · ELECTRIC"}</p><h2 id="collab-options-title" className="mt-2 text-2xl font-black">How would you like to collaborate?</h2>{release.videoConcept && release.collaborationOpportunities?.includes("video") && <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">Video vision: {release.videoConcept}</p>}</div><div className="mt-5 grid gap-2 sm:grid-cols-2">{([["feature", "SING / FEATURE", "Sing or rap a verse, or add a vocal feature.", "Vocals / Feature"], ["remix", "REMIX", "Shape the production, arrangement, or a remix.", "Production / Remix"], ["video", "CREATE MUSIC VIDEO", "Pitch a visual treatment or video collaboration.", "Music Video"]] as const).filter(([key]) => key === "remix" || (!release.isReleased && ((key === "feature" && (release.collaborationOpportunities?.includes("feature") || release.readyForCollab)) || (key === "video" && release.collaborationOpportunities?.includes("video"))))).map(([key, label, description, contribution]) => <button key={label} type="button" onClick={() => { setContributionType(contribution); setCollabChoiceNotice(""); }} aria-pressed={contributionType === contribution} className={`rounded-xl border p-4 text-left transition ${contributionType === contribution ? "border-[#ff3ea5] bg-[#ff3ea5]/10" : "border-white/10 bg-white/[.03] hover:border-white/25"}`}><span className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff", backgroundColor: key === "feature" ? "rgba(255,117,186,.12)" : key === "remix" ? "rgba(125,211,252,.12)" : "rgba(196,161,255,.12)" }}><ContributionIcon type={key} /></span><span className="font-bold" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff" }}>{label}</span></span><span className="mt-1 block text-xs leading-5 text-white/60">{description}</span></button>)}</div>{collabChoiceNotice && <p role="status" className="mt-4 rounded-lg border border-[#38B6FF]/25 bg-[#38B6FF]/[.08] p-3 text-sm text-white/80">{collabChoiceNotice}</p>}<div className="mt-5 flex flex-wrap justify-end gap-3"><button type="button" onClick={() => setCollabChoicesOpen(false)} className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/75">Cancel</button><button type="button" disabled={!contributionType} onClick={() => { if (!release.databaseId) { setCollabChoiceNotice("This opportunity is not connected to a song request workspace yet. Your choice has not been sent."); return; } setCollabChoicesOpen(false); setCollabOpen(true); }} className="rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button></div></section></div>}
       {collabOpen && release.databaseId && <CollabRequestForm songId={release.databaseId} title={isAcoustic ? `${release.title} (Acoustic)` : release.title} artwork={displayCover} invitedName={invitedName} invitedEmail={invitedEmail} initialContributionType={contributionType} initialMessage={collabInitialMessage} close={() => setCollabOpen(false)} />}

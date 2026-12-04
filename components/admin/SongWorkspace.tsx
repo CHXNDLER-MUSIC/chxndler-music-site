@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CheckCircle2, Circle, Clapperboard, Lightbulb, Rocket } from "lucide-react";
+import { CheckCircle2, Circle, Clapperboard, Cloud, Lightbulb, Music2, PencilLine, Rocket } from "lucide-react";
 import SongPractice from "@/components/admin/SongPractice";
 import SongContent from "@/components/admin/SongContent";
 import OutreachWorkspace from "@/components/admin/OutreachWorkspace";
@@ -66,7 +66,7 @@ type SongTask = {
   task_category?: string; content?: { id: string; song_id: string; title: string } | null;
 };
 
-function SongTasksOverview({ songId }: { songId: string }) {
+function SongTasksOverview({ songId, songTitle }: { songId: string; songTitle: string }) {
   const [tasks, setTasks] = useState<SongTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -117,27 +117,38 @@ function SongTasksOverview({ songId }: { songId: string }) {
     }
   }
 
-  const statusLabel: Record<string, string> = { todo: "To do", in_progress: "In progress", blocked: "Blocked", done: "Done" };
+  const taskIcon = (task: SongTask) => {
+    if (/\bsky\b/i.test(task.title)) return { Icon: Cloud, color: "#7dcfff" };
+    if (task.task_category === "music") return { Icon: Music2, color: "#52c9e9" };
+    if (task.task_category === "editing") return { Icon: PencilLine, color: "#bb93ff" };
+    return { Icon: PencilLine, color: "#f3bd59" };
+  };
+  const formatDate = (date: string | null) => date
+    ? new Date(`${date}T00:00:00`).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" })
+    : "No date";
   return <details open className="rounded-xl border border-white/[.08] bg-[#111116]" aria-labelledby="song-tasks-heading">
-    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 marker:hidden sm:px-5">
-      <span id="song-tasks-heading" className="mr-auto text-sm font-bold uppercase tracking-[.08em]">Tasks</span>
-      <span className="text-xs text-white/50">{loading ? "Loading…" : `${songTasks.length} total · ${openCount} open`}</span>
+    <summary className="flex cursor-pointer list-none items-center gap-4 px-4 py-3.5 marker:hidden sm:px-5">
+      <span className="mr-auto"><span id="song-tasks-heading" className="block text-[.62rem] font-bold uppercase tracking-[.18em] text-white/45">Your task list</span><span className="mt-1 block text-sm font-bold text-white">Up Next</span></span>
+      <span className="text-xs text-white/50">{loading ? "Loading…" : `${songTasks.length} tasks · ${openCount} open`}</span>
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4 text-white/45"><path strokeLinecap="round" strokeLinejoin="round" d="m5 7.5 5 5 5-5"/></svg>
     </summary>
-    <div className="space-y-2 border-t border-white/[.07] p-3 sm:p-4">
+    <div className="border-t border-white/[.07] px-3 pb-2 sm:px-5">
       {error && <p role="alert" className="rounded-lg border border-rose-300/20 bg-rose-300/[.05] px-3 py-2 text-xs text-rose-200">{error}</p>}
-      {loading ? <p className="py-3 text-sm text-white/45">Loading tasks…</p> : songTasks.length ? songTasks.map(task => <article key={task.id} className={`flex flex-wrap items-start gap-3 rounded-lg border border-white/[.07] bg-black/15 p-3 ${task.parent_task_id ? "ml-4 sm:ml-7" : ""}`}>
-        <div className="min-w-0 flex-1">
-          <h3 className={`text-sm font-semibold ${task.status === "done" ? "text-white/45 line-through" : "text-white/90"}`}>{task.title}</h3>
-          {task.description && task.description !== "Part of this song’s master schedule." && <p className="mt-1 text-xs leading-5 text-white/50">{task.description}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[.65rem] text-white/40">
-            {task.due_at && <time dateTime={task.due_at}>{new Date(`${task.due_at}T00:00:00`).toLocaleDateString()}</time>}
-            {task.task_category && <span className="rounded-full border border-white/10 px-2 py-0.5 capitalize">{task.task_category}</span>}
-            {task.content && <Link href={`/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`} className="text-[#ff76bd] hover:text-white">{task.content.title} · Content ↗</Link>}
-          </div>
-        </div>
-        <label className="shrink-0"><span className="sr-only">Status for {task.title}</span><select value={task.status} onChange={event => void changeStatus(task, event.target.value)} className="rounded-lg border border-white/10 bg-[#111116] px-2.5 py-2 text-xs text-white/75 outline-none focus:border-[#EF43A3]/45">{Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      </article>) : <p className="py-3 text-sm text-white/45">No tasks are linked to this song yet.</p>}
+      {loading ? <p className="py-5 text-sm text-white/45">Loading tasks…</p> : songTasks.length ? <div className="overflow-x-auto">
+        <table className="w-full min-w-[34rem] border-collapse text-left">
+          <thead><tr className="border-b border-white/[.08] text-[.62rem] font-bold uppercase tracking-[.16em] text-white/40"><th scope="col" className="w-10 px-1 py-3"/><th scope="col" className="px-2 py-3">Task</th><th scope="col" className="w-40 px-3 py-3">Song</th><th scope="col" className="w-32 px-2 py-3 text-right">Date</th></tr></thead>
+          <tbody>{songTasks.map(task => {
+            const { Icon, color } = taskIcon(task);
+            const complete = task.status === "done";
+            return <tr key={task.id} className="border-b border-white/[.07] last:border-0 hover:bg-white/[.018]">
+              <td className="px-1 py-3.5 align-middle"><button type="button" aria-label={complete ? `Reopen ${task.title}` : `Complete ${task.title}`} title={complete ? "Reopen task" : "Mark complete"} onClick={() => void changeStatus(task, complete ? "todo" : "done")} className={`inline-flex h-6 w-6 items-center justify-center rounded-full outline-none transition focus-visible:ring-2 focus-visible:ring-[#FD52AF] ${complete ? "text-emerald-300" : "text-white/35 hover:text-white/75"}`}>{complete ? <CheckCircle2 size={19}/> : <Circle size={19}/>}</button></td>
+              <td className="px-2 py-3.5"><div className="flex min-w-0 items-center gap-2.5"><Icon aria-hidden="true" size={17} strokeWidth={1.8} style={{ color }} className="shrink-0"/><span className={`min-w-0 text-sm font-semibold ${complete ? "text-white/40 line-through" : "text-white/85"}`}>{task.content ? <Link href={`/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`} className="hover:text-white">{task.title}</Link> : task.title}</span></div></td>
+              <td className="px-3 py-3.5 text-sm font-semibold text-[#ff9078]">{songTitle}</td>
+              <td className="whitespace-nowrap px-2 py-3.5 text-right text-sm tabular-nums text-white/45"><time dateTime={task.due_at || undefined}>{formatDate(task.due_at)}</time></td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div> : <p className="py-5 text-sm text-white/45">No tasks are linked to this song yet.</p>}
     </div>
   </details>;
 }
@@ -291,7 +302,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
           </section>
         </div>
 
-        <SongTasksOverview songId={id} />
+        <SongTasksOverview songId={id} songTitle={song.title} />
 
         <section className="rounded-xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="song-music-video">
           <div className="flex flex-wrap items-start gap-3"><div className="mr-auto"><h2 id="song-music-video" className="text-sm font-bold uppercase tracking-[.08em]">MUSIC VIDEO</h2><p className={`mt-1 text-xs ${profile.postRelease.musicVideo ? "text-emerald-300" : "text-white/45"}`}>{profile.postRelease.musicVideo ? "Completed" : profile.musicVideo ? "Project in progress" : "No project started."}</p></div>{profile.musicVideo && <button type="button" onClick={() => selectTab("Music Video")} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#EF43A3]/40 hover:text-white">Open Project</button>}</div>
