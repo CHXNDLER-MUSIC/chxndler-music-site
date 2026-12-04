@@ -142,7 +142,7 @@ async function send(request: Request, body: Dict) {
     if (currentContact?.connection_status === "do_not_contact") return fail("This contact is marked do not contact.", 409);
     const delivery = await sendResendEmail({ to: email, subject, html, text: plain, idempotencyKey: followUp ? `outreach-${id}-followup-${idempotency}` : `outreach-${id}-initial` });
     const now = new Date(), date = now.toISOString().slice(0, 10), followUpDate = new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10);
-    const patch: Dict = { sent_at: date, sent_recipient_email: email, sent_email_subject: subject, sent_email_body: emailMessage, status: record.status === "Planned" || !record.status ? "Sent" : record.status, updated_at: now.toISOString() };
+    const patch: Dict = { sent_at: date, last_contacted_at: now.toISOString(), sent_recipient_email: email, sent_email_subject: subject, sent_email_body: emailMessage, status: record.status === "Planned" || !record.status ? "Sent" : record.status, updated_at: now.toISOString() };
     if (!record.follow_up_at) patch.follow_up_at = followUpDate;
     const update = await db.from("outreach_records").update(patch).eq("id", id);
     if (update.error) return fail("Email was accepted but outreach activity could not be saved. Contact history needs reconciliation.", 500);
@@ -151,7 +151,7 @@ async function send(request: Request, body: Dict) {
     await db.from("playlist_outreach_activity").insert({ opportunity_id: null, outreach_record_id: id, invitation_id: invitation.invitationId, event_type: followUp ? "follow_up_sent" : "pitch_sent", details: { provider: "resend", provider_id: delivery.id, subject } });
     if (record.contact_id) await db.from("marketing_contacts").update({ last_contacted_at: now.toISOString(), updated_at: now.toISOString() }).eq("id", record.contact_id);
     if (history.error) return fail("Email was sent, but its communication entry could not be saved.", 500);
-    return NextResponse.json({ ok: true, invitationLink: invitation.link });
+    return NextResponse.json({ ok: true, invitationLink: invitation.link, sentAt: date, followUpAt: patch.follow_up_at || record.follow_up_at || followUpDate, status: patch.status });
   } catch (error) { return fail(error instanceof Error ? error.message : "Email could not be sent.", 502); }
 }
 

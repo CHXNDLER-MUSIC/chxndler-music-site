@@ -45,7 +45,7 @@ export default function CollabInviteExperience({ token, name, personalMessage = 
     {warpActive && <video autoPlay muted playsInline aria-hidden="true" className="collab-invite-warp"><source src="/skies/lightspeed.mp4" type="video/mp4" /></video>}
     <div className="collab-invite-content">
       <img className="collab-invite-wordmark" src="/elements/logo.webp" alt="CHXNDLER" />
-      <h1><span className="collab-invite-name">{name}</span>, let&apos;s create something unforgettable.</h1>
+      <h1><span className="collab-invite-name">{name}</span><span className="collab-invite-heading-message">Let&apos;s make something together.</span></h1>
       <p className="collab-invite-message">{personalMessage || (contributionType === "Other" ? "I've got some demos and unreleased music I'd love to share with you. Take a listen and let me know what speaks to you." : `I’d love to explore a ${contributionType.toLowerCase()} collaboration with you. Take a listen and see what speaks to you.`)}</p>
       <button type="button" className="collab-invite-enter" onClick={() => void enter()} disabled={entering}>
         <span className="collab-invite-glow" />
@@ -60,10 +60,11 @@ export default function CollabInviteExperience({ token, name, personalMessage = 
       .collab-invite-content{width:min(100%,38rem);display:flex;flex-direction:column;align-items:center}
       .collab-invite-wordmark{width:clamp(12rem,48vw,19rem);height:clamp(4rem,15vw,6.25rem);object-fit:contain;margin:0 auto 1rem;filter:drop-shadow(0 0 12px rgba(253,82,175,.36)) drop-shadow(0 0 30px rgba(253,82,175,.16))}
       .collab-invite-content h1{max-width:35rem;margin:0;font-size:clamp(2rem,7vw,3.4rem);font-weight:700;letter-spacing:-.045em;line-height:1.08}
-      .collab-invite-name{color:#FD52AF}
+      .collab-invite-name{display:block;color:#FD52AF}
+      .collab-invite-heading-message{display:block}
       .collab-invite-message{max-width:29rem;margin:1.25rem 0 1.7rem;color:rgba(255,255,255,.68);font-size:clamp(.9rem,3vw,1rem);line-height:1.8}
-      .collab-invite-enter{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;overflow:hidden;border:1px solid rgba(253,82,175,.7);border-radius:999px;background:linear-gradient(110deg,rgba(253,82,175,.2),rgba(253,82,175,.08));padding:1rem 1.7rem;color:#fff;font-size:.78rem;font-weight:800;letter-spacing:.15em;cursor:pointer;isolation:isolate;transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease;box-shadow:0 0 28px rgba(253,82,175,.12)}
-      .collab-invite-enter:hover{transform:translateY(-2px);border-color:#FD52AF;box-shadow:0 0 34px rgba(253,82,175,.25)}
+      .collab-invite-enter{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;width:100%;overflow:hidden;border:0;border-radius:1.1rem;background:#FD52AF;padding:1.1rem 1.7rem;color:#000;font-size:1.3rem;font-weight:800;letter-spacing:0;cursor:pointer;isolation:isolate;transition:transform .24s ease,filter .24s ease}
+      .collab-invite-enter:hover{transform:translateY(-2px);filter:brightness(1.08)}
       .collab-invite-enter:focus-visible{outline:2px solid #FD52AF;outline-offset:5px}
       .collab-invite-enter:disabled{cursor:wait}
       .collab-invite-glow{position:absolute;inset:0;z-index:-1;background:#FD52AF;opacity:0;filter:blur(22px);transition:opacity .24s ease}

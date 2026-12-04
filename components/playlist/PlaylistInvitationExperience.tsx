@@ -8,9 +8,9 @@ import { BrandAudioProvider, useBrandAudio } from "@/components/brand-pitch/Bran
 import type { ArtistRelease } from "@/components/brand-pitch/artistRelease";
 
 type Playlist = { id: string; playlist_name: string; playlist_url: string | null; playlist_artwork_url: string | null; curator_name?: string | null };
-type Opportunity = { kind: string; platform: string | null; opportunityName: string | null; opportunityUrl: string } | null;
+type Opportunity = { kind: string; platform: string | null; opportunityName: string | null; opportunityUrl: string; projectType?: string | null; genre?: string; subGenre?: string; bpm?: number | null; creativeIdea?: { reference_title?: string; reference_type?: string; core_emotion?: string; big_category?: string; text_hooks?: string; scenes_to_search?: string } | null } | null;
 type Invitation = { id: string; opportunityId: string | null; recipientLabel: string; selectedPlaylists: Playlist[]; opportunity?: Opportunity };
-type Release = ArtistRelease & { audioUrl: string; audioVersion: string };
+type Release = ArtistRelease & { audioUrl: string; audioVersion: string; availableVersions?: Array<{ version: number; notes: string | null; original_filename: string | null }> };
 
 export default function PlaylistInvitationExperience({ token, invitation, release }: { token: string; invitation: Invitation; release: Release }) {
   const nowPlaying = { title: release.title, artist: "CHXNDLER", artwork: release.coverArt };
@@ -80,7 +80,7 @@ function InvitationContent({ token, invitation, release }: { token: string; invi
     playlist: { heading: "A SONG FOR YOUR PLAYLIST", message: <>I’d love for you to consider this track for {playlistName ? <>{playlistUrl ? <a href={playlistUrl} target="_blank" rel="noopener noreferrer" className="text-pink-200 underline decoration-pink-200/40 underline-offset-4 hover:text-white">{playlistName}</a> : playlistName}</> : "your playlist"}. Let me know what you think!</> },
     influencer: { heading: "LET’S CREATE SOMETHING", message: <>I’d love to see what you could create with this song. Let me know what you think!</> },
     collaboration: { heading: "LET’S CREATE SOMETHING", message: <>I’d love to see what you could create with this song. Let me know what you think!</> },
-    sync: { heading: "LET’S BRING A STORY TO LIFE", message: <>I’d love to explore how this song could bring your next project to life.</> },
+    sync: { heading: "LET’S BRING A STORY TO LIFE", message: <>I’d love to explore how “{invitation.opportunity?.opportunityName || "this song"}” could bring your project to life.</> },
     brand: { heading: "LET’S CREATE SOMETHING TOGETHER", message: <>I’d love to explore what we could create together.</> },
     press: { heading: "THANKS FOR LISTENING", message: <>I’d love to hear your thoughts and share more about the story behind this song.</> },
     radio: { heading: "A SONG FOR YOUR AIRWAVES", message: <>I’d love for you to consider this track for your station or show.</> },
@@ -88,6 +88,7 @@ function InvitationContent({ token, invitation, release }: { token: string; invi
   };
   const selectedNote = note[kind] || note.opportunity;
   const pitchCard = <section className="mt-6 rounded-2xl bg-gradient-to-b from-black/25 to-transparent px-2 py-4 text-center sm:mt-7 sm:px-5" aria-label="A note from CHXNDLER">
+    {kind === "sync" && <div className="mx-auto mb-4 max-w-xl rounded-xl border border-white/10 bg-black/25 p-4 text-left"><p className="text-[10px] font-black uppercase tracking-[.18em] text-cyan-200">Licensing opportunity</p><p className="mt-1 text-sm font-bold">{invitation.opportunity?.opportunityName || "Project"}</p>{invitation.opportunity?.projectType && <p className="mt-1 text-xs text-white/60">{invitation.opportunity.projectType}</p>}<p className="mt-2 text-xs text-white/60">{[invitation.opportunity?.genre, invitation.opportunity?.subGenre, invitation.opportunity?.bpm ? `${invitation.opportunity.bpm} BPM` : ""].filter(Boolean).join(" · ")}</p>{invitation.opportunity?.creativeIdea && <div className="mt-3 border-t border-white/10 pt-3"><p className="text-[10px] font-bold uppercase tracking-wide text-white/45">Creative positioning</p><p className="mt-1 text-xs text-white/70">{[invitation.opportunity.creativeIdea.reference_title, invitation.opportunity.creativeIdea.big_category, invitation.opportunity.creativeIdea.core_emotion].filter(Boolean).join(" · ")}</p>{invitation.opportunity.creativeIdea.text_hooks && <p className="mt-2 text-xs leading-5 text-white/65">{invitation.opportunity.creativeIdea.text_hooks}</p>}{invitation.opportunity.creativeIdea.scenes_to_search && <p className="mt-1 text-xs leading-5 text-white/55">Ideal placement: {invitation.opportunity.creativeIdea.scenes_to_search}</p>}</div>}{(release.availableVersions?.length || 0) > 1 && <div className="mt-3 border-t border-white/10 pt-3"><p className="text-[10px] font-bold uppercase tracking-wide text-white/45">Available approved versions</p><p className="mt-1 text-xs text-white/60">{release.availableVersions?.map(version => version.original_filename || version.notes || `Version ${version.version}`).join(" · ")}</p></div>}</div>}
     <p className="text-[10px] font-black uppercase tracking-[.2em] text-[#ff3ea5]">{selectedNote.heading}</p>
     <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-white/90">{selectedNote.message}</p>
     <img src="/elements/PINK%20SIGNATURE.png" alt="CHXNDLER signature" className="mx-auto mt-1 block h-12 w-36 object-contain" />

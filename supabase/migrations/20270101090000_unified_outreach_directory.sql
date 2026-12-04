@@ -115,6 +115,26 @@ select 'Sync', 'opportunity', so.song_id,
 from public.sync_opportunities so
 where not exists (select 1 from public.outreach_records existing where existing.legacy_sync_opportunity_id = so.id);
 
+-- Preserve recipient-facing playlist links and their engagement on the shared
+-- opportunity when the old opportunity has exactly one playlist target.
+update public.playlist_invitations invite
+set outreach_record_id = record.id
+from public.playlist_opportunities old
+join public.playlist_opportunity_items item on item.opportunity_id = old.id
+join public.outreach_records record on record.legacy_playlist_item_id = item.id
+where invite.opportunity_id = old.id
+  and invite.outreach_record_id is null
+  and (select count(*) from public.playlist_opportunity_items all_items where all_items.opportunity_id = old.id) = 1;
+
+update public.playlist_outreach_activity activity
+set outreach_record_id = record.id
+from public.playlist_opportunities old
+join public.playlist_opportunity_items item on item.opportunity_id = old.id
+join public.outreach_records record on record.legacy_playlist_item_id = item.id
+where activity.opportunity_id = old.id
+  and activity.outreach_record_id is null
+  and (select count(*) from public.playlist_opportunity_items all_items where all_items.opportunity_id = old.id) = 1;
+
 do $$ declare table_name text; begin
   foreach table_name in array array['playlist_contacts'] loop
     execute format('alter table public.%I enable row level security', table_name);
