@@ -212,6 +212,22 @@ export async function POST(request: Request) {
       try { await notify(row, "Contribution submitted", `${actor} submitted contribution V${contribution.version} for review.`, ADMIN_EMAIL, `collab-contribution-${contribution.id}`); } catch {}
       return NextResponse.json({ ok: true, version: contribution.version });
     }
+    if (action === "upload-supporting-file") {
+      if (!form) return fail("Choose a file to upload.");
+      const file = form.get("file");
+      if (!(file instanceof File) || !file.size || file.size > 150 * 1024 * 1024) return fail("Choose a file under 150 MB.");
+      const id = crypto.randomUUID(), filename = file.name.slice(0, 240), mime = file.type || "application/octet-stream";
+      const safeName = filename.replace(/[\\/\0-\x1f]/g, "_");
+      const path = `files/${row.id}/${id}/${safeName}`;
+      const { error: uploadError } = await db.storage.from(BUCKET).upload(path, new Uint8Array(await file.arrayBuffer()), { contentType: mime, upsert: false });
+      if (uploadError) return fail(uploadError.message || "The file could not be uploaded.", 500);
+      const { error } = await db.from("collab_shared_files").insert({ id, request_id: row.id, storage_path: path, original_filename: filename, mime_type: mime, file_size: file.size, description: text(form.get("description"), 1000), uploaded_by_role: role, uploaded_by: actor });
+      if (error) return fail("The file uploaded, but could not be added to Files.", 500);
+      await log(db, row.id, role, actor, "supporting_file_shared", { file_id: id, filename });
+      const recipient = role === "admin" ? row.email : ADMIN_EMAIL;
+      try { await notify(row, "A supporting file was shared", `${actor} shared ${filename} in your collaboration workspace.`, recipient, `collab-file-${id}`); } catch {}
+      return NextResponse.json({ ok: true, id });
+    }
     if (action === "reserve-supporting-file") {
       const filename = text(body.filename, 240), mime = text(body.mimeType || "application/octet-stream", 160), size = Number(body.fileSize);
       if (!filename || !Number.isSafeInteger(size) || size < 1 || size > 150 * 1024 * 1024) return fail("Choose a file under 150 MB.");
@@ -418,6 +434,18 @@ export async function POST(request: Request) {
       await log(db, row.id, role, actor, "reminder_sent");
       try { await notify(row, "Collaboration reminder", "A quick reminder to check your collaboration workspace for the latest demo, feedback, or next steps.", row.email, `collab-reminder-${row.id}-${new Date().toISOString().slice(0, 10)}`); } catch { return fail("Reminder email failed to send. Check Resend configuration.", 502); }
       return NextResponse.json({ ok: true });
+    }
+    if (action === "submit-for-feedback") {
+      if (role !== "admin") return fail("Only CHXNDLER can submit a workspace for feedback.", 403);
+      if (!row.email) return fail("This collaborator does not have an email address on file.");
+      const workspaceUrl = `${baseUrl()}/collab/workspace?requestId=${encodeURIComponent(row.id)}`;
+      try {
+        await notify(row, "Your collaboration demo is ready for feedback", "A new demo is ready for you to review. Open your private collaboration workspace to listen and leave feedback.", row.email, `collab-submit-feedback-${row.id}-${new Date().toISOString().slice(0, 10)}`);
+      } catch { return fail("The collaborator email could not be sent. Check Resend configuration.", 502); }
+      const { error } = await db.from("collaboration_requests").update({ workspace_status: "awaiting_review", updated_at: new Date().toISOString() }).eq("id", row.id);
+      if (error) return fail("The email was sent, but the workspace status could not be updated.", 500);
+      await log(db, row.id, role, actor, "workspace_submitted_for_feedback", { workspace_url: workspaceUrl });
+      return NextResponse.json({ ok: true, workspaceUrl });
     }
     if (action === "terminate") {
       if (role !== "admin") return fail("Only CHXNDLER can terminate this agreement.", 403);

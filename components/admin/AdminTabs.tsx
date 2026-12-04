@@ -12,8 +12,8 @@ import { sfx } from "@/lib/sfx";
 
 type Tab = "overview" | "songs" | "content" | "outreach" | "tasks" | "finance";
 type IconName = "overview" | "songs" | "content" | "outreach" | "tasks" | "finance" | "more";
-const primary: Array<[Tab, string, IconName]> = [["overview", "Overview", "overview"], ["songs", "Songs", "songs"], ["content", "Content", "content"], ["tasks", "Tasks", "tasks"], ["outreach", "Outreach", "outreach"]];
-const more: Array<[Tab, string, IconName]> = [["finance", "Finance", "finance"]];
+const primary: Array<[Tab, string, IconName]> = [["overview", "OVERVIEW", "overview"], ["songs", "SONGS", "songs"], ["content", "CONTENT", "content"], ["tasks", "TASKS", "tasks"], ["outreach", "OUTREACH", "outreach"]];
+const more: Array<[Tab, string, IconName]> = [["finance", "FINANCE", "finance"]];
 
 function TabIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {

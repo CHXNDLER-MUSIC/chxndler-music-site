@@ -109,6 +109,7 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
   const [sharedFilesOpen, setSharedFilesOpen] = useState(false), [versionMenuOpen, setVersionMenuOpen] = useState(false), [optionsOpen, setOptionsOpen] = useState(false), [agreement, setAgreement] = useState<any>(null), [agreementOpen, setAgreementOpen] = useState(false);
   const [deadline, setDeadline] = useState(""), [deadlineReason, setDeadlineReason] = useState("");
   const [terminationNotice, setTerminationNotice] = useState(""), [terminationConfirm, setTerminationConfirm] = useState(false);
+  const [workspaceLink, setWorkspaceLink] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const currentDemo = useMemo(() => (data?.demos || []).find((demo: any) => demo.id === versionId) || data?.demos?.[0], [data, versionId]);
   const notes: Note[] = ((data?.feedback || []) as Note[]).filter(note => !admin || selectedRequests.includes(note.request_id));
@@ -138,6 +139,33 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
     try {
       const response = await fetch("/api/collab/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, ...body }) }), result = await response.json();
       if (!response.ok) throw new Error(result.error || "That action could not be completed.");
+      if (body.action === "feedback") {
+        const createdAt = new Date().toISOString();
+        const note: Note = {
+          id: result.id,
+          request_id: requestId,
+          demo_version_id: String(body.demoId),
+          author_role: admin ? "admin" : "collaborator",
+          author_name: admin ? "CHXNDLER" : data?.workspace?.artist_name || "Collaborator",
+          category: String(body.category || "General"),
+          categories: Array.isArray(body.categories) ? body.categories as string[] : [String(body.category || "General")],
+          comment: String(body.comment || ""),
+          scope: String(body.scope || "song"),
+          start_seconds: typeof body.startSeconds === "number" ? body.startSeconds : null,
+          end_seconds: typeof body.endSeconds === "number" ? body.endSeconds : null,
+          status: "open",
+          created_at: createdAt,
+          collab_demo_versions: { version: currentDemo?.version || 1 },
+          collab_feedback_replies: [],
+        };
+        setData((previous: any) => previous ? { ...previous, feedback: [note, ...(previous.feedback || [])] } : previous);
+        return result;
+      }
+      if (body.action === "submit-for-feedback") {
+        setWorkspaceLink(String(result.workspaceUrl || ""));
+        setData((previous: any) => previous ? { ...previous, workspace: { ...previous.workspace, status: "awaiting_review" } } : previous);
+        return result;
+      }
       await load(versionId); return result;
     } catch (cause) { setError(cause instanceof Error ? cause.message : "That action could not be completed."); return null; }
     finally { setBusy(false); }
@@ -161,14 +189,14 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
   async function uploadSharedFile(file: File) {
     setBusy(true); setUploadProgress(15); setUploadStage("Preparing secure upload…"); setError("");
     try {
-      const reserveResponse = await fetch("/api/collab/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reserve-supporting-file", requestId, filename: file.name, mimeType: file.type || "application/octet-stream", fileSize: file.size }) });
-      const reserved = await reserveResponse.json(); if (!reserveResponse.ok) throw new Error(reserved.error || "Could not prepare this file.");
+      const form = new FormData();
+      form.set("action", "upload-supporting-file"); form.set("requestId", requestId); form.set("file", file); form.set("description", fileDescription);
       setUploadProgress(30); setUploadStage("Uploading file…");
-      const { error: uploadError } = await supabaseClient.storage.from("collaboration-workspace").uploadToSignedUrl(reserved.path, reserved.token, file, { contentType: file.type || "application/octet-stream", upsert: false });
-      if (uploadError) throw new Error(uploadError.message || "File upload failed.");
+      const uploadResponse = await fetch("/api/collab/workspace", { method: "POST", body: form });
+      const uploaded = await uploadResponse.json();
+      if (!uploadResponse.ok) throw new Error(uploaded.error || "File upload failed.");
       setUploadProgress(85); setUploadStage("Finishing upload…");
-      const finish = await fetch("/api/collab/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "finish-supporting-file", requestId, id: reserved.id, path: reserved.path, filename: file.name, mimeType: file.type || "application/octet-stream", fileSize: file.size, description: fileDescription }) });
-      const result = await finish.json(); if (!finish.ok) throw new Error(result.error || "The file could not be added to Files.");
+      setUploadProgress(100); setUploadStage("Upload complete.");
       setUploadOpen(false); setUploadFile(null); setFileDescription(""); await load(versionId);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "File upload failed."); }
     finally { setBusy(false); setUploadProgress(0); setUploadStage(""); }
@@ -210,8 +238,10 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
           <div className="border-t border-white/[.08] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><p className="text-sm font-semibold">Add comment</p>{scope === "song" ? <span className="rounded-full border border-[#FD52AF]/25 bg-[#FD52AF]/[.07] px-2.5 py-1 font-mono text-xs text-[#FD52AF]">Whole song</span> : selection && <span className="rounded-full border border-[#FD52AF]/30 bg-[#FD52AF]/[.08] px-2.5 py-1 font-mono text-xs font-semibold text-[#FD52AF]">{selection.end - selection.start > .04 ? `${clock(selection.start)}–${clock(selection.end)}` : clock(selection.start)}</span>}</div><div className="flex items-center gap-2">{scope !== "song" && selection && <button type="button" aria-label="Clear time selection" onClick={() => { setSelection(null); setScope("song"); }} className="grid h-7 w-7 place-items-center rounded-full text-sm text-white/55 hover:bg-white/10 hover:text-white">×</button>}<button type="button" aria-pressed={scope === "song"} onClick={() => { setScope(scope === "song" ? "moment" : "song"); setSelection(null); }} className={`rounded-full px-2.5 py-1 text-[11px] ${scope === "song" ? "bg-white/10 text-white/90" : "text-white/60 hover:text-white"}`}>Whole song</button></div></div>
             <div className="mt-3 flex flex-wrap gap-2">{CATEGORIES.map(tag => { const active = categories.includes(tag.name); return <button type="button" key={tag.name} aria-pressed={active} onClick={() => setCategories(value => active ? value.filter(item => item !== tag.name) : [...value, tag.name])} style={{ borderColor: active ? `${tag.color}90` : "rgba(255,255,255,.1)", background: active ? `${tag.color}18` : "transparent", color: active ? tag.color : "rgba(255,255,255,.52)" }} className="rounded-full border px-3 py-1.5 text-xs font-medium transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]">{tag.name}</button>; })}</div>
-            <textarea value={comment} onChange={event => setComment(event.target.value)} placeholder="Share your thoughts..." rows={3} maxLength={5000} className="mt-3 w-full resize-y rounded-xl border border-white/10 bg-black/25 px-3.5 py-3 text-sm text-white placeholder:text-white/30 focus:border-[#FD52AF]/50 focus:outline-none focus:ring-1 focus:ring-[#FD52AF]/30" />
-            <div className="mt-3 flex justify-end"><button type="button" disabled={busy || !comment.trim() || !currentDemo || (scope !== "song" && !selection)} onClick={async () => { const actualCategories = categories.length ? categories : ["General"]; const startSeconds = scope === "song" ? null : selection?.start ?? null; const endSeconds = scope === "section" ? selection?.end : null; const actualScope = scope === "song" ? "song" : endSeconds != null ? "section" : "moment"; const result = await action({ action: "feedback", demoId: currentDemo?.id, categories: actualCategories, category: actualCategories[0], scope: actualScope, comment, startSeconds, endSeconds }); if (result) { setComment(""); setCategories(["General"]); setSelection(null); setScope("song"); } }} className="rounded-lg bg-[#FD52AF] px-5 py-2.5 text-sm font-bold text-black shadow-[0_6px_20px_rgba(253,82,175,.15)] transition hover:bg-[#ff79be] disabled:opacity-40">{busy ? "Posting…" : "Post comment"}</button></div>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-stretch">
+              <textarea value={comment} onChange={event => setComment(event.target.value)} placeholder="Share your thoughts..." rows={3} maxLength={5000} className="min-w-0 flex-1 resize-y rounded-xl border border-white/10 bg-black/25 px-3.5 py-3 text-sm text-white placeholder:text-white/30 focus:border-[#FD52AF]/50 focus:outline-none focus:ring-1 focus:ring-[#FD52AF]/30" />
+              <button type="button" disabled={busy || !comment.trim() || !currentDemo || (scope !== "song" && !selection)} onClick={async () => { const actualCategories = categories.length ? categories : ["General"]; const startSeconds = scope === "song" ? null : selection?.start ?? null; const endSeconds = scope === "section" ? selection?.end : null; const actualScope = scope === "song" ? "song" : endSeconds != null ? "section" : "moment"; const result = await action({ action: "feedback", demoId: currentDemo?.id, categories: actualCategories, category: actualCategories[0], scope: actualScope, comment, startSeconds, endSeconds }); if (result) { setComment(""); setCategories(["General"]); setSelection(null); setScope("song"); } }} className="shrink-0 self-end rounded-lg bg-[#FD52AF] px-5 py-2.5 text-sm font-bold text-black shadow-[0_6px_20px_rgba(253,82,175,.15)] transition hover:bg-[#ff79be] disabled:opacity-40 sm:self-stretch">{busy ? "Posting…" : "Post comment"}</button>
+            </div>
           </div>
           </div>
 
@@ -235,6 +265,14 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
             </div>
           </aside>
         </div>
+        {admin && <section className={`${classes.panel} mt-4 p-4 sm:p-5`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="text-sm font-semibold">Ready for collaborator feedback?</h2><p className="mt-1 text-xs text-white/50">Email the collaborator a direct link to this workspace.</p></div>
+            <button type="button" disabled={busy || !currentDemo || !data?.workspace?.collaborator_email} onClick={() => void action({ action: "submit-for-feedback" })} className="rounded-lg bg-[#FD52AF] px-5 py-3 text-sm font-bold text-black disabled:opacity-40">Submit for feedback</button>
+          </div>
+          {!data?.workspace?.collaborator_email && <p className="mt-2 text-xs text-amber-200/70">Add an email address to the collaboration request before sending.</p>}
+          {workspaceLink && <div className="mt-4 flex flex-col gap-2 sm:flex-row"><input aria-label="Collaborator workspace link" readOnly value={workspaceLink} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5 text-xs text-white/75"/><button type="button" onClick={() => void navigator.clipboard.writeText(workspaceLink)} className={classes.button}>Copy workspace link</button></div>}
+        </section>}
       </>}
     </div>
 
@@ -243,7 +281,7 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
       <button type="button" onClick={() => { setUploadKind(null); setUploadFile(null); }} className="mt-4 text-xs text-white/45 hover:text-white">← Upload options</button>
       <label onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const file = event.dataTransfer.files?.[0]; if (file) setUploadFile(file); }} className="mt-4 flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/[.02] px-4 text-center hover:border-[#FD52AF]/50"><input ref={fileRef} type="file" accept={uploadKind === "demo" ? ".mp3,.wav,.m4a,audio/*" : undefined} onChange={event => setUploadFile(event.target.files?.[0] || null)} className="sr-only"/><span className="text-sm font-medium">{uploadFile ? uploadFile.name : "Choose a file or drag it here"}</span><span className="mt-1 text-xs text-white/40">{uploadFile ? formatBytes(uploadFile.size) : "Up to 150 MB"}</span></label>
       {uploadKind === "demo" ? <><label className="mt-4 block text-xs text-white/45">Version notes (optional)<textarea value={uploadNotes} onChange={event => setUploadNotes(event.target.value)} placeholder="Updated the intro and adjusted the mix…" rows={2} maxLength={280} className="mt-1 w-full rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-white/30"/></label><div className="mt-3"><p className="text-xs text-white/45">This upload will be <b className="text-white">Version {(data?.demos?.[0]?.version || 0) + 1}</b></p></div><div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" disabled={busy || !uploadFile} onClick={() => { if (uploadFile) void uploadDemo(uploadFile, false); }} className={classes.button}>Save as Draft</button><button type="button" disabled={busy || !uploadFile || !selectedRequests.length} onClick={() => { if (uploadFile) void uploadDemo(uploadFile, true); }} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black disabled:opacity-40">Upload</button></div></> : <><label className="mt-4 block text-xs text-white/45">Description (optional)<input value={fileDescription} onChange={event => setFileDescription(event.target.value)} placeholder="Lead vocal take, lyric sheet…" maxLength={1000} className="mt-1 w-full rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-white/30"/></label><div className="mt-5 flex justify-end"><button type="button" disabled={busy || !uploadFile} onClick={() => { if (uploadFile) void uploadSharedFile(uploadFile); }} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black disabled:opacity-40">Upload</button></div></>}
-      {uploadProgress > 0 && <div className="mt-4 h-1 overflow-hidden rounded bg-white/10"><div className="h-full rounded bg-[#FD52AF] transition-[width] duration-300" style={{ width: `${uploadProgress}%` }}/></div>}{busy && <p role="status" className="mt-2 text-center text-xs text-white/45">{uploadStage}</p>}</>}
+      {error && <p role="alert" className="mt-3 rounded-lg border border-red-300/20 bg-red-300/[.06] p-3 text-sm text-red-100">{error}</p>}{uploadProgress > 0 && <div className="mt-4 h-1 overflow-hidden rounded bg-white/10"><div className="h-full rounded bg-[#FD52AF] transition-[width] duration-300" style={{ width: `${uploadProgress}%` }}/></div>}{busy && <p role="status" className="mt-2 text-center text-xs text-white/45">{uploadStage}</p>}</>}
     </section></div>}
 
     {sharedFilesOpen && <div className="fixed inset-0 z-[190] bg-black/55" onMouseDown={event => { if (event.target === event.currentTarget) setSharedFilesOpen(false); }}><aside role="dialog" aria-modal="true" aria-labelledby="shared-files-title" className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col border-l border-white/10 bg-[#101014] shadow-2xl"><div className="flex items-center justify-between border-b border-white/10 px-5 py-4"><div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#FD52AF]">Collaboration assets</p><h2 id="shared-files-title" className="mt-1 text-lg font-bold">Files</h2></div><button type="button" aria-label="Close shared files" onClick={() => setSharedFilesOpen(false)} className="text-xl text-white/45">×</button></div><div className="flex-1 overflow-y-auto px-5">{(data?.shared_files || []).map((file: any) => <article key={file.id} className="border-b border-white/[.08] py-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-all text-sm font-semibold">{file.original_filename}</p><p className="mt-1 text-[11px] text-white/40">{formatBytes(Number(file.file_size))} · {file.uploaded_by} · {date(file.created_at)}</p>{file.description && <p className="mt-2 text-xs text-white/60">{file.description}</p>}</div>{file.file_url && !file.mime_type?.startsWith("audio/") && <a href={file.file_url} download={file.original_filename} className="shrink-0 text-xs text-pink-300">Download</a>}</div>{file.mime_type?.startsWith("audio/") && file.file_url && <audio controls preload="none" src={file.file_url} className="mt-3 h-9 w-full"/>}</article>)}{!(data?.shared_files || []).length && <div className="grid min-h-56 place-items-center text-sm text-white/40">No shared files yet.</div>}</div><div className="border-t border-white/10 p-4"><button type="button" onClick={() => { setSharedFilesOpen(false); setUploadKind("file"); setUploadOpen(true); }} className="w-full rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black">＋ Share a file</button></div></aside></div>}

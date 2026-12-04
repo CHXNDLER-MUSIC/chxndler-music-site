@@ -67,13 +67,12 @@ export default function CollaborationInviteManager() {
       <span><span className="block text-xs font-bold uppercase tracking-[.2em] text-[#ff3ea5]">Personal invitations</span><span className="mt-1 block text-xl font-bold">Invite a creative into The Heartverse</span></span>
       <span aria-hidden="true" className="shrink-0 text-lg text-[#ff80c4] transition-transform group-open:rotate-180">⌄</span>
     </summary>
-    <p className="mt-1 text-sm text-white/50">Create a private invitation link.</p>
     <form onSubmit={create} className="mt-4 grid gap-2 sm:grid-cols-2">
-      <input maxLength={120} value={artistName} onChange={event => setArtistName(event.target.value)} placeholder="Artist name" aria-label="Artist name" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm sm:col-span-2" />
+      <input maxLength={120} value={artistName} onChange={event => setArtistName(event.target.value)} placeholder="Artist name" aria-label="Artist name" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
+      <input type="email" maxLength={320} value={inviteeEmail} onChange={event => setInviteeEmail(event.target.value)} placeholder="Email" aria-label="Email" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
       <input maxLength={80} value={firstName} onChange={event => setFirstName(event.target.value)} placeholder="First name" aria-label="First name" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
       <input maxLength={80} value={lastName} onChange={event => setLastName(event.target.value)} placeholder="Last name" aria-label="Last name" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
-      <input type="email" maxLength={320} value={inviteeEmail} onChange={event => setInviteeEmail(event.target.value)} placeholder="Email" aria-label="Email" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
-      <button disabled={busy} className="rounded-lg bg-[#FD52AF] px-4 py-3 text-sm font-bold text-black disabled:opacity-50">{busy ? "Working…" : "Generate invitation link"}</button>
+      <button disabled={busy} className="rounded-lg bg-[#FD52AF] px-4 py-3 text-sm font-bold text-black disabled:opacity-50 sm:col-span-2">{busy ? "Working…" : "Generate invitation link"}</button>
     </form>
     {link && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/30 p-3"><a href={link} target="_blank" rel="noreferrer" className="min-w-0 flex-1 break-all text-xs text-[#ff80c4]">{link}</a><button onClick={() => void navigator.clipboard.writeText(link).then(() => setMessage("Invitation link copied."))} className="rounded-md border border-white/20 px-3 py-2 text-xs">Copy link</button></div>}
     {message && <p role="status" className="mt-3 text-xs text-white/65">{message}</p>}

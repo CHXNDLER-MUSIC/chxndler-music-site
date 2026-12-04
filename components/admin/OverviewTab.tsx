@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { songCoverPath } from "@/lib/songCover";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
@@ -28,6 +28,7 @@ const generatedProfileTask = (title: string) => title.trim().toLowerCase() === "
 const focusProductionStages: Array<{ milestone: ProductionMilestone; stage: ProductionStage }> = [
   { milestone: "lyrics", stage: "Writing" }, { milestone: "mixed", stage: "Mixing" }, { milestone: "recorded", stage: "Recording" },
 ];
+const focusStageColors: Record<ProductionStage, string> = { Idea: "#EF43A3", Writing: "#A78BFA", Recording: "#F2B84B", Mixing: "#55D6A4", Mastering: "#55D6A4" };
 const activePitchStatuses = new Set(["Planned", "Sent", "Follow-up"]);
 const terminalSyncStatuses = new Set(["Licensed", "Passed", "Declined", "Closed"]);
 const songColors = ["#FF8BC4", "#76D8FF", "#B99AFF", "#FFC66D", "#7EE0B5", "#FF9A7A"];
@@ -48,24 +49,15 @@ function openCollaborationRequest(requestId: string) {
 
 function TaskCategoryIcon({ category = "admin", title = "" }: { category?: Task["task_category"]; title?: string }) {
   const name = title.toLowerCase();
-  if (name.includes("spotify canvas")) return <span title="Spotify Canvas" aria-label="Spotify Canvas" className="grid h-8 w-8 shrink-0 place-items-center"><img src="/elements/spotify.webp" alt="" className="h-6 w-6 object-contain [filter:drop-shadow(0_0_5px_rgba(29,185,84,.8))]" /></span>;
-  if (name.includes("sky")) return <span title="Sky" aria-label="Sky" className="grid h-8 w-8 shrink-0 place-items-center text-[#42B8E8]"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 [filter:drop-shadow(0_0_4px_rgba(66,184,232,.9))]"><path d="M5 16h9a3 3 0 0 0 .4-6 5 5 0 0 0-9.6 1.3A2.4 2.4 0 0 0 5 16Z"/><path d="M5 5V3M2.5 7 1 6M9 5l1.5-1"/></svg></span>;
-  if (name.includes("chxndler card")) return <span title="CHXNDLER Card" aria-label="CHXNDLER Card" className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden"><img src={getCardImageUrl("BACK")} alt="" className="h-6 w-5 rounded-[2px] object-cover [filter:drop-shadow(0_0_5px_rgba(167,139,250,.75))]" /></span>;
+  if (name.includes("spotify canvas")) return <span title="Spotify Canvas" aria-label="Spotify Canvas" className="grid h-10 w-10 shrink-0 place-items-center"><img src="/elements/spotify.webp" alt="" className="h-8 w-8 object-contain [filter:drop-shadow(0_0_5px_rgba(29,185,84,.8))]" /></span>;
+  if (name.includes("sky")) return <span title="Sky" aria-label="Sky" className="grid h-10 w-10 shrink-0 place-items-center text-[#42B8E8]"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8 [filter:drop-shadow(0_0_4px_rgba(66,184,232,.9))]"><path d="M5 16h9a3 3 0 0 0 .4-6 5 5 0 0 0-9.6 1.3A2.4 2.4 0 0 0 5 16Z"/><path d="M5 5V3M2.5 7 1 6M9 5l1.5-1"/></svg></span>;
+  if (name.includes("chxndler card")) return <span title="CHXNDLER Card" aria-label="CHXNDLER Card" className="grid h-10 w-10 shrink-0 place-items-center overflow-visible"><img src={getCardImageUrl("BACK")} alt="" className="h-7 w-6 rounded-[2px] object-cover [filter:drop-shadow(0_0_5px_rgba(167,139,250,.75))]" /></span>;
   const color = category === "music" ? "#38B6FF" : category === "editing" ? "#B99AFF" : "#F2B84B";
-  return <span title={`${category || "admin"} task`} aria-label={`${category || "admin"} task`} className="grid h-8 w-8 shrink-0 place-items-center" style={{ color }}>
-    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" style={{ filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 6px ${color}99)` }}>{category === "music" ? <><path d="M12.5 4v9.2a2.3 2.3 0 1 1-1.4-2.1V6l6-1.3v7.5a2.3 2.3 0 1 1-1.4-2.1V3.5L12.5 4Z"/></> : category === "editing" ? <><path d="m13.8 3.5 2.7 2.7M4 16l1-.2 9.8-9.8-2.5-2.5-9.8 9.8L2 16h2Z"/><path d="M11 17h7"/></> : <><rect x="3.5" y="3" width="13" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h3"/></>}</svg>
+  return <span title={`${category || "admin"} task`} aria-label={`${category || "admin"} task`} className="grid h-10 w-10 shrink-0 place-items-center overflow-visible" style={{ color }}>
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8" style={{ filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 6px ${color}99)` }}>{category === "music" ? <><path d="M12.5 4v9.2a2.3 2.3 0 1 1-1.4-2.1V6l6-1.3v7.5a2.3 2.3 0 1 1-1.4-2.1V3.5L12.5 4Z"/></> : category === "editing" ? <><path d="m13.8 3.5 2.7 2.7M4 16l1-.2 9.8-9.8-2.5-2.5-9.8 9.8L2 16h2Z"/><path d="M11 17h7"/></> : <><rect x="3.5" y="3" width="13" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h3"/></>}</svg>
   </span>;
 }
 
-function coverArtStep(title: string) {
-  const name = title.toLowerCase();
-  if (/^(make|create) cover art/.test(name)) return 0;
-  if (name.includes("create horizontal cover art")) return 1;
-  if (name.includes("animate horizontal cover art")) return 2;
-  if (name.includes("create vertical cover art")) return 3;
-  if (name.includes("spotify canvas")) return 4;
-  return null;
-}
 function displayTaskTitle(title: string) {
   return title.replace(/^Make cover art\b/i, "Create cover art");
 }
@@ -84,16 +76,11 @@ function displayDate(value?: string | null) {
   return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function taskOrder(today: string) {
+function taskOrder() {
   return (a: Task, b: Task) => {
-    const aCoverStep = coverArtStep(a.title), bCoverStep = coverArtStep(b.title);
-    if (aCoverStep !== null || bCoverStep !== null) {
-      if (aCoverStep === null) return 1;
-      if (bCoverStep === null) return -1;
-      if (aCoverStep !== bCoverStep) return aCoverStep - bCoverStep;
-    }
-    const bucket = (task: Task) => task.due_at && task.due_at < today ? 0 : task.due_at === today ? 1 : task.priority === "high" ? 2 : task.due_at ? 3 : 4;
-    return bucket(a) - bucket(b) || (a.due_at || "9999-99-99").localeCompare(b.due_at || "9999-99-99") || a.title.localeCompare(b.title);
+    const aDate = a.due_at?.slice(0, 10) || "9999-12-31";
+    const bDate = b.due_at?.slice(0, 10) || "9999-12-31";
+    return aDate.localeCompare(bDate) || a.title.localeCompare(b.title);
   };
 }
 
@@ -105,6 +92,10 @@ export default function OverviewTab() {
   const [loading, setLoading] = useState(true);
   const [savingSong, setSavingSong] = useState(false);
   const [taskSaving, setTaskSaving] = useState<string | null>(null);
+  const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [taskModalSaving, setTaskModalSaving] = useState(false);
+  const [taskModalError, setTaskModalError] = useState("");
+  const [taskDraft, setTaskDraft] = useState({ title: "", description: "", due_at: "", priority: "normal", task_category: "music" as "music" | "editing" | "admin" });
   const [activeOutreach, setActiveOutreach] = useState(0);
   const [error, setError] = useState("");
   const [taskError, setTaskError] = useState("");
@@ -178,13 +169,20 @@ export default function OverviewTab() {
   const today = localToday();
   const actionableTasks = useMemo(() => tasks
     .filter(task => task.status !== "done" && !generatedProfileTask(task.title))
-    .sort(taskOrder(today)), [tasks, today]);
+    .sort(taskOrder()), [tasks]);
   const featuredSong = songs.find(song => song.id === selectedSongId) || null;
   const taskBelongsToSong = (task: Task, songId: string) => task.song_id === songId || task.song?.id === songId || task.content?.song_id === songId;
-  const focusTasks = featuredSong ? actionableTasks.filter(task => taskBelongsToSong(task, featuredSong.id)) : [];
+  const focusTasks = featuredSong ? actionableTasks.filter(task => taskBelongsToSong(task, featuredSong.id)) : actionableTasks.filter(task => !task.song_id);
   const focusCollaborationRequests = featuredSong ? collaborationRequests.filter(request => request.song_id === featuredSong.id) : [];
   const releasedCount = songs.filter(song => song.is_released).length;
   const milestoneCount = featuredSong ? trackedProductionMilestones(featuredSong) : null;
+  const focusProgress = featuredSong ? [
+    { key: "instrumental", color: "#60A5FA", complete: featuredSong.production_stages?.instrumental === true },
+    ...focusProductionStages.map(({ milestone, stage }) => ({ key: milestone, color: focusStageColors[stage], complete: milestoneValue(featuredSong, milestone) })),
+    ...postReleaseKpis.map(item => ({ key: item.key, color: item.color, complete: featuredSong.postRelease?.[item.key] === true })),
+  ] : [];
+  const completedFocusSteps = focusProgress.filter(item => item.complete).length;
+  const activeFocusColor = [...focusProgress].reverse().find(item => item.complete)?.color || focusProgress[0]?.color || "#FD52AF";
   const [contentRemaining, setContentRemaining] = useState<number | null>(null);
 
   useEffect(() => {
@@ -223,6 +221,22 @@ export default function OverviewTab() {
     window.dispatchEvent(new CustomEvent("admin-task-updated", { detail: { id: task.id, due_at: dueAt || null } }));
   }
 
+  async function createFocusTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setTaskModalSaving(true); setTaskModalError("");
+    try {
+      const response = await fetch("/api/admin/tasks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ business_area: featuredSong ? (featuredSong.is_released ? "chxndler" : "unreleased_song") : "chxndler_studio", song_id: featuredSong?.id ?? null, ...taskDraft }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to create task.");
+      setTasks(rows => [...rows, { ...result.task, song: featuredSong || null }]);
+      window.dispatchEvent(new CustomEvent("admin-task-updated", { detail: { id: result.task.id, status: result.task.status || "todo" } }));
+      setTaskDraft({ title: "", description: "", due_at: "", priority: "normal", task_category: "music" });
+      setTaskModalOpen(false);
+    } catch (cause) {
+      setTaskModalError(cause instanceof Error ? cause.message : "Unable to create task.");
+    } finally { setTaskModalSaving(false); }
+  }
+
   const chooser = <div ref={songChooserRef} className="relative">
     <button type="button" aria-label="Choose the song you are currently working on" aria-haspopup="listbox" aria-expanded={songMenuOpen} disabled={savingSong || loading || !songs.length} onClick={() => setSongMenuOpen(open => !open)} className="inline-flex items-center gap-2 rounded-full border border-white/[.12] bg-black/20 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#FD52AF]/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
       {savingSong ? "Saving…" : "Change Song"}<span aria-hidden="true" className="text-[#FD52AF]">⌄</span>
@@ -237,9 +251,9 @@ export default function OverviewTab() {
   return <div className="space-y-4 sm:space-y-5">
     <section aria-labelledby="portfolio-snapshot-title" className="grid grid-cols-3 gap-2 sm:gap-3">
       <h1 id="portfolio-snapshot-title" className="sr-only">Portfolio Snapshot</h1>
-      <Link href="/admin?view=songs" className="group min-w-0 rounded-xl border border-white/[.08] bg-[#111116] px-2.5 py-3 transition hover:-translate-y-px hover:border-[#FD52AF]/30 sm:px-4"><span className="block text-[.65rem] font-semibold leading-tight text-white/45 sm:text-xs">Total Songs</span><span className="mt-1 block text-2xl font-black tabular-nums text-white">{loading ? "—" : songs.length}</span></Link>
-      <Link href="/admin?view=songs&filter=released" className="group min-w-0 rounded-xl border border-white/[.08] bg-[#111116] px-2.5 py-3 transition hover:-translate-y-px hover:border-emerald-300/25 sm:px-4"><span className="block text-[.65rem] font-semibold leading-tight text-white/45 sm:text-xs">Released</span><span className="mt-1 block text-2xl font-black tabular-nums text-emerald-200">{loading ? "—" : releasedCount}</span></Link>
-      <Link href="/admin?view=tasks" className="group min-w-0 rounded-xl border border-white/[.08] bg-[#111116] px-2.5 py-3 transition hover:-translate-y-px hover:border-sky-300/25 sm:px-4"><span className="block text-[.65rem] font-semibold leading-tight text-white/45 sm:text-xs">Task List</span><span className="mt-1 block text-2xl font-black tabular-nums text-sky-200">{loading ? "—" : focusTasks.length}</span></Link>
+      <Link href="/admin?view=songs" onClick={event => { event.preventDefault(); window.history.pushState(null, "", "/admin?view=songs"); window.dispatchEvent(new PopStateEvent("popstate")); }} className="group min-w-0 rounded-xl border border-[#C084FC]/20 bg-[#C084FC]/[.055] px-2.5 py-3 transition hover:-translate-y-px hover:border-[#C084FC]/40 sm:px-4"><span className="block text-[.65rem] font-semibold leading-tight text-[#D8B4FE] sm:text-xs">Total Songs</span><span className="mt-1 block text-2xl font-black tabular-nums text-[#C084FC]">{loading ? "—" : songs.length}</span></Link>
+      <Link href="/admin?view=songs&filter=released" className="group min-w-0 rounded-xl border border-emerald-300/20 bg-emerald-300/[.055] px-2.5 py-3 transition hover:-translate-y-px hover:border-emerald-300/40 sm:px-4"><span className="block text-[.65rem] font-semibold leading-tight text-emerald-200 sm:text-xs">Released</span><span className="mt-1 block text-2xl font-black tabular-nums text-emerald-300">{loading ? "—" : releasedCount}</span></Link>
+      <Link href="/admin?view=tasks" className="group min-w-0 rounded-xl border border-sky-300/20 bg-sky-300/[.055] px-2.5 py-3 transition hover:-translate-y-px hover:border-sky-300/40 sm:px-4"><span className="block text-[.65rem] font-semibold leading-tight text-sky-200 sm:text-xs">Task List</span><span className="mt-1 block text-2xl font-black tabular-nums text-sky-300">{loading ? "—" : focusTasks.length}</span></Link>
     </section>
 
     <button type="button" onClick={() => setPracticeOpen(true)} aria-haspopup="dialog" className="group flex w-full items-center gap-4 rounded-2xl border border-[#FD52AF]/20 bg-gradient-to-r from-[#21121c] to-[#111116] p-4 text-left transition hover:-translate-y-px hover:border-[#FD52AF]/45 hover:from-[#291522] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] sm:p-5">
@@ -266,17 +280,17 @@ export default function OverviewTab() {
           <span className="absolute -inset-5 rounded-full bg-[#FD52AF]/20 blur-2xl transition duration-500 group-hover:bg-[#FD52AF]/30" />
           <span className="relative block h-full w-full overflow-hidden rounded-2xl border border-white/[.11] bg-gradient-to-br from-[#291321] to-[#101014] shadow-[0_16px_45px_rgba(0,0,0,.4)]"><span className="absolute inset-0 grid place-items-center text-[.62rem] font-black tracking-[.16em] text-[#FD52AF]/60">CHXNDLER</span><img src={songCoverPath(featuredSong.slug, featuredSong.title)} alt={`${featuredSong.title} cover art`} onError={event => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.035]" /></span>
         </Link>
-        <div className="min-w-0 text-center sm:text-left"><div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-between"><h3 className="text-3xl font-black tracking-tight text-[#FD52AF] [text-shadow:0_2px_10px_rgba(0,0,0,.8)] sm:text-4xl">{featuredSong.title}</h3><div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end"><span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[.62rem] font-bold ${featuredSong.is_released ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-300" : "border-white/20 bg-black/40 text-white"}`}><svg aria-hidden="true" viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 10h14M10 3l7 7-7 7"/></svg>{featuredSong.is_released ? "Released" : "Unreleased"}</span>{!featuredSong.is_released && <span className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-[.68rem] font-semibold text-white"><svg aria-hidden="true" viewBox="0 0 20 20" className="h-3.5 w-3.5 text-[#FD52AF]" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 15.5V4.5M3 15.5h14M6 12l3-3 2 2 4-5"/></svg>{songProductionLabel(featuredSong)}</span>}</div></div>
-          {featuredSong.release_date && <p className="mt-2 text-lg font-bold text-[#FD52AF] [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">RELEASE DAY: {(() => { const [year, month, day] = featuredSong.release_date!.slice(0, 10).split("-"); return `${month}/${day}/${year}`; })()}</p>}
+        <div className="min-w-0 text-center sm:text-left"><div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-between"><h3 className="text-3xl font-black tracking-tight text-[#FD52AF] [text-shadow:0_2px_10px_rgba(0,0,0,.8)] sm:text-4xl">{featuredSong.title}</h3><div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end"><span className={`inline-flex items-center rounded-full border px-4 py-2 text-sm font-bold ${featuredSong.is_released ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-300" : "border-red-400/35 bg-red-500/[.08] text-red-400"}`}>{featuredSong.is_released ? "Released" : "Unreleased"}</span>{!featuredSong.is_released && <span className="inline-flex items-center gap-2 rounded-full bg-black/40 px-4 py-2 text-sm font-semibold text-white"><svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5 text-[#FD52AF]" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 15.5V4.5M3 15.5h14M6 12l3-3 2 2 4-5"/></svg>{songProductionLabel(featuredSong)}</span>}</div></div>
+          {featuredSong.release_date && <p className="mt-2 text-lg font-bold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">RELEASE DAY: <span className="text-[#FD52AF]">{(() => { const [year, month, day] = featuredSong.release_date!.slice(0, 10).split("-"); return `${month}/${day}/${year}`; })()}</span></p>}
           <p className="mt-2 text-sm font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">CONTENT TO RELEASE: <strong className="text-2xl font-black text-[#FD52AF]">{contentRemaining ?? "—"}</strong></p>
-          {milestoneCount !== null && <div className="mx-auto mt-3 max-w-sm sm:mx-0"><div className="mt-2 flex items-center justify-between" aria-label="Song production and post-release status"><span title={`Instrumental · ${featuredSong.production_stages?.instrumental ? "Complete" : "Incomplete"}`} aria-label={`Instrumental ${featuredSong.production_stages?.instrumental ? "complete" : "incomplete"}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`h-8 w-8 sm:h-9 sm:w-9 ${featuredSong.production_stages?.instrumental ? "opacity-100" : "opacity-40"}`}><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>{focusProductionStages.map(({ milestone, stage }) => { const complete = milestoneValue(featuredSong, milestone); return <span key={milestone} title={`${stage} · ${complete ? "Complete" : "Incomplete"}`} aria-label={`${stage} ${complete ? "complete" : "incomplete"}`}><ProductionStageIcon stage={stage} complete={complete} dimIncomplete={false} className="h-8 w-8 sm:h-9 sm:w-9" /></span>; })}{postReleaseKpis.map(item => { const complete = featuredSong.postRelease?.[item.key] === true; return <span key={item.key} title={`${item.label} · ${complete ? "Complete" : "Incomplete"}`} aria-label={`${item.label} ${complete ? "complete" : "incomplete"}`} style={{ color: item.color, opacity: complete ? 1 : .38 }}><OpportunityIcon kind={item.kind} className="h-8 w-8 sm:h-9 sm:w-9" /></span>; })}</div></div>}
+          {milestoneCount !== null && <div className="mx-auto mt-3 w-full max-w-2xl sm:mx-0"><div className="mt-2 flex items-center justify-between gap-2 sm:gap-4" aria-label="Song production and post-release status"><span title={`Instrumental · ${featuredSong.production_stages?.instrumental ? "Complete" : "Incomplete"}`} aria-label={`Instrumental ${featuredSong.production_stages?.instrumental ? "complete" : "incomplete"}`} style={{ filter: featuredSong.production_stages?.instrumental ? "drop-shadow(0 0 5px #60A5FA) drop-shadow(0 0 9px #60A5FA)" : "none" }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`h-8 w-8 sm:h-9 sm:w-9 ${featuredSong.production_stages?.instrumental ? "opacity-100" : "opacity-40"}`}><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>{focusProductionStages.map(({ milestone, stage }) => { const complete = milestoneValue(featuredSong, milestone); return <span key={milestone} title={`${stage} · ${complete ? "Complete" : "Incomplete"}`} aria-label={`${stage} ${complete ? "complete" : "incomplete"}`}><span style={{ filter: complete ? `drop-shadow(0 0 5px ${focusStageColors[stage]}) drop-shadow(0 0 9px ${focusStageColors[stage]})` : "none" }}><ProductionStageIcon stage={stage} complete={complete} dimIncomplete={true} className="h-8 w-8 sm:h-9 sm:w-9" /></span></span>; })}{postReleaseKpis.map(item => { const complete = featuredSong.postRelease?.[item.key] === true; return <span key={item.key} title={`${item.label} · ${complete ? "Complete" : "Incomplete"}`} aria-label={`${item.label} ${complete ? "complete" : "incomplete"}`} style={{ color: item.color, opacity: complete ? 1 : .38, filter: complete ? `drop-shadow(0 0 5px ${item.color}) drop-shadow(0 0 9px ${item.color})` : "none" }}><OpportunityIcon kind={item.kind} className="h-8 w-8 sm:h-9 sm:w-9" /></span>; })}</div><div aria-label={`Production and release progress: ${completedFocusSteps} of ${focusProgress.length} complete`} className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-[width,background-color] duration-300" style={{ width: `${focusProgress.length ? (completedFocusSteps / focusProgress.length) * 100 : 0}%`, backgroundColor: activeFocusColor, boxShadow: `0 0 9px ${activeFocusColor}99` }} /></div></div>}
         </div>
       </div> : <div className="relative flex flex-col items-center px-5 py-9 text-center sm:py-11"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#FD52AF]/20 bg-[#FD52AF]/[.06] text-xl text-[#FD52AF]" aria-hidden="true">♪</div><h3 className="mt-3 text-lg font-bold text-white">Choose your focus song</h3><p className="mt-1 max-w-sm text-sm leading-5 text-white/45">Your selected song will stay here between visits. Nothing is picked for you.</p><label className="mt-4"><span className="sr-only">Choose a song to feature</span><select value="" disabled={savingSong || !songs.length} onChange={event => { if (event.target.value) void chooseSong(event.target.value); }} className="min-w-48 rounded-xl border border-white/[.12] bg-[#17171c] px-4 py-3 text-sm font-semibold text-white outline-none focus:border-[#FD52AF]/50"><option value="" disabled>{songs.length ? "Choose a song…" : "No songs available"}</option>{songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label></div>}
       {error && <p role="alert" className="relative border-t border-red-300/10 bg-red-300/[.035] px-4 py-2.5 text-sm text-red-200 sm:px-6">{error}</p>}
     </section>
 
     <section aria-labelledby="up-next-title" className="rounded-2xl border border-white/[.08] bg-[#101014] p-4 sm:p-5">
-      <header className="relative mb-3 flex items-center gap-3"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-white/45">Your task list</p><h2 id="up-next-title" className="mt-0.5 text-lg font-bold">Up Next</h2></div><p className="absolute left-1/2 top-0 -translate-x-1/2 text-base font-semibold text-white/55">{new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "America/New_York" }).format(new Date())}</p></header>
+      <header className="relative mb-3 flex items-center gap-3"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-white/45">Your task list</p><h2 id="up-next-title" className="mt-0.5 text-lg font-bold">Up Next</h2></div><p className="absolute left-1/2 top-1 flex -translate-x-1/2 items-baseline gap-1.5 whitespace-nowrap text-lg font-bold"><span className="text-sm text-white/50">TODAY:</span><span className="text-xl text-[#FD52AF]">{new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "America/New_York" }).format(new Date()).toUpperCase()}</span></p><button type="button" aria-label="Add task" title="Add task" onClick={() => { setTaskModalError(""); setTaskDraft({ title: "", description: "", due_at: "", priority: "normal", task_category: "music" }); setTaskModalOpen(true); }} className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#FD52AF] text-2xl font-semibold leading-none text-black shadow-[0_0_14px_rgba(253,82,175,.7)] transition hover:bg-[#ff78bd] hover:shadow-[0_0_20px_rgba(253,82,175,.9)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF]">+</button></header>
       {taskError && <p role="alert" className="mb-3 rounded-lg border border-red-300/10 bg-red-300/[.04] px-3 py-2 text-xs text-red-200">{taskError}</p>}
       {loading ? <p className="py-5 text-center text-sm text-white/40">Loading tasks…</p> : focusTasks.length || focusCollaborationRequests.length ? <>
         <div className="hidden grid-cols-[2rem_minmax(0,2.5fr)_minmax(7rem,.65fr)_8rem] gap-3 border-b border-white/[.06] pb-2 text-xs font-bold uppercase tracking-[.14em] text-white/40 sm:grid"><span/><span>Task</span><span>Song</span><span>Date</span></div>
@@ -292,12 +306,34 @@ export default function OverviewTab() {
         const taskHref = task.content ? `/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}` : `/admin?view=tasks&task=${task.id}`;
         return <li key={task.id} className="grid grid-cols-[2rem_minmax(0,1fr)_7rem] items-center gap-3 py-4 first:pt-1 last:pb-1 sm:grid-cols-[2rem_minmax(0,2.5fr)_minmax(7rem,.65fr)_8rem]">
           <button type="button" disabled={taskSaving === task.id} onClick={() => void completeTask(task)} aria-label={`Mark ${task.title} complete`} className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:opacity-70 ${taskSaving === task.id ? "border-emerald-400 bg-emerald-400/15 text-emerald-300" : "border-white/20 text-transparent hover:border-[#FD52AF] hover:bg-[#FD52AF]/10"}`}><span aria-hidden="true">✓</span></button>
-          <div className="flex min-w-0 items-start gap-2"><TaskCategoryIcon category={task.task_category} title={task.title}/><div className="min-w-0 flex-1"><Link href={taskHref} className="block whitespace-normal break-words text-base font-semibold text-white/90 transition hover:text-[#ff9dcd]">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-xs font-semibold text-amber-100">High priority</span>}</div></div></div>
+          <div className="flex min-w-0 items-center gap-2"><TaskCategoryIcon category={task.task_category} title={task.title}/><div className="min-w-0 flex-1"><Link href={taskHref} className="block whitespace-normal break-words text-base font-semibold text-white/90 transition hover:text-[#ff9dcd]">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-xs font-semibold text-amber-100">High priority</span>}</div></div></div>
           <span className="hidden min-w-0 truncate text-sm font-semibold sm:block" style={{ color: songColor(task.song?.title || featuredSong?.title || "") }} title={task.song?.title || featuredSong?.title || "No song"}>{task.song?.title || featuredSong?.title || "—"}</span>
           <input type="date" aria-label={`Set date for ${task.title}`} value={task.due_at || ""} disabled={taskSaving === task.id} onChange={event => void updateTaskDate(task, event.target.value)} className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1 py-1 text-sm outline-none transition focus:border-white/15 focus:bg-white/[.04] disabled:opacity-50 ${isOverdue ? "font-semibold text-amber-200" : "text-white/60"}`} />
         </li>;
       })}</ul></> : <div className="rounded-xl border border-dashed border-white/[.09] px-4 py-5 text-center"><p className="text-sm font-semibold text-white/65">You’re clear for now.</p><p className="mt-1 text-xs text-white/35">When something needs follow-up, it’ll appear here.</p></div>}
     </section>
+    {taskModalOpen && <div className="fixed inset-0 z-[120] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !taskModalSaving) setTaskModalOpen(false); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="add-focus-task-title" className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#FD52AF]/25 bg-[#111116] shadow-[0_24px_90px_rgba(0,0,0,.75)]">
+        <header className="flex items-start justify-between gap-4 border-b border-white/[.08] px-5 py-4 sm:px-6">
+          <div><p className="text-[.65rem] font-bold uppercase tracking-[.18em] text-[#FD52AF]">Your task list{featuredSong ? ` · ${featuredSong.title}` : ""}</p><h2 id="add-focus-task-title" className="mt-1 text-xl font-bold text-white">Add a task</h2></div>
+          <button type="button" aria-label="Close" disabled={taskModalSaving} onClick={() => setTaskModalOpen(false)} className="rounded-lg px-2 py-1 text-xl leading-none text-white/45 transition hover:bg-white/[.06] hover:text-white disabled:opacity-40">×</button>
+        </header>
+        <form onSubmit={createFocusTask} className="space-y-4 p-5 sm:p-6">
+          <label className="block"><span className="mb-1.5 block text-sm font-semibold text-white/75">Task</span><input autoFocus required maxLength={180} value={taskDraft.title} onChange={event => setTaskDraft(draft => ({ ...draft, title: event.target.value }))} placeholder="What needs to get done?" className="w-full rounded-xl border border-white/[.12] bg-black/25 px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-[#FD52AF]/60" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-semibold text-white/75">Notes <span className="font-normal text-white/35">(optional)</span></span><textarea rows={3} maxLength={5000} value={taskDraft.description} onChange={event => setTaskDraft(draft => ({ ...draft, description: event.target.value }))} placeholder="Add details" className="w-full resize-y rounded-xl border border-white/[.12] bg-black/25 px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-[#FD52AF]/60" /></label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="block"><span className="mb-1.5 block text-sm font-semibold text-white/75">Due date</span><input type="date" value={taskDraft.due_at} onChange={event => setTaskDraft(draft => ({ ...draft, due_at: event.target.value }))} className="w-full rounded-xl border border-white/[.12] bg-[#17171c] px-3 py-3 text-sm text-white outline-none focus:border-[#FD52AF]/60" /></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-semibold text-white/75">Category</span><select value={taskDraft.task_category} onChange={event => setTaskDraft(draft => ({ ...draft, task_category: event.target.value as "music" | "editing" | "admin" }))} className="w-full rounded-xl border border-white/[.12] bg-[#17171c] px-3 py-3 text-sm text-white outline-none focus:border-[#FD52AF]/60"><option value="music">Music</option><option value="editing">Editing</option><option value="admin">Admin</option></select></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-semibold text-white/75">Priority</span><select value={taskDraft.priority} onChange={event => setTaskDraft(draft => ({ ...draft, priority: event.target.value }))} className="w-full rounded-xl border border-white/[.12] bg-[#17171c] px-3 py-3 text-sm text-white outline-none focus:border-[#FD52AF]/60"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
+          </div>
+          {taskModalError && <p role="alert" className="rounded-lg border border-red-300/15 bg-red-300/[.05] px-3 py-2 text-sm text-red-200">{taskModalError}</p>}
+          <footer className="flex justify-end gap-2 border-t border-white/[.08] pt-4">
+            <button type="button" disabled={taskModalSaving} onClick={() => setTaskModalOpen(false)} className="rounded-xl border border-white/[.12] px-4 py-2.5 text-sm font-semibold text-white/70 transition hover:bg-white/[.05] disabled:opacity-40">Cancel</button>
+            <button type="submit" disabled={taskModalSaving || !taskDraft.title.trim()} className="rounded-xl bg-[#FD52AF] px-5 py-2.5 text-sm font-bold text-black transition hover:bg-[#ff78bd] disabled:cursor-wait disabled:opacity-60">{taskModalSaving ? "Adding…" : "Add task"}</button>
+          </footer>
+        </form>
+      </section>
+    </div>}
     <style jsx>{`@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}`}</style>
   </div>;
 }
