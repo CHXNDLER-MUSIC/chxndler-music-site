@@ -178,7 +178,7 @@ export async function POST(request: Request) {
           try { await notify(target, `${row.song_title || "Song"} — Version ${demo.version} is ready`, `${actor} shared a new version. Listen and continue the discussion in your workspace.`, target.email, `collab-demo-${demo.id}-${target.id}`); } catch {}
         }
       } else await log(db, row.id, "admin", actor, "demo_uploaded_draft", { version: demo.version });
-      return NextResponse.json({ ok: true, version: demo.version });
+      return NextResponse.json({ ok: true, id: demo.id, version: demo.version });
     }
     if (action === "save-draft-checklist") {
       if (role !== "admin") return fail("Only CHXNDLER can edit a private draft.", 403);
@@ -276,7 +276,7 @@ export async function POST(request: Request) {
           try { await notify(target, `New demo V${demo.version} shared`, "A new song demo is ready to hear.", target.email, `collab-demo-${demo.id}-${target.id}`); } catch (error) { console.error("[collab-workspace] demo email failed", error); }
         }
       } else await log(db, row.id, "admin", actor, "demo_uploaded_draft", { version: demo.version });
-      return NextResponse.json({ ok: true, version: demo.version });
+      return NextResponse.json({ ok: true, id: demo.id, version: demo.version });
     }
     if (action === "share-demo") {
       if (role !== "admin") return fail("Only CHXNDLER can share a demo.", 403);
@@ -341,8 +341,12 @@ export async function POST(request: Request) {
       const { data: existing } = await db.from("collab_feedback").select("id,author_role,comment,revision_history,deleted_at").eq("id", feedbackId).eq("request_id", row.id).maybeSingle();
       if (!existing || existing.deleted_at) return fail("This feedback thread is unavailable.", 404);
       if (existing.author_role !== role) return fail("You can edit only comments you wrote.", 403);
+      const allowedCategories = ["Lyrics", "Vocals", "Music", "Production", "General"];
+      const categories = Array.isArray(body.categories) ? [...new Set(body.categories.filter((value: unknown) => typeof value === "string" && allowedCategories.includes(value)))] : null;
       const history = Array.isArray(existing.revision_history) ? existing.revision_history : [];
-      const { error } = await db.from("collab_feedback").update({ comment, edited_at: new Date().toISOString(), revision_history: [...history, { comment: existing.comment, edited_at: new Date().toISOString(), edited_by: actor }] }).eq("id", feedbackId);
+      const update: Record<string, unknown> = { comment, edited_at: new Date().toISOString(), revision_history: [...history, { comment: existing.comment, edited_at: new Date().toISOString(), edited_by: actor }] };
+      if (categories) { update.categories = categories; update.category = categories[0] || "General"; }
+      const { error } = await db.from("collab_feedback").update(update).eq("id", feedbackId);
       if (error) return fail("Feedback could not be edited.", 500);
       await log(db, row.id, role, actor, "feedback_edited", { feedback_id: feedbackId });
       return NextResponse.json({ ok: true });
