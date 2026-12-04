@@ -55,6 +55,14 @@ function productionTone(song: SongRow) {
   return null;
 }
 
+function productionStatusLabel(song: SongRow) {
+  if (matchesProductionFilter(song, "mixed") || productionCategory(song) === "complete" || productionCategory(song) === "mastering") return "MIXED";
+  const stages = song.production_stages || {};
+  if (stages.recorded === true || stages.record === true || productionCategory(song) === "mixing") return "RECORDED";
+  if (stages.lyrics === true || stages.write === true || productionCategory(song) === "writing" || productionCategory(song) === "recording") return "WROTE";
+  return "IDEA";
+}
+
 function completedTrackerMilestones(song: SongRow) {
   const stages = song.production_stages || {};
   return [stages.lyrics === true || stages.write === true, stages.recorded === true || stages.record === true, stages.mixed === true || stages.mix === true].filter(Boolean).length;
@@ -102,8 +110,23 @@ function PostReleaseIcons({ song, onToggle }: { song: SongRow; onToggle: (key: k
     { kind: "playlist", key: "playlistPitched", label: "Playlist pitched", color: "#FD52AF", done: song.postRelease?.playlistPitched === true },
     { kind: "sync", key: "syncPlacement", label: "Sync placement", color: "#F2B84B", done: song.postRelease?.syncPlacement === true },
   ];
-  return <div className="flex flex-nowrap items-center gap-0.5 sm:gap-1.5" aria-label={`Post release: ${items.map(item => `${item.label} ${item.done ? "complete" : "not set"}`).join(", ")}`}>
+  return <div className="flex w-full flex-nowrap items-center justify-between" aria-label={`Post release: ${items.map(item => `${item.label} ${item.done ? "complete" : "not set"}`).join(", ")}`}>
     {items.map(item => <button key={item.kind} type="button" title={`${item.label} · ${item.done ? "On" : "Off"} (click to toggle)`} aria-label={`${item.label} ${item.done ? "on" : "off"}. Click to toggle.`} aria-pressed={item.done} onClick={() => onToggle(item.key, !item.done)} className="rounded-md p-0.5 transition hover:bg-white/[.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" style={{ color: item.color, opacity: item.done ? 1 : .38 }}><OpportunityIcon kind={item.kind} className="h-6 w-6 sm:h-7 sm:w-7"/></button>)}
+  </div>;
+}
+
+function SongIconProgressBar({ song }: { song: SongRow }) {
+  const stages = song.production_stages || {};
+  const statuses = [
+    { label: "Lyrics", color: "#A78BFA", done: stages.lyrics === true || stages.write === true },
+    { label: "Recorded", color: "#F2B84B", done: stages.recorded === true || stages.record === true },
+    { label: "Mixed", color: "#55D6A4", done: stages.mixed === true || stages.mix === true },
+    { label: "Instrumental", color: "#38BDF8", done: stages.instrumental === true },
+    ...postReleaseKpis.map(item => ({ label: item.label, color: item.color, done: song.postRelease?.[item.key] === true })),
+  ];
+  const completed = statuses.filter(item => item.done).length;
+  return <div role="img" aria-label={`${completed} of ${statuses.length} song milestones complete: ${statuses.map(item => `${item.label} ${item.done ? "complete" : "incomplete"}`).join(", ")}`} className="grid w-full grid-cols-11 overflow-hidden rounded-full bg-white/[.08]">
+    {statuses.map(item => <span key={item.label} title={item.label} className="h-1"><span className="block h-full transition-[width,background-color] duration-300" style={{ width: item.done ? "100%" : "0%", backgroundColor: item.color }}/></span>)}
   </div>;
 }
 
@@ -260,18 +283,18 @@ export default function SongTracker() {
       <button type="button" onClick={() => setAdding(value => !value)} className="rounded-xl bg-[#FD52AF] px-4 py-3 text-sm font-extrabold text-[#170d14] shadow-[0_8px_28px_rgba(253,82,175,.16)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">{adding ? "Cancel" : "+ Add Song"}</button>
     </header>
 
-    <section aria-label="Songs by production stage" className="mb-5 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-      {[{ key: "all", label: "All songs", color: "#E8E8EF", count: songs.length },
-        { key: "unset", label: "Not Set", color: "#777783", count: songs.filter(song => productionCategory(song) === "unset").length },
+    <section aria-label="Songs by production stage" className="mb-5 grid min-w-0 grid-cols-5 gap-1.5">
+      {[{ key: "all", label: "ALL SONGS", color: "#E8E8EF", count: songs.length },
+        { key: "unset", label: "IDEA", color: "#777783", count: songs.filter(song => productionCategory(song) === "unset").length },
         { key: "wrote", label: "WROTE", color: "#A78BFA", count: songs.filter(song => matchesProductionFilter(song, "wrote")).length },
         { key: "recorded", label: "RECORDED", color: "#F2B84B", count: songs.filter(song => matchesProductionFilter(song, "recorded")).length },
         { key: "mixed", label: "MIXED", color: "#55D6A4", count: songs.filter(song => matchesProductionFilter(song, "mixed")).length }].map(item => {
         const active = item.key === "all" ? !columnFilter : columnFilter?.key === "production" && columnFilter.value === item.key;
         const stage: "Writing" | "Recording" | "Mixing" | null = item.key === "wrote" ? "Writing" : item.key === "recorded" ? "Recording" : item.key === "mixed" ? "Mixing" : null;
-        return <button key={item.key} type="button" aria-pressed={active} onClick={() => filterByProductionStage(item.key)} className={`group relative overflow-hidden rounded-xl border px-3 py-3 text-left transition hover:-translate-y-px hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${active ? "border-white/20 bg-white/[.055]" : "border-white/[.08] bg-[#101014]"}`}>
+        return <button key={item.key} type="button" aria-pressed={active} onClick={() => filterByProductionStage(item.key)} className={`group relative min-w-0 overflow-hidden rounded-xl border px-2 py-2.5 text-left transition hover:-translate-y-px hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white sm:px-2.5 sm:py-3 ${active ? "border-white/20 bg-white/[.055]" : "border-white/[.08] bg-[#101014]"}`}>
           <span className="absolute inset-x-0 top-0 h-0.5 opacity-80" style={{ backgroundColor: item.color }}/>
-          <span className="flex flex-col items-start gap-1.5">{item.key === "all" ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke={item.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 shrink-0"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> : item.key === "complete" ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke={item.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 shrink-0"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg> : <ProductionStageIcon stage={stage} className="h-7 w-7"/>}<span className="truncate text-[.68rem] font-semibold" style={{ color: item.color }}>{item.label}</span></span>
-          <span className="mt-1 block text-xl font-black tabular-nums" style={{ color: item.color }}>{loading ? "—" : item.count}</span>
+          <span className="flex min-w-0 flex-col items-start gap-1 sm:gap-1.5">{item.key === "all" ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke={item.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> : item.key === "complete" ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke={item.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg> : <ProductionStageIcon stage={stage} className="h-5 w-5 sm:h-6 sm:w-6"/>}<span className="truncate text-[.58rem] font-semibold sm:text-[.65rem]" style={{ color: item.color }}>{item.label}</span></span>
+          <span className="mt-1 block text-lg font-black tabular-nums sm:text-xl" style={{ color: item.color }}>{loading ? "—" : item.count}</span>
         </button>;
       })}
     </section>
@@ -301,12 +324,13 @@ export default function SongTracker() {
       {sorted.map(song => {
         const collabReady = song.ready_for_collab === true;
         const tone = productionTone(song);
+        const progressLabel = productionStatusLabel(song);
         return <article key={song.id} role="button" tabIndex={0} aria-label={`Open ${song.title} song display`} onClick={event => { if (event.target instanceof Element && event.target.closest("button, a, input, select, textarea")) return; void openSongInfo(song); }} onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void openSongInfo(song); } }} style={tone ? { backgroundColor: `${tone}20` } : undefined} className="grid cursor-pointer gap-3 border-b border-white/[.06] p-3 transition-colors last:border-0 hover:bg-white/[.035] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] sm:p-4 lg:grid-cols-[minmax(15rem,1.2fr)_minmax(9rem,.7fr)_minmax(18rem,1.3fr)] lg:items-center lg:gap-5 lg:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <button type="button" onClick={() => void openSongInfo(song)} aria-label={`Show ${song.title} information`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/[.09] bg-gradient-to-br from-[#271323] to-[#111116] shadow-[0_4px_20px_rgba(0,0,0,.25)] sm:h-16 sm:w-16"><span className="grid h-full w-full place-items-center px-1 text-center text-[.48rem] font-black tracking-[.1em] text-[#FD52AF]/65">CHXNDLER</span><img src={song.brand_cover_path ? getBrandArtUrl(song.brand_cover_path) || songCoverPath(song.slug, song.title) : songCoverPath(song.slug, song.title)} alt="" onError={event => { if (song.brand_cover_path && !event.currentTarget.dataset.fallback) { event.currentTarget.dataset.fallback = "1"; event.currentTarget.src = songCoverPath(song.slug, song.title); } else event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 hover:scale-105"/></button>
-            <div className="min-w-0"><button type="button" onClick={() => void openSongInfo(song)} className="block truncate text-left text-lg font-bold text-white transition hover:text-[#ff8bc4] sm:text-xl">{song.title}</button><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[.62rem] font-semibold ${song.is_released ? "bg-emerald-300/[.08] text-emerald-200" : "bg-white/[.055] text-white/45"}`}>{song.is_released ? "Released" : "Unreleased"}</span></div>
+            <div className="min-w-0"><button type="button" onClick={() => void openSongInfo(song)} className="block truncate text-left text-lg font-bold text-white transition hover:text-[#ff8bc4] sm:text-xl">{song.title}</button><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[.62rem] font-semibold ${progressLabel === "MIXED" ? "bg-emerald-300/[.08] text-emerald-200" : progressLabel === "RECORDED" ? "bg-amber-300/[.08] text-amber-200" : progressLabel === "WROTE" ? "bg-violet-300/[.08] text-violet-200" : "bg-[#EF43A3]/[.08] text-[#EF43A3]"}`}>{progressLabel}</span></div>
           </div>
-          <div className="col-span-full flex min-w-0 items-center gap-2 sm:gap-4 lg:contents"><div className="shrink-0"><SongProductionProgress song={song} onSaved={updated => saveProductionProgress(song, updated)} compact/></div><div className="min-w-0"><PostReleaseIcons song={song} onToggle={(key, value) => void togglePostRelease(song, key, value)}/></div></div>
+          <div className="col-span-full flex min-w-0 flex-col gap-2"><div className="flex w-full min-w-0 items-center gap-3"><div className="min-w-0 flex-[4]"><SongProductionProgress song={song} onSaved={updated => saveProductionProgress(song, updated)} compact/></div><div className="min-w-0 flex-[7]"><PostReleaseIcons song={song} onToggle={(key, value) => void togglePostRelease(song, key, value)}/></div></div><SongIconProgressBar song={song}/></div>
         </article>;
       })}
     </div>}

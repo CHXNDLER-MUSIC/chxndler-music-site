@@ -45,7 +45,7 @@ export function songPipelineKey(song: SongWorkflowRecord): SongPipelineKey {
 
 export function songProductionLabel(song: SongWorkflowRecord): string {
   const stage = effectiveProductionStage(song);
-  return stage || "Set progress";
+  return stage === "Mixing" ? "Mix" : stage || "Set progress";
 }
 
 export function trackedProductionMilestones(song: SongWorkflowRecord): number | null {

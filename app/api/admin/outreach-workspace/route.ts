@@ -75,7 +75,7 @@ async function ensureInvite(db: ReturnType<typeof getSupabaseAdmin>, recordId: s
   return { link: `${base}/playlist-invite/${token}`, invitationId: created.data.id };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const denied = await gate(); if (denied) return denied;
   const db = getSupabaseAdmin();
   const [records, songs, contacts, invites] = await Promise.all([
@@ -86,12 +86,23 @@ export async function GET() {
   ]);
   if (records.error) return fail("Unable to load outreach records.", 503);
   const songMap = new Map((songs.data || []).map(song => [song.id, song]));
+  const base = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
   const inviteMap = new Map((invites.data || []).map(invite => [invite.outreach_record_id, invite]));
-  const base = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://chxndler.world";
-  return NextResponse.json({ songs: songs.data || [], contacts: contacts.data || [], records: (records.data || []).map(row => {
-    const invite = inviteMap.get(row.id), token = revealToken(invite?.token_ciphertext || null);
+  const result = await Promise.all((records.data || []).map(async row => {
+    let invite: { id: string; outreach_record_id: string; token_ciphertext: string | null; status: string } | undefined = inviteMap.get(row.id), token = revealToken(invite?.token_ciphertext || null);
+    if (!invite && row.song_id && row.record_type === "opportunity") {
+      try {
+        const ensured = await ensureInvite(db, row.id, text(row.pitch, 3000), new URL(request.url).origin);
+        if (ensured.invitationId) {
+          const { data } = await db.from("playlist_invitations").select("id,token_ciphertext").eq("id", ensured.invitationId).maybeSingle();
+          invite = data ? { id: data.id, outreach_record_id: row.id, token_ciphertext: data.token_ciphertext, status: "active" } : undefined;
+          token = revealToken(data?.token_ciphertext || null);
+        }
+      } catch (error) { console.error("Unable to prepare private outreach invitation", error); }
+    }
     return { ...row, song_title: songMap.get(row.song_id)?.title || row.song_title || "", song_slug: songMap.get(row.song_id)?.slug || null, release_date: songMap.get(row.song_id)?.release_date || null, invitation_link: token ? `${base}/playlist-invite/${token}` : null, invitation_id: invite?.id || null };
-  }) });
+  }));
+  return NextResponse.json({ songs: songs.data || [], contacts: contacts.data || [], records: result });
 }
 
 async function send(request: Request, body: Dict) {

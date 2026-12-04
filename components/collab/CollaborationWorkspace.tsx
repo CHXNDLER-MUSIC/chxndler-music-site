@@ -217,6 +217,36 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
     setBusy(true); setUploadProgress(15); setUploadStage("Preparing secure upload…"); setError("");
     try {
       const mimeType = file.type || "application/octet-stream";
+      // Small files use the same-origin server upload route. This avoids
+      // browser-side Supabase signed-upload failures while staying below
+      // Vercel's request body limit; larger files use direct signed uploads.
+      if (file.size <= 4 * 1024 * 1024) {
+        setUploadProgress(12); setUploadStage("Uploading file securely…");
+        await new Promise<void>((resolve, reject) => {
+          const form = new FormData();
+          form.set("action", "upload-supporting-file");
+          form.set("requestId", requestId);
+          form.set("file", file);
+          form.set("description", fileDescription);
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", "/api/collab/workspace");
+          xhr.upload.onprogress = event => {
+            if (event.lengthComputable) setUploadProgress(Math.min(84, Math.max(12, Math.round((event.loaded / event.total) * 84))));
+          };
+          xhr.onerror = () => reject(new Error("File upload failed. Check your connection and retry."));
+          xhr.onabort = () => reject(new Error("File upload was cancelled."));
+          xhr.onload = () => {
+            let payload: any = {};
+            try { payload = JSON.parse(xhr.responseText || "{}"); } catch {}
+            if (xhr.status < 200 || xhr.status >= 300) reject(new Error(payload.error || "The file could not be added to the workspace."));
+            else resolve();
+          };
+          xhr.send(form);
+        });
+        setUploadProgress(100); setUploadStage("Upload complete.");
+        setUploadOpen(false); setUploadFile(null); setFileDescription(""); await load(versionId);
+        return;
+      }
       const reserveResponse = await fetch("/api/collab/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reserve-supporting-file", requestId, filename: file.name, mimeType, fileSize: file.size }) });
       const reserved = await reserveResponse.json();
       if (!reserveResponse.ok) throw new Error(reserved.error || "Could not prepare the upload.");

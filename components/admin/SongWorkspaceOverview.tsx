@@ -49,19 +49,20 @@ function Tracker({ title, items, song, tasks, busyTask, onToggle, onMissingToggl
     const complete = task ? task.status === "done" : Boolean(item.fallback?.(song));
     return { item, task, complete };
   });
+  const completedCount = states.filter(state => state.complete).length;
   return <section className="rounded-xl border border-white/[.09] bg-[#111116] px-3.5 py-3.5 sm:px-5" aria-label={title}>
     <div className="mb-3 flex items-center gap-3"><h2 className="mr-auto text-xs font-bold uppercase tracking-[.13em] text-white/80">{title}</h2></div>
-    <div className="grid h-1 gap-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} role="progressbar" aria-label={`${title} progress`} aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={count}>{states.map(({ item, complete }) => { const color = item.color || "#FD52AF"; return <span key={item.key} className="rounded-full transition-colors duration-300" style={{ backgroundColor: complete ? color : "rgba(255,255,255,.08)", boxShadow: complete ? `0 0 7px ${color}55` : "none" }} />; })}</div>
+    <div className="grid h-1 gap-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} role="progressbar" aria-label={`${title} progress`} aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={completedCount}>{states.map(({ item, complete }) => { const color = item.color || "#FD52AF"; return <span key={item.key} className="rounded-full transition-colors duration-300" style={{ backgroundColor: complete ? color : "rgba(255,255,255,.08)", boxShadow: complete ? `0 0 7px ${color}55` : "none" }} />; })}</div>
     <div className="mt-3 grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {states.map(({ item, task, complete }) => <button key={item.key} type="button" disabled={Boolean(task && busyTask === task.id)} onClick={() => task ? onToggle(task) : item.fallback ? onMissingToggle(item, !complete) : item.openTab && onOpen(item.openTab)} aria-pressed={complete} aria-label={`${item.label}, ${complete ? "complete" : "incomplete"}${task ? ". Click to toggle task." : item.fallback ? ". Click to update this milestone." : item.openTab ? ". Open workspace." : ""}`} title={task ? `${item.label} · ${complete ? "Complete" : "Incomplete"} · Click to update task` : `${item.label} · ${complete ? "Complete" : "Incomplete"}`} className="group flex min-w-0 flex-col items-center gap-1.5 rounded-lg px-1 py-2 text-center transition hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:cursor-wait disabled:opacity-50">
-        <span className="grid h-8 w-8 place-items-center rounded-lg transition-colors" style={{ color: item.color ? `${item.color}${complete ? "" : "88"}` : complete ? "#FD52AF" : "rgba(255,255,255,.35)" }}><item.Icon size={19} strokeWidth={1.8}/></span>
-        <span className="max-w-full text-[.62rem] font-semibold leading-tight sm:text-xs" style={{ color: item.color ? `${item.color}${complete ? "" : "99"}` : complete ? "rgba(255,255,255,.85)" : "rgba(255,255,255,.5)" }}>{item.label}</span>
+        <span className="grid h-10 w-10 place-items-center rounded-lg transition-colors" style={{ color: item.color ? `${item.color}${complete ? "" : "88"}` : complete ? "#FD52AF" : "rgba(255,255,255,.35)" }}><item.Icon size={24} strokeWidth={1.8}/></span>
+        <span className="max-w-full text-xs font-bold uppercase leading-tight sm:text-sm" style={{ color: item.color ? `${item.color}${complete ? "" : "99"}` : complete ? "rgba(255,255,255,.85)" : "rgba(255,255,255,.5)" }}>{item.label}</span>
       </button>)}
     </div>
   </section>;
 }
 
-export default function SongWorkspaceOverview({ song, otherReleaseStatus, onToggleOtherRelease, onOpen, onProgress }: { song: Song; otherReleaseStatus: OtherReleaseStatus; onToggleOtherRelease: (key: keyof OtherReleaseStatus, value: boolean) => void; onOpen: (tab: "Content" | "Music Video") => void; onProgress: (progress: { production: number; productionTotal: number; assets: number; assetsTotal: number }) => void }) {
+export default function SongWorkspaceOverview({ song, otherReleaseStatus, onToggleOtherRelease, onOpen, onProgress }: { song: Song; otherReleaseStatus: OtherReleaseStatus; onToggleOtherRelease: (key: keyof OtherReleaseStatus, value: boolean) => void; onOpen: (tab: "Content" | "Music Video") => void; onProgress: (progress: { production: number; productionTotal: number; assets: number; assetsTotal: number; nextAsset: string | null }) => void }) {
   const [currentSong, setCurrentSong] = useState(song);
   const [allTasks, setAllTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,8 +114,12 @@ export default function SongWorkspaceOverview({ song, otherReleaseStatus, onTogg
       const task = findTask(tasks, item);
       return task ? task.status === "done" : Boolean(item.fallback?.(currentSong));
     }).length;
-    onProgress({ production: completedCount(production, prodTasks), productionTotal: production.length, assets: completedCount(assets, assetTasks), assetsTotal: assets.length });
-  }, [currentSong, prodTasks, assetTasks, onProgress]);
+    const nextAsset = loading ? null : assets.find(item => {
+      const task = findTask(assetTasks, item);
+      return task ? task.status !== "done" : !Boolean(item.fallback?.(currentSong));
+    })?.label || null;
+    onProgress({ production: completedCount(production, prodTasks), productionTotal: production.length, assets: completedCount(assets, assetTasks), assetsTotal: assets.length, nextAsset });
+  }, [currentSong, prodTasks, assetTasks, loading, onProgress]);
 
   async function changeStatus(task: Task) {
     if (busyTask) return;
@@ -145,7 +150,7 @@ export default function SongWorkspaceOverview({ song, otherReleaseStatus, onTogg
   const date = (value: string | null) => value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "No date";
   const categoryIcon = (task: Task) => /sky/i.test(task.title) ? Cloud : task.task_category === "music" ? Music2 : task.task_category === "editing" ? Image : FileText;
   const categoryColor = (task: Task) => /instrumental|layback|mix/i.test(task.title) ? "#38BDF8" : /lyric|profile|card/i.test(task.title) ? "#C084FC" : /vocal|record/i.test(task.title) ? "#FF4FA3" : /sky/i.test(task.title) ? "#22D3EE" : /canvas|cover|image/i.test(task.title) ? "#F472B6" : /video|edit/i.test(task.title) ? "#A78BFA" : task.task_category === "music" ? "#38BDF8" : task.task_category === "editing" ? "#A78BFA" : "#FACC15";
-  const taskRows = (rows: Task[]) => rows.map(task => { const complete = task.status === "done", Icon = categoryIcon(task), title = cleanTitle(task.title, song.title), dueDate = songTaskDueDate(task, currentSong.release_date); return <tr key={task.id} className="border-b border-white/[.06] last:border-0 hover:bg-white/[.018]"><td className="py-2.5"><button type="button" disabled={busyTask === task.id} aria-label={complete ? `Reopen ${title}` : `Complete ${title}`} onClick={() => void changeStatus(task)} className={complete ? "text-[#FD52AF]" : "text-white/40 hover:text-white/80"}>{complete ? <CheckCircle2 size={18}/> : <Circle size={18}/>}</button></td><td className="py-2.5"><div className="flex items-center gap-2"><Icon size={16} className="shrink-0" style={{ color: categoryColor(task) }}/><span className={`text-sm font-medium ${complete ? "text-white/35 line-through" : "text-white/80"}`}>{task.content?.title || title}</span></div></td><td className="py-2.5 text-right text-xs tabular-nums text-white/50">{date(dueDate)}{dueDate && !task.due_at_is_manual && <span className="ml-1 text-[#FD52AF]/70" title="Automatically scheduled from the release date">· auto</span>}</td></tr>; });
+  const taskRows = (rows: Task[]) => rows.map(task => { const complete = task.status === "done", Icon = categoryIcon(task), title = cleanTitle(task.title, song.title), dueDate = songTaskDueDate(task, currentSong.release_date); return <tr key={task.id} className="border-b border-white/[.06] last:border-0 hover:bg-white/[.018]"><td className="py-2.5"><button type="button" disabled={busyTask === task.id} aria-label={complete ? `Reopen ${title}` : `Complete ${title}`} onClick={() => void changeStatus(task)} className={complete ? "text-emerald-400" : "text-white/40 hover:text-white/80"}>{complete ? <CheckCircle2 size={18}/> : <Circle size={18}/>}</button></td><td className="py-2.5"><div className="flex items-center gap-2"><Icon size={16} className="shrink-0" style={{ color: categoryColor(task) }}/><span className={`text-sm font-medium ${complete ? "text-white/35 line-through" : "text-white/80"}`}>{task.content?.title || title}</span></div></td><td className="py-2.5 text-right text-xs tabular-nums text-white/50">{date(dueDate)}</td></tr>; });
   return <div className="space-y-3.5">
     <Tracker title="Music Production" items={production} song={currentSong} tasks={prodTasks} busyTask={busyTask} onToggle={task => void changeStatus(task)} onMissingToggle={(item, complete) => void changeMissingMilestone(item, complete)} onOpen={onOpen}/>
     <Tracker title="Release Assets" items={assets} song={currentSong} tasks={assetTasks} busyTask={busyTask} onToggle={task => void changeStatus(task)} onMissingToggle={(item, complete) => void changeMissingMilestone(item, complete)} onOpen={onOpen}/>
