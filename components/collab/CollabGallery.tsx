@@ -257,7 +257,6 @@ function CollabGalleryContent({
               )}
               {tab === "video" && videoReleaseTab === "unreleased" && item.release.releaseDate && <span data-release-status="expected" className="collab-release-date">{new Date(`${item.release.releaseDate}T00:00:00`).toLocaleDateString("en-US", { year: "numeric", month: "numeric", day: "numeric" })}</span>}
               {item.release.readyForCollab && <span className="collab-card-badge collab-collab-badge">Open for Collab</span>}
-              {!!item.release.collaborationOpportunities?.some(value => value !== "remix") && <span className="collab-opportunity-badges">{item.release.collaborationOpportunities?.filter(value => value !== "remix").map(value => <span key={value} data-opportunity={value}>{value === "feature" ? "Open for Feature" : "Video Needed"}</span>)}</span>}
             </button>
           ))}
         </section>

@@ -31,7 +31,6 @@ type Profile = {
   musicVideo: MusicVideoProject | null;
   requests: Array<{ id: string; status: string; submitted_at: string; contribution_type: string; artist_name: string; message: string | null }>;
 };
-type ContentSummary = { total: number; recorded: number; edited: number; posted: number };
 type Tab = "Overview" | "Practice" | "Content" | "Outreach" | "Music Video";
 
 const links: Array<[string, keyof SongProfile]> = [
@@ -60,6 +59,89 @@ function musicVideoStages(project: MusicVideoProject) {
     { label: "Release", Icon: Rocket, complete: releaseComplete },
   ];
 }
+
+type SongTask = {
+  id: string; song_id: string | null; parent_task_id: string | null; title: string;
+  description: string; status: string; priority: string; due_at: string | null;
+  task_category?: string; content?: { id: string; song_id: string; title: string } | null;
+};
+
+function SongTasksOverview({ songId }: { songId: string }) {
+  const [tasks, setTasks] = useState<SongTask[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/tasks", { cache: "no-store" })
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load song tasks.");
+        if (active) setTasks(data.tasks || []);
+      })
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load song tasks."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [songId]);
+
+  const songTasks = (() => {
+    const related = new Set(tasks.filter(task => task.song_id === songId || task.content?.song_id === songId).map(task => task.id));
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const task of tasks) {
+        if (task.parent_task_id && related.has(task.parent_task_id) && !related.has(task.id)) {
+          related.add(task.id);
+          changed = true;
+        }
+      }
+    }
+    return tasks.filter(task => related.has(task.id)).sort((a, b) =>
+      Number(Boolean(a.parent_task_id)) - Number(Boolean(b.parent_task_id)) ||
+      (a.due_at || "9999-12-31").localeCompare(b.due_at || "9999-12-31") || a.title.localeCompare(b.title),
+    );
+  })();
+  const openCount = songTasks.filter(task => task.status !== "done").length;
+
+  async function changeStatus(task: SongTask, status: string) {
+    const previous = tasks;
+    setTasks(current => current.map(item => item.id === task.id ? { ...item, status } : item));
+    setError("");
+    try {
+      const response = await fetch("/api/admin/tasks", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: task.id, status }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to update task status.");
+    } catch (reason) {
+      setTasks(previous);
+      setError(reason instanceof Error ? reason.message : "Unable to update task status.");
+    }
+  }
+
+  const statusLabel: Record<string, string> = { todo: "To do", in_progress: "In progress", blocked: "Blocked", done: "Done" };
+  return <details open className="rounded-xl border border-white/[.08] bg-[#111116]" aria-labelledby="song-tasks-heading">
+    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 marker:hidden sm:px-5">
+      <span id="song-tasks-heading" className="mr-auto text-sm font-bold uppercase tracking-[.08em]">Tasks</span>
+      <span className="text-xs text-white/50">{loading ? "Loading…" : `${songTasks.length} total · ${openCount} open`}</span>
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4 text-white/45"><path strokeLinecap="round" strokeLinejoin="round" d="m5 7.5 5 5 5-5"/></svg>
+    </summary>
+    <div className="space-y-2 border-t border-white/[.07] p-3 sm:p-4">
+      {error && <p role="alert" className="rounded-lg border border-rose-300/20 bg-rose-300/[.05] px-3 py-2 text-xs text-rose-200">{error}</p>}
+      {loading ? <p className="py-3 text-sm text-white/45">Loading tasks…</p> : songTasks.length ? songTasks.map(task => <article key={task.id} className={`flex flex-wrap items-start gap-3 rounded-lg border border-white/[.07] bg-black/15 p-3 ${task.parent_task_id ? "ml-4 sm:ml-7" : ""}`}>
+        <div className="min-w-0 flex-1">
+          <h3 className={`text-sm font-semibold ${task.status === "done" ? "text-white/45 line-through" : "text-white/90"}`}>{task.title}</h3>
+          {task.description && task.description !== "Part of this song’s master schedule." && <p className="mt-1 text-xs leading-5 text-white/50">{task.description}</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[.65rem] text-white/40">
+            {task.due_at && <time dateTime={task.due_at}>{new Date(`${task.due_at}T00:00:00`).toLocaleDateString()}</time>}
+            {task.task_category && <span className="rounded-full border border-white/10 px-2 py-0.5 capitalize">{task.task_category}</span>}
+            {task.content && <Link href={`/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`} className="text-[#ff76bd] hover:text-white">{task.content.title} · Content ↗</Link>}
+          </div>
+        </div>
+        <label className="shrink-0"><span className="sr-only">Status for {task.title}</span><select value={task.status} onChange={event => void changeStatus(task, event.target.value)} className="rounded-lg border border-white/10 bg-[#111116] px-2.5 py-2 text-xs text-white/75 outline-none focus:border-[#EF43A3]/45">{Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      </article>) : <p className="py-3 text-sm text-white/45">No tasks are linked to this song yet.</p>}
+    </div>
+  </details>;
+}
+
 export default function SongWorkspace({ id, embedded = false, onBack }: { id: string; embedded?: boolean; onBack?: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [lyrics, setLyrics] = useState("");
@@ -70,7 +152,6 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [contentSummary, setContentSummary] = useState<ContentSummary | null>(null);
 
   async function load(): Promise<Profile | null> {
     setLoading(true); setProfile(null); setError("");
@@ -82,17 +163,11 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     setLinkValues(Object.fromEntries(links.map(([label, key]) => [key, data.song[key] || ""])));
     setLoading(false);
     try {
-      const [lyricsResponse, contentResponse] = await Promise.all([
-        fetch(data.lyricUrl, { cache: "no-store" }),
-        fetch(`/api/admin/content-items?songId=${id}&pageSize=100`, { cache: "no-store" }),
-      ]);
-      const [lyricsData, contentData] = await Promise.all([lyricsResponse.json(), contentResponse.json()]);
+      const lyricsResponse = await fetch(data.lyricUrl, { cache: "no-store" });
+      const lyricsData = await lyricsResponse.json();
       setLyrics(data.song.lyrics || (lyricsResponse.ok ? lyricsData.content || "" : ""));
-      if (contentResponse.ok && contentData.songSummary) setContentSummary(contentData.songSummary);
-      else setContentSummary(null);
     } catch {
       setLyrics(data.song.lyrics || "");
-      setContentSummary(null);
     }
     return data as Profile;
   }
@@ -194,8 +269,6 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
 
   const song = profile.song;
   const tabs: Tab[] = profile.musicVideo && !profile.song.youtube_music_video_url ? [...baseTabs, "Music Video"] : baseTabs;
-  const needsAttention = contentSummary ? Math.max(0, contentSummary.total - contentSummary.posted) : 0;
-  const contentPercent = contentSummary?.total ? Math.round(contentSummary.posted / contentSummary.total * 100) : 0;
 
   return <main style={{ background: "#0b0b0f", minWidth: embedded ? 0 : "100vw", width: embedded ? "100%" : undefined }} className={`admin-dashboard relative isolate ${embedded ? "min-h-full" : "min-h-screen"} !bg-[#0b0b0f] p-4 text-white sm:p-6`}>
     <div className="relative z-10 mx-auto max-w-6xl">
@@ -218,10 +291,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
           </section>
         </div>
 
-        <section className="rounded-xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="song-content-progress">
-          <div className="flex flex-wrap items-center gap-3"><div className="mr-auto"><h2 id="song-content-progress" className="text-sm font-bold uppercase tracking-[.08em]">CONTENT <span className="ml-1 font-semibold normal-case tracking-normal text-white/55">— {contentSummary ? `${contentSummary.posted} of ${contentSummary.total} posted` : "Loading totals…"}</span></h2></div><button type="button" onClick={() => selectTab("Content")} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#EF43A3]/40 hover:text-white">View Content</button></div>
-          {contentSummary && <><div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[.08]"><div className="h-full rounded-full bg-[#EF43A3] transition-[width]" style={{ width: `${contentPercent}%` }} /></div><p className="mt-2 text-xs text-white/45">{needsAttention} {needsAttention === 1 ? "item" : "items"} remaining <span className="mx-1.5 text-white/20">·</span>{contentPercent}% complete</p></>}
-        </section>
+        <SongTasksOverview songId={id} />
 
         <section className="rounded-xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="song-music-video">
           <div className="flex flex-wrap items-start gap-3"><div className="mr-auto"><h2 id="song-music-video" className="text-sm font-bold uppercase tracking-[.08em]">MUSIC VIDEO</h2><p className={`mt-1 text-xs ${profile.postRelease.musicVideo ? "text-emerald-300" : "text-white/45"}`}>{profile.postRelease.musicVideo ? "Completed" : profile.musicVideo ? "Project in progress" : "No project started."}</p></div>{profile.musicVideo && <button type="button" onClick={() => selectTab("Music Video")} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#EF43A3]/40 hover:text-white">Open Project</button>}</div>
