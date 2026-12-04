@@ -93,8 +93,7 @@ export async function GET(request: Request) {
       db.from("collab_demo_shares").select("request_id").eq("demo_version_id", demo.id),
       db.from("collab_feedback").select("id,status,category,scope,start_seconds,end_seconds").eq("request_id", row.id).eq("demo_version_id", demo.id),
     ]);
-    const { data: download } = demo.allow_download ? await db.storage.from(BUCKET).createSignedUrl(demo.storage_path, 60 * 10, { download: demo.original_filename }) : { data: null };
-    return { ...demo, audio_url: signed?.signedUrl || null, download_url: download?.signedUrl || null, shared_request_ids: (shares || []).map((item: any) => item.request_id), feedback_counts: { open: (feedback || []).filter((item: any) => item.status === "open").length, resolved: (feedback || []).filter((item: any) => item.status === "resolved").length } };
+    return { ...demo, allow_download: false, audio_url: signed?.signedUrl || null, download_url: null, shared_request_ids: (shares || []).map((item: any) => item.request_id), feedback_counts: { open: (feedback || []).filter((item: any) => item.status === "open").length, resolved: (feedback || []).filter((item: any) => item.status === "resolved").length };
   }));
   const contributionRows = await Promise.all((contributions || []).map(async (item: any) => {
     const [{ data: signed }, { data: download }] = await Promise.all([
@@ -147,7 +146,7 @@ export async function POST(request: Request) {
       if (role !== "admin") return fail("Only CHXNDLER can upload demos.", 403);
       const filename = text(body.filename, 240), mime = text(body.mimeType, 80), size = Number(body.fileSize);
       if (!filename || !audioTypes.has(mime) || !Number.isSafeInteger(size) || size < 1 || size > 150 * 1024 * 1024) return fail("Choose an MP3, WAV, or M4A file under 150 MB.");
-      const { data: reserved, error } = await db.rpc("reserve_collab_demo_version", { p_song_id: row.song_id, p_original_filename: filename, p_mime_type: mime, p_file_size: size, p_notes: text(body.notes, 1000), p_uploaded_by: actor, p_allow_download: body.allowDownload === true });
+      const { data: reserved, error } = await db.rpc("reserve_collab_demo_version", { p_song_id: row.song_id, p_original_filename: filename, p_mime_type: mime, p_file_size: size, p_notes: text(body.notes, 1000), p_uploaded_by: actor, p_allow_download: false });
       const demo = reserved?.[0];
       if (error || !demo) return fail("Could not reserve a demo version. Apply the workspace migration first.", 503);
       const signed = await db.storage.from(BUCKET).createSignedUploadUrl(demo.storage_path);
@@ -160,8 +159,13 @@ export async function POST(request: Request) {
       const { data: demo } = await db.from("collab_demo_versions").select("id,song_id,version,storage_path,status").eq("id", demoId).eq("song_id", row.song_id).maybeSingle();
       if (!demo) return fail("Demo version not found.", 404);
       const parts = demo.storage_path.split("/"), folder = parts.slice(0, -1).join("/"), filename = parts.at(-1) || "";
-      const { data: objects } = await db.storage.from(BUCKET).list(folder, { search: filename, limit: 10 });
-      if (!objects?.some((object: any) => object.name === filename)) return fail("The audio upload is not complete yet.", 409);
+      let uploaded = false;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const { data: objects } = await db.storage.from(BUCKET).list(folder, { search: filename, limit: 10 });
+        if (objects?.some((object: any) => object.name === filename)) { uploaded = true; break; }
+        if (attempt < 7) await new Promise(resolve => setTimeout(resolve, 300));
+      }
+      if (!uploaded) return fail("The audio transfer did not finish. Please retry the upload.", 409);
       const shareNow = body.shareNow === true;
       if (shareNow) {
         const ids = Array.isArray(body.requestIds) ? body.requestIds.filter((id: unknown) => typeof id === "string") : [row.id];
@@ -236,8 +240,8 @@ export async function POST(request: Request) {
       if (!(file instanceof File) || !file.size || file.size > 150 * 1024 * 1024) return fail("Choose an audio file under 150 MB.");
       const mime = file.type || (file.name.toLowerCase().endsWith(".mp3") ? "audio/mpeg" : file.name.toLowerCase().endsWith(".wav") ? "audio/wav" : file.name.toLowerCase().endsWith(".m4a") ? "audio/mp4" : "");
       if (!audioTypes.has(mime)) return fail("Upload an MP3, WAV, or M4A audio file.");
-      const shared = String(form.get("shareNow")) === "true", download = String(form.get("allowDownload")) === "true";
-      const { data: reserved, error: reserveError } = await db.rpc("reserve_collab_demo_version", { p_song_id: row.song_id, p_original_filename: file.name.slice(0, 240), p_mime_type: mime, p_file_size: file.size, p_notes: text(form.get("notes"), 1000), p_uploaded_by: actor, p_allow_download: download });
+      const shared = String(form.get("shareNow")) === "true";
+      const { data: reserved, error: reserveError } = await db.rpc("reserve_collab_demo_version", { p_song_id: row.song_id, p_original_filename: file.name.slice(0, 240), p_mime_type: mime, p_file_size: file.size, p_notes: text(form.get("notes"), 1000), p_uploaded_by: actor, p_allow_download: false });
       if (reserveError || !reserved?.[0]) return fail("Could not reserve a demo version number. Apply the workspace migration first.", 503);
       const demo = reserved[0];
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -352,9 +356,9 @@ export async function POST(request: Request) {
     }
     if (action === "download-permission") {
       if (role !== "admin") return fail("Only CHXNDLER can change download permissions.", 403);
-      const { error } = await db.from("collab_demo_versions").update({ allow_download: body.allowDownload === true }).eq("id", text(body.demoId, 80)).eq("song_id", row.song_id);
+      const { error } = await db.from("collab_demo_versions").update({ allow_download: false }).eq("id", text(body.demoId, 80)).eq("song_id", row.song_id);
       if (error) return fail("Download permission could not be updated.", 500);
-      await log(db, row.id, role, actor, "demo_download_permission_updated", { demo_id: body.demoId, allow_download: body.allowDownload === true });
+      await log(db, row.id, role, actor, "demo_download_permission_updated", { demo_id: body.demoId, allow_download: false });
       return NextResponse.json({ ok: true });
     }
     if (action === "upload-contribution") {
