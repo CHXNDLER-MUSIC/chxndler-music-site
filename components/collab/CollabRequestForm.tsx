@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Music2 } from "lucide-react";
 import RecordingArrangementSelect from "@/components/collab/RecordingArrangementSelect";
+import { playCollabClickSound } from "@/components/collab/playCollabClickSound";
 
 const defaultVersion = "2026-11-18-v1";
 const defaultTerms = {
@@ -113,6 +114,7 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSubmit) return;
+    playCollabClickSound();
     setBusy(true);
     setError("");
     const data = new FormData(event.currentTarget);
@@ -123,6 +125,7 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
         body: JSON.stringify({
           submissionKey: submissionKey.current,
           termsVersion,
+          acknowledged: true,
           songId,
           videoProjectId,
           firstName: data.get("firstName"),
