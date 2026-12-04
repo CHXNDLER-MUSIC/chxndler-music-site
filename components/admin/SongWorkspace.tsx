@@ -31,7 +31,7 @@ type Profile = {
   musicVideo: MusicVideoProject | null;
   requests: Array<{ id: string; status: string; submitted_at: string; contribution_type: string; artist_name: string; message: string | null }>;
 };
-type Tab = "Overview" | "Practice" | "Content" | "Outreach" | "Music Video";
+type Tab = "Overview" | "Practice" | "Content" | "Outreach";
 
 const links: Array<[string, keyof SongProfile]> = [
   ["Spotify", "spotify_url"], ["Apple Music", "apple_music_url"],
@@ -65,6 +65,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
   const [meaning, setMeaning] = useState("");
   const [linkValues, setLinkValues] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<Tab>("Overview");
+  const [showMusicVideoProject, setShowMusicVideoProject] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -102,8 +103,9 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     void load().then(data => {
       if (!data) return;
       const requested = (new URLSearchParams(window.location.search).get("tab") || "").replaceAll("-", " ").toLowerCase();
-      const available: Tab[] = data.musicVideo && !data.song.youtube_music_video_url ? [...baseTabs, "Music Video"] : baseTabs;
-      setTab(available.find(item => item.toLowerCase() === requested) || "Overview");
+      const legacyMusicVideoTab = requested === "music video";
+      setTab(legacyMusicVideoTab ? "Content" : baseTabs.find(item => item.toLowerCase() === requested) || "Overview");
+      setShowMusicVideoProject(legacyMusicVideoTab && !!data.musicVideo);
     });
   // The song id identifies the workspace loaded above.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,6 +113,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
 
   function selectTab(next: Tab) {
     setTab(next);
+    if (next !== "Content") setShowMusicVideoProject(false);
     if (!embedded) {
       const params = new URLSearchParams(window.location.search);
       params.set("tab", next.toLowerCase().replace(" ", "-"));
@@ -191,19 +194,26 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     setSaved(true);
   }
 
-  async function createVideo(destination: Tab = "Music Video") {
+  async function createVideo(destination: Tab = "Content") {
     setBusy(true); setError("");
     const response = await fetch("/api/music-video-projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id }) });
     const data = await response.json(); setBusy(false);
     if (!response.ok || !data.id) { setError(data.error || "Unable to create the video workspace."); return; }
-    await load(); selectTab(destination);
+    await load();
+    setShowMusicVideoProject(true);
+    selectTab(destination);
+  }
+
+  function openMusicVideoProject() {
+    setShowMusicVideoProject(true);
+    selectTab("Content");
   }
 
   if (loading) return <main style={{ background: "#0b0b0f" }} className={`admin-dashboard flex ${embedded ? "min-h-full" : "min-h-screen"} items-center justify-center !bg-[#0b0b0f] p-6 text-sm text-white/55`}><span className="inline-flex items-center gap-3"><span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-[#EF43A3]"/>Loading song workspace…</span></main>;
   if (!profile) return <main className={`${embedded ? "min-h-full" : "min-h-screen"} bg-[#0b0b0f] p-6 text-sm text-rose-200`}>{error || "Song unavailable."}</main>;
 
   const song = profile.song;
-  const tabs: Tab[] = profile.musicVideo && !profile.song.youtube_music_video_url ? [...baseTabs, "Music Video"] : baseTabs;
+  const tabs: Tab[] = baseTabs;
 
   return <main style={{ background: "#0b0b0f", minWidth: embedded ? 0 : "100vw", width: embedded ? "100%" : undefined }} className={`admin-dashboard relative isolate ${embedded ? "min-h-full" : "min-h-screen"} !bg-[#0b0b0f] p-4 text-white sm:p-6`}>
     <div className="relative z-10 mx-auto max-w-6xl">
@@ -221,7 +231,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
         <SongWorkspaceOverview song={song} otherReleaseStatus={{ contentReleased: profile.postRelease.contentReleased, playlistPitched: profile.postRelease.playlistPitched, syncPlacement: profile.postRelease.syncPlacement }} onToggleOtherRelease={(key, complete) => void toggleOtherRelease(key, complete)} onOpen={selectTab} onProgress={updateWorkspaceProgress} />
 
         <section className="rounded-xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="song-music-video">
-          <div className="flex flex-wrap items-start gap-3"><div className="mr-auto"><h2 id="song-music-video" className="text-sm font-bold uppercase tracking-[.08em]">MUSIC VIDEO</h2><p className={`mt-1 text-xs ${profile.postRelease.musicVideo ? "text-emerald-300" : "text-white/45"}`}>{profile.postRelease.musicVideo ? "Completed" : profile.musicVideo ? "Project in progress" : "No project started."}</p></div>{profile.musicVideo && <button type="button" onClick={() => selectTab("Music Video")} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#EF43A3]/40 hover:text-white">Open Project</button>}</div>
+          <div className="flex flex-wrap items-start gap-3"><div className="mr-auto"><h2 id="song-music-video" className="text-sm font-bold uppercase tracking-[.08em]">MUSIC VIDEO</h2><p className={`mt-1 text-xs ${profile.postRelease.musicVideo ? "text-emerald-300" : "text-white/45"}`}>{profile.postRelease.musicVideo ? "Completed" : profile.musicVideo ? "Project in progress" : "No project started."}</p></div>{profile.musicVideo && <button type="button" onClick={openMusicVideoProject} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#EF43A3]/40 hover:text-white">Open Project</button>}</div>
           {profile.musicVideo && <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-white/[.07] bg-black/15 p-3">{musicVideoStages(profile.musicVideo).map(({ label, Icon, complete }) => <div key={label} className={`flex flex-col items-center gap-1.5 rounded-lg px-2 py-2 text-center ${complete ? "text-emerald-300" : "text-rose-300"}`}><span className="flex items-center gap-1.5"><Icon size={20}/>{complete ? <CheckCircle2 size={15} aria-label="Complete"/> : <Circle size={15} aria-label="Incomplete"/>}</span><span className="text-xs font-bold">{label}</span></div>)}</div>}
         </section>
 
@@ -242,8 +252,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
       </div>}
 
       {tab === "Practice" && <SongPractice songId={song.id} title={song.title} slug={song.slug} bpm={song.bpm} musicalKey={song.musical_key || ""} capoFret={song.capo_fret} chordShape={song.chord_shape || ""} initialLyrics={song.lyrics || lyrics} initialNotes={song.practice_notes || ""} onSaveSetup={savePracticeSetup} onSaveLyrics={savePracticeLyrics} onSaveNotes={savePracticeNotes} />}
-      {tab === "Content" && <SongContent songId={song.id} songTitle={song.title} artworkUrl={profile.coverUrl} musicVideo={profile.musicVideo} onCreateMusicVideo={() => void createVideo("Content")} />}
-      {tab === "Music Video" && profile.musicVideo && <MusicVideoWorkspace id={profile.musicVideo.id} embedded />}
+      {tab === "Content" && showMusicVideoProject && profile.musicVideo ? <div><button type="button" onClick={() => setShowMusicVideoProject(false)} className="mb-3 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">← Back to Content</button><MusicVideoWorkspace id={profile.musicVideo.id} embedded /></div> : tab === "Content" && <SongContent songId={song.id} songTitle={song.title} artworkUrl={profile.coverUrl} musicVideo={profile.musicVideo} onCreateMusicVideo={() => void createVideo("Content")} onOpenMusicVideo={openMusicVideoProject} />}
       {tab === "Outreach" && <OutreachWorkspace initialSection="pitches" initialSongId={song.id} />}
       {busy && <p role="status" className="mt-3 text-xs text-white/40">Saving…</p>}
     </div>

@@ -9,7 +9,7 @@ import SongProductionProgress, { ProductionStageIcon } from "@/components/admin/
 import SongWorkspace from "@/components/admin/SongWorkspace";
 
 type PipelineKey = SongPipelineKey | "complete";
-type OpportunityIconKind = "video" | "playlist" | "sync" | "content" | "spotify" | "sky" | "card";
+export type OpportunityIconKind = "video" | "playlist" | "sync" | "content" | "spotify" | "sky" | "card";
 type FilterKey = "all" | "released" | "unreleased" | "in_progress" | "ready_for_collab" | "video_needed" | "active_outreach" | "needs_attention" | `stage:${PipelineKey}`;
 type LinkedTask = { id: string; title: string; status: string; priority: string; due_at: string | null };
 type SongRow = {
@@ -67,7 +67,7 @@ const pipeline = [
   { key: "complete", label: "Complete", color: "#55D6A4" },
   { key: "unset", label: "Not Set", color: "#777783" },
 ] as const;
-const postReleaseKpis: Array<{ key: keyof NonNullable<SongRow["postRelease"]>; label: string; kind: OpportunityIconKind; color: string }> = [
+export const postReleaseKpis: Array<{ key: keyof NonNullable<SongRow["postRelease"]>; label: string; kind: OpportunityIconKind; color: string }> = [
   { key: "spotifyCanvas", label: "Spotify Canvas", kind: "spotify", color: "#1ED760" },
   { key: "sky", label: "Sky", kind: "sky", color: "#42B8E8" },
   { key: "chxndlerCard", label: "CHXNDLER Card", kind: "card", color: "#A78BFA" },
@@ -76,7 +76,7 @@ const postReleaseKpis: Array<{ key: keyof NonNullable<SongRow["postRelease"]>; l
   { key: "playlistPitched", label: "Playlist Pitched", kind: "playlist", color: "#FD52AF" },
   { key: "syncPlacement", label: "Sync Placement", kind: "sync", color: "#F2B84B" },
 ];
-function OpportunityIcon({ kind, className = "h-3.5 w-3.5", color }: { kind: OpportunityIconKind; className?: string; color?: string }) {
+export function OpportunityIcon({ kind, className = "h-3.5 w-3.5", color }: { kind: OpportunityIconKind; className?: string; color?: string }) {
   return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0`} style={color ? { color } : undefined}>
     {kind === "video" ? <><rect x="2" y="4" width="11" height="12" rx="2"/><path d="m13 8 5-3v10l-5-3"/></>
       : kind === "playlist" ? <><path d="M11 3v10.5a2.5 2.5 0 1 1-1.5-2.3V5l7-1.5v8a2.5 2.5 0 1 1-1.5-2.3V2.7L11 3Z"/><path d="M3 5h4M3 8h3"/></>

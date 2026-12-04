@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { songTaskDueDate } from "@/lib/songTaskSchedule";
 
 export const runtime = "nodejs";
 const areas = ["chxndler_studio", "chxndler", "unreleased_song"] as const;
@@ -17,7 +18,7 @@ export async function GET() {
   const denied = await gate();
   if (denied) return denied;
   const db = getSupabaseAdmin();
-  const { data: songs, error: songError } = await db.from("songs").select("id,title,slug").not("slug", "is", null);
+  const { data: songs, error: songError } = await db.from("songs").select("id,title,slug,release_date").not("slug", "is", null);
   if (songError) return NextResponse.json({ error: "Unable to load unreleased songs." }, { status: 500 });
   const songRows = songs || [];
   const pageSize = 1000;
@@ -31,12 +32,17 @@ export async function GET() {
   }
   const songById = new Map(songRows.map(song => [song.id, song]));
   const allSongIds = [...new Set(tasks.map(task => task.song_id).filter(Boolean))];
-  const { data: linkedSongs } = allSongIds.length ? await db.from("songs").select("id,title,slug").in("id", allSongIds) : { data: [] as Array<{id:string;title:string;slug:string}> };
+  const { data: linkedSongs } = allSongIds.length ? await db.from("songs").select("id,title,slug,release_date").in("id", allSongIds) : { data: [] as Array<{id:string;title:string;slug:string;release_date:string|null}> };
   const songMap = new Map([...(linkedSongs || []), ...songById.values()].map(song => [song.id, song]));
   const contentIds = [...new Set(tasks.map(task => task.content_item_id).filter(Boolean))];
   const { data: content } = contentIds.length ? await db.from("song_content_items").select("id,song_id,title").in("id", contentIds) : { data: [] as Array<{id:string;song_id:string;title:string}> };
   const contentMap = new Map((content || []).map(item => [item.id, item]));
-  return NextResponse.json({ tasks: tasks.map(task => ({ ...task, song: task.song_id ? songMap.get(task.song_id) || null : null, content: task.content_item_id ? contentMap.get(task.content_item_id) || null : null })) });
+  return NextResponse.json({ tasks: tasks.map(task => {
+    const song = task.song_id ? songMap.get(task.song_id) || null : null;
+    const taskContent = task.content_item_id ? contentMap.get(task.content_item_id) || null : null;
+    const releaseSong = song || (taskContent?.song_id ? songMap.get(taskContent.song_id) || null : null);
+    return { ...task, due_at: songTaskDueDate({ ...task, content: taskContent }, releaseSong?.release_date), song, content: taskContent };
+  }) });
 }
 
 export async function POST(request: Request) {
@@ -52,6 +58,7 @@ export async function POST(request: Request) {
     task_category: ["music", "editing", "admin"].includes(body.task_category) ? body.task_category : (body.business_area === "unreleased_song" ? "music" : "admin"),
     parent_task_id: typeof body.parent_task_id === "string" && /^[0-9a-f-]{36}$/i.test(body.parent_task_id) ? body.parent_task_id : null,
     due_at: typeof body.due_at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.due_at) ? body.due_at : null,
+    due_at_is_manual: typeof body.due_at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.due_at),
     song_id: null,
   };
   if (body.business_area === "unreleased_song" && (!body.song_id || typeof body.song_id !== "string")) return NextResponse.json({ error: "Choose a song for this task." }, { status: 400 });
