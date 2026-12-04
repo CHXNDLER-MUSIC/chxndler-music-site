@@ -70,9 +70,9 @@ export default function AdminTabs() {
   return <>
     <div className="relative mb-6 flex items-center justify-end">
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"><BrandNavigation /></div>
-      <nav aria-label="Music admin" className="admin-tabs relative z-[120] flex justify-end" ref={moreRoot}>
-      <button type="button" aria-label="Open admin tabs" aria-expanded={moreOpen} aria-haspopup="menu" onClick={() => setMoreOpen(value => !value)} className="admin-menu-trigger flex h-16 w-16 items-center justify-center rounded-xl text-[#fd52af] transition hover:text-[#ff8bc4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fd52af]">
-        <svg aria-hidden="true" viewBox="0 0 28 28" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M3 6h22M3 14h22M3 22h22"/></svg>
+      <nav aria-label="Music admin" className="admin-tabs relative z-[200] flex justify-end" ref={moreRoot}>
+      <button type="button" aria-label="Open admin tabs" aria-expanded={moreOpen} aria-haspopup="menu" onClick={() => setMoreOpen(value => !value)} className="admin-menu-trigger flex h-16 w-16 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fd52af]">
+        <svg aria-hidden="true" viewBox="0 0 28 28" width="32" height="32" fill="none" strokeWidth="2.6" strokeLinecap="round" className="drop-shadow-[0_0_8px_rgba(253,82,175,.55)]"><path d="M3 6h22M3 14h22M3 22h22" stroke="#fd52af"/><path d="M3 14h22" stroke="#f2b84b"/></svg>
       </button>
       {moreOpen && <div role="menu" className="absolute right-0 top-full z-30 mt-2 max-h-[calc(100dvh-6rem)] min-w-52 overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-[#15151b] p-1.5 shadow-2xl">{[...primary, ...more].map(([id, label, icon]) => <button key={id} type="button" role="menuitem" aria-current={tab === id ? "page" : undefined} data-tab={id} onClick={() => choose(id)} className={`admin-menu-item ${tab === id ? "is-active" : ""}`}><TabIcon name={icon}/><span>{label}</span></button>)}</div>}
       </nav>
