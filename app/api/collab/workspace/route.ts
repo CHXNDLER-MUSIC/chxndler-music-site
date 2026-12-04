@@ -156,16 +156,16 @@ export async function POST(request: Request) {
     if (action === "finish-demo-upload") {
       if (role !== "admin") return fail("Only CHXNDLER can share demos.", 403);
       const demoId = text(body.demoId, 80);
-      const { data: demo } = await db.from("collab_demo_versions").select("id,song_id,version,storage_path,status").eq("id", demoId).eq("song_id", row.song_id).maybeSingle();
+      const { data: demo } = await db.from("collab_demo_versions").select("id,song_id,version,storage_path,status,file_size").eq("id", demoId).eq("song_id", row.song_id).maybeSingle();
       if (!demo) return fail("Demo version not found.", 404);
       const parts = demo.storage_path.split("/"), folder = parts.slice(0, -1).join("/"), filename = parts.at(-1) || "";
       let uploaded = false;
       for (let attempt = 0; attempt < 8; attempt++) {
         const { data: objects } = await db.storage.from(BUCKET).list(folder, { search: filename, limit: 10 });
-        if (objects?.some((object: any) => object.name === filename)) { uploaded = true; break; }
+        if (objects?.some((object: any) => object.name === filename && Number(object.metadata?.size || 0) === Number(demo.file_size))) { uploaded = true; break; }
         if (attempt < 7) await new Promise(resolve => setTimeout(resolve, 300));
       }
-      if (!uploaded) return fail("The audio transfer did not finish. Please retry the upload.", 409);
+      if (!uploaded) return fail("The audio transfer did not finish correctly. Please retry the upload.", 409);
       const shareNow = body.shareNow === true;
       if (shareNow) {
         const ids = Array.isArray(body.requestIds) ? body.requestIds.filter((id: unknown) => typeof id === "string") : [row.id];

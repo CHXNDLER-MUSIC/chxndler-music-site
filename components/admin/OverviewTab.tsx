@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AudioLines, Clapperboard, ClipboardList, Cloud, FileText, Images, Mic2, Music2, PencilLine, RectangleHorizontal, RectangleVertical, SlidersHorizontal, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { songCoverPath } from "@/lib/songCover";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
@@ -50,16 +51,47 @@ function openCollaborationRequest(requestId: string) {
 function TaskCategoryIcon({ category = "admin", title = "" }: { category?: Task["task_category"]; title?: string }) {
   const name = title.toLowerCase();
   if (name.includes("spotify canvas")) return <span title="Spotify Canvas" aria-label="Spotify Canvas" className="grid h-10 w-10 shrink-0 place-items-center"><img src="/elements/spotify.webp" alt="" className="h-8 w-8 object-contain [filter:drop-shadow(0_0_5px_rgba(29,185,84,.8))]" /></span>;
-  if (name.includes("sky")) return <span title="Sky" aria-label="Sky" className="grid h-10 w-10 shrink-0 place-items-center text-[#42B8E8]"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8 [filter:drop-shadow(0_0_4px_rgba(66,184,232,.9))]"><path d="M5 16h9a3 3 0 0 0 .4-6 5 5 0 0 0-9.6 1.3A2.4 2.4 0 0 0 5 16Z"/><path d="M5 5V3M2.5 7 1 6M9 5l1.5-1"/></svg></span>;
   if (name.includes("chxndler card")) return <span title="CHXNDLER Card" aria-label="CHXNDLER Card" className="grid h-10 w-10 shrink-0 place-items-center overflow-visible"><img src={getCardImageUrl("BACK")} alt="" className="h-7 w-6 rounded-[2px] object-cover [filter:drop-shadow(0_0_5px_rgba(167,139,250,.75))]" /></span>;
-  const color = category === "music" ? "#38B6FF" : category === "editing" ? "#B99AFF" : "#F2B84B";
-  return <span title={`${category || "admin"} task`} aria-label={`${category || "admin"} task`} className="grid h-10 w-10 shrink-0 place-items-center overflow-visible" style={{ color }}>
-    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8" style={{ filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 6px ${color}99)` }}>{category === "music" ? <><path d="M12.5 4v9.2a2.3 2.3 0 1 1-1.4-2.1V6l6-1.3v7.5a2.3 2.3 0 1 1-1.4-2.1V3.5L12.5 4Z"/></> : category === "editing" ? <><path d="m13.8 3.5 2.7 2.7M4 16l1-.2 9.8-9.8-2.5-2.5-9.8 9.8L2 16h2Z"/><path d="M11 17h7"/></> : <><rect x="3.5" y="3" width="13" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h3"/></>}</svg>
+  const themed = name.includes("sky") ? { Icon: Cloud, color: "#42B8E8" }
+    : name.includes("horizontal cover art") ? { Icon: RectangleHorizontal, color: "#B99AFF" }
+    : name.includes("vertical cover art") ? { Icon: RectangleVertical, color: "#C084FC" }
+    : /cover art image/.test(name) ? { Icon: Images, color: "#B99AFF" }
+    : /animate|animation|canvas/.test(name) ? { Icon: Sparkles, color: "#FB923C" }
+    : /music video|video/.test(name) ? { Icon: Clapperboard, color: "#FB7185" }
+    : /lyrics|profile|card/.test(name) ? { Icon: FileText, color: "#A78BFA" }
+    : /vocal|record/.test(name) ? { Icon: Mic2, color: "#FD52AF" }
+    : /mix|master/.test(name) ? { Icon: SlidersHorizontal, color: "#55D6A4" }
+    : /instrumental|layback|song/.test(name) ? { Icon: AudioLines, color: "#38B6FF" }
+    : category === "music" ? { Icon: Music2, color: "#38B6FF" }
+    : category === "editing" ? { Icon: PencilLine, color: "#B99AFF" }
+    : { Icon: ClipboardList, color: "#F2B84B" };
+  const { Icon } = themed;
+  return <span title={`${category || "admin"} task`} aria-label={`${category || "admin"} task`} className="grid h-10 w-10 shrink-0 place-items-center overflow-visible" style={{ color: themed.color }}>
+    <Icon aria-hidden="true" className="h-7 w-7" strokeWidth={1.8} style={{ filter: `drop-shadow(0 0 3px ${themed.color}) drop-shadow(0 0 6px ${themed.color}99)` }} />
   </span>;
 }
 
 function displayTaskTitle(title: string) {
   return title.replace(/^Make cover art\b/i, "Create cover art");
+}
+
+function taskTitleColor(category: Task["task_category"], title: string) {
+  const name = title.toLowerCase();
+  if (name.includes("spotify canvas")) return "#1DB954";
+  if (name.includes("chxndler card")) return "#A78BFA";
+  return name.includes("sky") ? "#42B8E8"
+    : name.includes("horizontal cover art") ? "#B99AFF"
+    : name.includes("vertical cover art") ? "#C084FC"
+    : /cover art image/.test(name) ? "#B99AFF"
+    : /animate|animation|canvas/.test(name) ? "#FB923C"
+    : /music video|video/.test(name) ? "#FB7185"
+    : /lyrics|profile|card/.test(name) ? "#A78BFA"
+    : /vocal|record/.test(name) ? "#FD52AF"
+    : /mix|master/.test(name) ? "#55D6A4"
+    : /instrumental|layback|song/.test(name) ? "#38B6FF"
+    : category === "music" ? "#38B6FF"
+    : category === "editing" ? "#B99AFF"
+    : "#F2B84B";
 }
 
 function localToday() {
@@ -306,7 +338,7 @@ export default function OverviewTab() {
         const taskHref = task.content ? `/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}` : `/admin?view=tasks&task=${task.id}`;
         return <li key={task.id} className="grid grid-cols-[2rem_minmax(0,1fr)_7rem] items-center gap-3 py-4 first:pt-1 last:pb-1 sm:grid-cols-[2rem_minmax(0,2.5fr)_minmax(7rem,.65fr)_8rem]">
           <button type="button" disabled={taskSaving === task.id} onClick={() => void completeTask(task)} aria-label={`Mark ${task.title} complete`} className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:opacity-70 ${taskSaving === task.id ? "border-emerald-400 bg-emerald-400/15 text-emerald-300" : "border-white/20 text-transparent hover:border-[#FD52AF] hover:bg-[#FD52AF]/10"}`}><span aria-hidden="true">✓</span></button>
-          <div className="flex min-w-0 items-center gap-2"><TaskCategoryIcon category={task.task_category} title={task.title}/><div className="min-w-0 flex-1"><Link href={taskHref} className="block whitespace-normal break-words text-base font-semibold text-white/90 transition hover:text-[#ff9dcd]">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-xs font-semibold text-amber-100">High priority</span>}</div></div></div>
+          <div className="flex min-w-0 items-center gap-2"><TaskCategoryIcon category={task.task_category} title={task.title}/><div className="min-w-0 flex-1"><Link href={taskHref} style={{ color: taskTitleColor(task.task_category, task.title) }} className="block whitespace-normal break-words text-base font-semibold transition hover:brightness-125">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-xs font-semibold text-amber-100">High priority</span>}</div></div></div>
           <span className="hidden min-w-0 truncate text-sm font-semibold sm:block" style={{ color: songColor(task.song?.title || featuredSong?.title || "") }} title={task.song?.title || featuredSong?.title || "No song"}>{task.song?.title || featuredSong?.title || "—"}</span>
           <input type="date" aria-label={`Set date for ${task.title}`} value={task.due_at || ""} disabled={taskSaving === task.id} onChange={event => void updateTaskDate(task, event.target.value)} className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1 py-1 text-sm outline-none transition focus:border-white/15 focus:bg-white/[.04] disabled:opacity-50 ${isOverdue ? "font-semibold text-amber-200" : "text-white/60"}`} />
         </li>;

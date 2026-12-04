@@ -3,14 +3,17 @@ import { useEffect, useMemo, useState } from "react";
 
 type Contact = { id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null; venue: string | null; note: string | null; industry_category: string; relationship: string | null; referred_by: string | null; connection_status: string; last_contacted_at: string | null; follow_up_at: string | null; site_profile_status: "unknown" | "has_profile" | "no_profile"; sources: string[]; editable: boolean };
 const statuses = ["not_contacted", "connected", "follow_up", "active", "do_not_contact"];
+const standardContactCategories = ["Artist", "Brand / Business", "Booking / Venue", "Friend", "Influencer", "Management", "Media / Press", "Musician / Producer", "Playlist", "Radio", "Record Label", "Recording / Production", "Sync", "Video / Film", "Other"];
 const statusLabel: Record<string, string> = { not_contacted: "Not contacted", connected: "Connected", follow_up: "Follow up", active: "Active connection", do_not_contact: "Do not contact" };
+const profileStatusLabel: Record<Contact["site_profile_status"], string> = { unknown: "Not checked", has_profile: "Has a profile", no_profile: "No profile" };
+const categoryPalette = ["#f9a8d4", "#c4b5fd", "#7dd3fc", "#86efac", "#fcd34d", "#fdba74", "#67e8f9", "#a5b4fc", "#fda4af", "#bef264", "#d8b4fe", "#5eead4"];
 const categoryTone = (category: string) => {
   const value = category.toLowerCase();
   if (value.includes("venue") || value.includes("booking")) return { color: "#86efac", background: "rgba(34,197,94,.14)", borderColor: "rgba(34,197,94,.38)" };
   if (value.includes("influencer")) return { color: "#fcd34d", background: "rgba(245,158,11,.14)", borderColor: "rgba(245,158,11,.38)" };
   if (value.includes("recording") || value.includes("mastering") || value.includes("production")) return { color: "#67e8f9", background: "rgba(6,182,212,.14)", borderColor: "rgba(6,182,212,.38)" };
   if (value.includes("film") || value.includes("video")) return { color: "#7dd3fc", background: "rgba(56,189,248,.14)", borderColor: "rgba(56,189,248,.38)" };
-  if (value.includes("connection")) return { color: "#d8b4fe", background: "rgba(168,85,247,.14)", borderColor: "rgba(168,85,247,.38)" };
+  if (value.includes("connection") || value.includes("friend")) return { color: "#d8b4fe", background: "rgba(168,85,247,.14)", borderColor: "rgba(168,85,247,.38)" };
   if (value.includes("sync")) return { color: "#a5b4fc", background: "rgba(99,102,241,.14)", borderColor: "rgba(99,102,241,.38)" };
   if (value.includes("playlist")) return { color: "#fdba74", background: "rgba(249,115,22,.14)", borderColor: "rgba(249,115,22,.38)" };
   if (["producer", "artist", "musician", "influencer"].some(term => value.includes(term))) return { color: "#f9a8d4", background: "rgba(236,72,153,.14)", borderColor: "rgba(236,72,153,.38)" };
@@ -18,15 +21,31 @@ const categoryTone = (category: string) => {
   if (value.includes("press") || value.includes("media") || value.includes("playlist")) return { color: "#7dd3fc", background: "rgba(56,189,248,.14)", borderColor: "rgba(56,189,248,.38)" };
   if (value.includes("radio")) return { color: "#fcd34d", background: "rgba(245,158,11,.14)", borderColor: "rgba(245,158,11,.38)" };
   if (value.includes("brand") || value.includes("business")) return { color: "#86efac", background: "rgba(34,197,94,.14)", borderColor: "rgba(34,197,94,.38)" };
-  return { color: "#d4d4d8", background: "rgba(255,255,255,.05)", borderColor: "rgba(255,255,255,.12)" };
+  let hash = 0;
+  for (const character of value) hash = (hash * 31 + character.charCodeAt(0)) | 0;
+  const color = categoryPalette[Math.abs(hash) % categoryPalette.length];
+  return { color, background: `${color}20`, borderColor: `${color}55` };
 };
-const blank = { first_name: "", last_name: "", email: "", phone: "", venue: "", industry_category: "Other", relationship: "", referred_by: "", note: "" };
+const blank = { first_name: "", last_name: "", email: "", phone: "", venue: "", industry_category: "Other", relationship: "", referred_by: "", note: "", follow_up_at: "" };
 const dateValue = (value: string | null) => value ? value.slice(0, 10) : "";
 
 export default function IndustryConnectionsTab() {
-  const [contacts, setContacts] = useState<Contact[]>([]), [query, setQuery] = useState(""), [category, setCategory] = useState("All"), [statusFilter, setStatusFilter] = useState("All statuses"), [columnFilters, setColumnFilters] = useState({ category: "", organization: "" }), [activeColumn, setActiveColumn] = useState<keyof typeof columnFilters | null>(null), [draft, setDraft] = useState(blank), [editingId, setEditingId] = useState<string | null>(null), [editDraft, setEditDraft] = useState(blank), [adding, setAdding] = useState(false), [error, setError] = useState(""), [loading, setLoading] = useState(true), [profile, setProfile] = useState<Contact | null>(null), [categoryMenuId, setCategoryMenuId] = useState<string | null>(null);
+  const [contacts, setContacts] = useState<Contact[]>([]), [query, setQuery] = useState(""), [category, setCategory] = useState("All"), [statusFilter, setStatusFilter] = useState("All statuses"), [columnFilters, setColumnFilters] = useState({ category: "", organization: "" }), [activeColumn, setActiveColumn] = useState<keyof typeof columnFilters | null>(null), [draft, setDraft] = useState(blank), [editingId, setEditingId] = useState<string | null>(null), [editDraft, setEditDraft] = useState(blank), [adding, setAdding] = useState(false), [error, setError] = useState(""), [loading, setLoading] = useState(true), [deleting, setDeleting] = useState(false), [profile, setProfile] = useState<Contact | null>(null), [categoryMenuId, setCategoryMenuId] = useState<string | null>(null);
   async function load() { setLoading(true); setError(""); const response = await fetch("/api/admin/contact-directory", { cache: "no-store" }); const result = await response.json(); if (!response.ok) { setError(result.error || "Unable to load contacts."); setLoading(false); return; } setContacts(result.contacts || []); setLoading(false); }
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    if (!categoryMenuId) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Element && !event.target.closest("[data-contact-category-menu]")) setCategoryMenuId(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setCategoryMenuId(null); };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [categoryMenuId]);
   const categories = useMemo(() => ["All", ...new Set(contacts.map(item => item.industry_category || "Other").sort())], [contacts]);
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -64,11 +83,31 @@ export default function IndustryConnectionsTab() {
   }
   async function saveDetails(event: React.FormEvent, contact: Contact) {
     event.preventDefault();
-    if (!contact.editable) return;
-    const response = await fetch("/api/admin/industry-connections", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: contact.id, ...editDraft }) });
+    const response = await fetch("/api/admin/industry-connections", {
+      method: contact.editable ? "PATCH" : "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(contact.editable ? { id: contact.id, ...editDraft } : editDraft),
+    });
     const result = await response.json();
     if (!response.ok) { setError(result.error || "Unable to update connection."); return; }
     setEditingId(null); setProfile(null); await load();
+  }
+  function openProfile(contact: Contact) {
+    setProfile(contact);
+    setEditingId(contact.id);
+    setEditDraft({ first_name: contact.first_name || "", last_name: contact.last_name || "", email: contact.email || "", phone: contact.phone || "", venue: contact.venue || "", industry_category: contact.industry_category || "Other", relationship: contact.relationship || "", referred_by: contact.referred_by || "", note: contact.note || "", follow_up_at: dateValue(contact.follow_up_at) });
+    setError("");
+  }
+  async function deleteContact(contact: Contact) {
+    if (!contact.editable || !window.confirm(`Delete ${[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "this contact"} from your contacts? This cannot be undone.`)) return;
+    setDeleting(true); setError("");
+    try {
+      const response = await fetch("/api/admin/industry-connections", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: contact.id }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to delete this contact.");
+      setProfile(null); setEditingId(null); await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to delete this contact."); }
+    finally { setDeleting(false); }
   }
   return <section>
     <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-stretch">
@@ -94,10 +133,10 @@ export default function IndustryConnectionsTab() {
       <div className="hidden grid-cols-[minmax(0,1.05fr)_minmax(7rem,.8fr)_minmax(8rem,1fr)_minmax(10rem,1.3fr)] gap-4 border-b border-white/10 py-2 text-[.65rem] font-semibold uppercase tracking-wider text-white/35 lg:grid"><span>Contact</span>{filterHeader("Category", "category")}{filterHeader("Organization / role", "organization")}<span>Notes</span></div>
       {visible.map(contact => <article key={contact.id} className="py-3">
       <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.05fr)_minmax(7rem,.8fr)_minmax(8rem,1fr)_minmax(10rem,1.3fr)] lg:items-center">
-        <div className="min-w-0"><button type="button" onClick={() => setProfile(contact)} aria-label={`${[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "Unnamed contact"}${contact.site_profile_status === "has_profile" ? ", has a chxndler.world profile" : ""}`} className="block max-w-full truncate text-left text-sm font-semibold text-white hover:text-[#ff9dce] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff3ea5]">{contact.site_profile_status === "has_profile" && <span aria-hidden="true" title="Has a chxndler.world profile" className="mr-1 text-amber-300">★</span>}{[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "Unnamed contact"}</button><p className="truncate text-[.68rem] text-white/40">{contact.email || contact.phone || "No contact details"}</p><p className="truncate text-[.58rem] text-white/30">{contact.sources.join(" · ")}</p></div>
-        <div className="relative"><button type="button" disabled={!contact.editable} onClick={() => setCategoryMenuId(current => current === contact.id ? null : contact.id)} aria-expanded={categoryMenuId === contact.id} aria-label={`Change category for ${contact.first_name || "contact"}`} title={contact.editable ? "Change contact category" : "This contact is read-only"} className="inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[.68rem] font-semibold transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF] disabled:cursor-default disabled:opacity-80" style={categoryTone(contact.industry_category || "Other")}><span className="truncate">{contact.industry_category || "Other"}</span><span aria-hidden="true" className="text-[.55rem] opacity-70">▾</span></button>{categoryMenuId === contact.id && <div role="listbox" aria-label="Choose contact category" className="absolute left-0 top-full z-40 mt-2 max-h-64 min-w-52 overflow-y-auto rounded-xl border border-white/15 bg-[#15151b] p-1.5 shadow-xl">{[...new Set([contact.industry_category || "Other", "Artist", "Brand / Business", "Booking / Venue", "Influencer", "Management", "Media / Press", "Musician / Producer", "Playlist", "Radio", "Record Label", "Recording / Production", "Sync", "Video / Film", "Other"])].map(value => { const tone = categoryTone(value); const selected = (contact.industry_category || "Other") === value; return <button key={value} type="button" role="option" aria-selected={selected} onClick={() => { setCategoryMenuId(null); if (!selected) void update(contact, { industry_category: value }); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-white/[.07]" style={{ color: tone.color }}><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: tone.color, boxShadow: `0 0 8px ${tone.color}55` }}/><span className="flex-1">{value}</span>{selected && <span aria-hidden="true" className="text-[#FD52AF]">✓</span>}</button>; })}</div>}</div>
+        <div className="min-w-0"><button type="button" onClick={() => openProfile(contact)} aria-label={`${[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "Unnamed contact"}${contact.site_profile_status === "has_profile" ? ", has a chxndler.world profile" : ""}`} className="block max-w-full truncate text-left text-sm font-semibold text-white hover:text-[#ff9dce] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff3ea5]">{contact.site_profile_status === "has_profile" && <span aria-hidden="true" title="Has a chxndler.world profile" className="mr-1 text-amber-300">★</span>}{[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "Unnamed contact"}</button><p className="truncate text-[.68rem] text-white/40">{contact.email || contact.phone || "No contact details"}</p><p className="truncate text-[.58rem] text-white/30">{contact.sources.join(" · ")}</p></div>
+        <div className="relative" data-contact-category-menu><button type="button" disabled={!contact.editable} onClick={() => setCategoryMenuId(current => current === contact.id ? null : contact.id)} aria-expanded={categoryMenuId === contact.id} aria-label={`Change category for ${contact.first_name || "contact"}`} title={contact.editable ? "Change contact category" : "This contact is read-only"} className="inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[.68rem] font-semibold transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF] disabled:cursor-default disabled:opacity-80" style={categoryTone(contact.industry_category || "Other")}><span className="truncate">{contact.industry_category || "Other"}</span><span aria-hidden="true" className="text-[.55rem] opacity-70">▾</span></button>{categoryMenuId === contact.id && <div role="listbox" aria-label="Choose contact category" className="absolute left-0 top-full z-40 mt-2 max-h-64 min-w-52 overflow-y-auto rounded-xl border border-white/15 bg-[#15151b] p-1.5 shadow-xl">{[...new Set([contact.industry_category || "Other", ...standardContactCategories, ...categories.filter(value => value !== "All")])].sort((a, b) => a.localeCompare(b)).map(value => { const tone = categoryTone(value); const selected = (contact.industry_category || "Other") === value; return <button key={value} type="button" role="option" aria-selected={selected} onClick={() => { setCategoryMenuId(null); if (!selected) void update(contact, { industry_category: value }); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-white/[.07]" style={{ color: tone.color }}><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: tone.color, boxShadow: `0 0 8px ${tone.color}55` }}/><span className="flex-1">{value}</span>{selected && <span aria-hidden="true" className="text-[#FD52AF]">✓</span>}</button>; })}</div>}</div>
         <span className="min-w-0 truncate text-xs text-white/55">{[contact.venue, contact.relationship].filter(Boolean).join(" · ") || "—"}</span>
-        <button type="button" onClick={() => setProfile(contact)} title={contact.note || "Open contact profile to add notes"} className="min-w-0 truncate text-left text-xs text-white/55 hover:text-white">{contact.note || "—"}</button>
+        <button type="button" onClick={() => openProfile(contact)} title={contact.note || "Open contact profile to add notes"} className="min-w-0 truncate text-left text-xs text-white/55 hover:text-white">{contact.note || "—"}</button>
       </div>
     </article>)}{visible.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">{contacts.length ? "No matching connections." : "No contacts found. Apply the industry contacts migration to load the imported list."}</p>}</div>}
     {profile && (
@@ -115,7 +154,7 @@ export default function IndustryConnectionsTab() {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="text-[.65rem] font-bold uppercase tracking-[.16em] text-[#ff62b2]">Contact profile</p>
-              <h2 id="contact-profile-title" className="mt-1 break-words text-2xl font-bold">{editingId === profile.id ? "Edit contact" : [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Unnamed contact"}</h2>
+              <h2 id="contact-profile-title" className="mt-1 break-words text-2xl font-bold">{[profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Unnamed contact"}</h2>
               <p className="mt-1 text-sm text-white/50">{profile.relationship || profile.industry_category}</p>
             </div>
             <button type="button" aria-label="Close contact profile" onClick={() => { setProfile(null); setEditingId(null); }} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-white/65 hover:text-white">Close</button>
@@ -129,7 +168,9 @@ export default function IndustryConnectionsTab() {
                 </label>
               ))}
               <label className="text-xs text-white/55 sm:col-span-2">Notes<textarea rows={3} value={editDraft.note} onChange={event => setEditDraft(current => ({ ...current, note: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white" /></label>
-              <button className="justify-self-start rounded-lg bg-[#ff3ea5] px-4 py-2 text-sm font-bold text-black sm:col-span-2">Save details</button>
+              <label className="text-xs text-white/55">Follow-up date<input type="date" value={editDraft.follow_up_at} onChange={event => setEditDraft(current => ({ ...current, follow_up_at: event.target.value }))} className="mt-1 block rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white" /></label>
+              {error && <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/[.06] p-3 text-sm text-red-100 sm:col-span-2">{error}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">{profile.editable ? <button type="button" disabled={deleting} onClick={() => void deleteContact(profile)} className="rounded-lg border border-red-300/25 px-4 py-2 text-sm text-red-200 hover:bg-red-300/10 disabled:opacity-50">{deleting ? "Deleting…" : "Delete profile"}</button> : <p className="text-xs text-white/40">Saving creates an editable contact linked to this signup.</p>}<button disabled={deleting} className="rounded-lg bg-[#ff3ea5] px-4 py-2 text-sm font-bold text-black disabled:opacity-50">Save details</button></div>
             </form>
           ) : (
             <div>
@@ -160,10 +201,7 @@ export default function IndustryConnectionsTab() {
                   }} disabled={!profile.editable} className="mt-1.5 block rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white disabled:opacity-50" />
                 </label>
               </div>
-              {profile.editable && <div className="mt-5 flex justify-end"><button type="button" onClick={() => {
-                setEditingId(profile.id);
-                setEditDraft({ first_name: profile.first_name || "", last_name: profile.last_name || "", email: profile.email || "", phone: profile.phone || "", venue: profile.venue || "", industry_category: profile.industry_category || "Other", relationship: profile.relationship || "", referred_by: profile.referred_by || "", note: profile.note || "" });
-              }} className="rounded-lg border border-white/15 px-4 py-2 text-sm text-white/70 hover:text-white">Edit profile</button></div>}
+              {profile.editable && <div className="mt-5 flex justify-end"><button type="button" onClick={() => void deleteContact(profile)} className="rounded-lg border border-red-300/25 px-4 py-2 text-sm text-red-200 hover:bg-red-300/10">Delete profile</button></div>}
             </div>
           )}
         </section>

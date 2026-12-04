@@ -17,8 +17,17 @@ const nextConfig = {
   },
   // Let Next.js handle devtool optimization automatically
   async headers() {
-    if (!isProd) return [];
+    const collaborationHeaders = [
+      {
+        source: '/collab/workspace',
+        headers: [
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0, must-revalidate' },
+        ],
+      },
+    ];
+    if (!isProd) return collaborationHeaders;
     return [
+      ...collaborationHeaders,
       // Cache Next.js build artifacts aggressively
       {
         source: '/_next/static/:path*',

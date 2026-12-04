@@ -75,3 +75,15 @@ export async function PATCH(request: Request) {
   if (error) return NextResponse.json({ error: "Unable to update this contact." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
+
+export async function DELETE(request: Request) {
+  const access = await authorize();
+  if (access.response) return access.response;
+  const body = await request.json().catch(() => ({}));
+  const id = typeof body.id === "string" ? body.id : "";
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Invalid contact." }, { status: 400 });
+  const { data, error } = await getSupabaseAdmin().from("marketing_contacts").delete().eq("id", id).select("id").maybeSingle();
+  if (error) return NextResponse.json({ error: "Unable to delete this contact." }, { status: 500 });
+  if (!data) return NextResponse.json({ error: "Contact not found." }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}

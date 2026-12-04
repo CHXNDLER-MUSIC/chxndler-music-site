@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Clapperboard, FileStack, Link2, ListMusic, UserRound, Cloud } from "lucide-react";
 import Link from "next/link";
 import { songCoverPath } from "@/lib/songCover";
 import { getBrandArtUrl } from "@/lib/brandPitchStorage";
@@ -77,14 +78,17 @@ export const postReleaseKpis: Array<{ key: keyof NonNullable<SongRow["postReleas
   { key: "syncPlacement", label: "Sync Placement", kind: "sync", color: "#F2B84B" },
 ];
 export function OpportunityIcon({ kind, className = "h-3.5 w-3.5", color }: { kind: OpportunityIconKind; className?: string; color?: string }) {
+  if (kind === "video" || kind === "content" || kind === "playlist" || kind === "sync" || kind === "card" || kind === "sky") {
+    const Icon = kind === "video" ? Clapperboard : kind === "content" ? FileStack : kind === "playlist" ? ListMusic : kind === "sync" ? Link2 : kind === "card" ? UserRound : Cloud;
+    return <Icon aria-hidden="true" className={`${className} shrink-0`} strokeWidth={1.7} style={color ? { color } : undefined} />;
+  }
   return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0`} style={color ? { color } : undefined}>
     {kind === "video" ? <><rect x="2" y="4" width="11" height="12" rx="2"/><path d="m13 8 5-3v10l-5-3"/></>
       : kind === "playlist" ? <><path d="M11 3v10.5a2.5 2.5 0 1 1-1.5-2.3V5l7-1.5v8a2.5 2.5 0 1 1-1.5-2.3V2.7L11 3Z"/><path d="M3 5h4M3 8h3"/></>
       : kind === "sync" ? <><path d="M4 7.5 7 5l3 2.5-3 2.5-3-2.5ZM10 7.5 13 5l3 2.5-3 2.5-3-2.5Z"/><path d="m7 10 2 2 2-2M9 12v3M5 15h8"/></>
       : kind === "content" ? <><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M7 7h6M7 10h6M7 13h4M17 7h1.5v10.5H8V17"/></>
       : kind === "spotify" ? <><circle cx="10" cy="10" r="8.1"/><path d="M5.5 7.7c3.1-.9 6.5-.6 9.2.9M6.2 10.3c2.6-.7 5.5-.4 7.8.8M6.9 12.8c2-.5 4.2-.3 6 .5"/></>
-      : kind === "sky" ? <><path d="M5 16h9a3 3 0 0 0 .4-6 5 5 0 0 0-9.6 1.3A2.4 2.4 0 0 0 5 16Z"/><path d="M5 5V3M2.5 7 1 6M9 5l1.5-1"/></>
-      : <><rect x="3" y="2.5" width="14" height="17" rx="2"/><circle cx="10" cy="8" r="2.2"/><path d="M6 15c.7-2 2-3 4-3s3.3 1 4 3M14.5 5.5h1"/></>}
+      : <><circle cx="10" cy="10" r="8.1"/><path d="M5.5 7.7c3.1-.9 6.5-.6 9.2.9M6.2 10.3c2.6-.7 5.5-.4 7.8.8M6.9 12.8c2-.5 4.2-.3 6 .5"/></>}
   </svg>;
 }
 
