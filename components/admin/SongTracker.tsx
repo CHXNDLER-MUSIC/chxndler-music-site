@@ -285,12 +285,12 @@ export default function SongTracker() {
 
     <section aria-label="Songs by production stage" className="mb-5 grid min-w-0 grid-cols-5 gap-1.5">
       {[{ key: "all", label: "ALL SONGS", color: "#E8E8EF", count: songs.length },
-        { key: "unset", label: "IDEA", color: "#777783", count: songs.filter(song => productionCategory(song) === "unset").length },
+        { key: "unset", label: "IDEA", color: "#EF43A3", count: songs.filter(song => productionCategory(song) === "unset").length },
         { key: "wrote", label: "WROTE", color: "#A78BFA", count: songs.filter(song => matchesProductionFilter(song, "wrote")).length },
         { key: "recorded", label: "RECORDED", color: "#F2B84B", count: songs.filter(song => matchesProductionFilter(song, "recorded")).length },
         { key: "mixed", label: "MIXED", color: "#55D6A4", count: songs.filter(song => matchesProductionFilter(song, "mixed")).length }].map(item => {
         const active = item.key === "all" ? !columnFilter : columnFilter?.key === "production" && columnFilter.value === item.key;
-        const stage: "Writing" | "Recording" | "Mixing" | null = item.key === "wrote" ? "Writing" : item.key === "recorded" ? "Recording" : item.key === "mixed" ? "Mixing" : null;
+        const stage: "Idea" | "Writing" | "Recording" | "Mixing" | null = item.key === "unset" ? "Idea" : item.key === "wrote" ? "Writing" : item.key === "recorded" ? "Recording" : item.key === "mixed" ? "Mixing" : null;
         return <button key={item.key} type="button" aria-pressed={active} onClick={() => filterByProductionStage(item.key)} className={`group relative min-w-0 overflow-hidden rounded-xl border px-2 py-2.5 text-left transition hover:-translate-y-px hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white sm:px-2.5 sm:py-3 ${active ? "border-white/20 bg-white/[.055]" : "border-white/[.08] bg-[#101014]"}`}>
           <span className="absolute inset-x-0 top-0 h-0.5 opacity-80" style={{ backgroundColor: item.color }}/>
           <span className="flex min-w-0 flex-col items-start gap-1 sm:gap-1.5">{item.key === "all" ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke={item.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> : item.key === "complete" ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke={item.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg> : <ProductionStageIcon stage={stage} className="h-5 w-5 sm:h-6 sm:w-6"/>}<span className="truncate text-[.58rem] font-semibold sm:text-[.65rem]" style={{ color: item.color }}>{item.label}</span></span>
