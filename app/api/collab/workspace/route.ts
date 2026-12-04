@@ -93,7 +93,7 @@ export async function GET(request: Request) {
       db.from("collab_demo_shares").select("request_id").eq("demo_version_id", demo.id),
       db.from("collab_feedback").select("id,status,category,scope,start_seconds,end_seconds").eq("request_id", row.id).eq("demo_version_id", demo.id),
     ]);
-    return { ...demo, allow_download: false, audio_url: signed?.signedUrl || null, download_url: null, shared_request_ids: (shares || []).map((item: any) => item.request_id), feedback_counts: { open: (feedback || []).filter((item: any) => item.status === "open").length, resolved: (feedback || []).filter((item: any) => item.status === "resolved").length };
+    return { ...demo, allow_download: false, audio_url: signed?.signedUrl || null, download_url: null, shared_request_ids: (shares || []).map((item: any) => item.request_id), feedback_counts: { open: (feedback || []).filter((item: any) => item.status === "open").length, resolved: (feedback || []).filter((item: any) => item.status === "resolved").length } };
   }));
   const contributionRows = await Promise.all((contributions || []).map(async (item: any) => {
     const [{ data: signed }, { data: download }] = await Promise.all([
