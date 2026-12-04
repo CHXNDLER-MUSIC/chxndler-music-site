@@ -50,7 +50,7 @@ export async function GET(request: Request) {
     return NextResponse.json({curators:(curators.data||[]).map(curator=>({...curator,playlists:(playlists.data||[]).filter(p=>p.curator_id===curator.id),history:(opportunities.data||[]).filter(o=>o.curator_id===curator.id).slice(0,20),outreach_count:(opportunities.data||[]).filter(o=>o.curator_id===curator.id).length}))});
   }
   if (!uuid(songId)) return fail("Choose a song workspace.");
-  const [songRes, profileRes, opportunityRes, curatorRes, playlistRes, demosRes, historyRes] = await Promise.all([
+  const [songRes, profileRes, opportunityRes, curatorRes, playlistRes, demosRes, historyRes, legacyOutreachRes] = await Promise.all([
     db.from("songs").select("id,title,slug,meaning,genre,sub_genre,sub_genre_2,bpm,musical_key,lyrics,is_released,release_date,spotify_url,apple_music_url,youtube_music_video_url,sky_video_url").eq("id", songId).maybeSingle(),
     db.from("song_targeting_profiles").select("*").eq("song_id", songId),
     db.from("playlist_opportunities").select("*,playlist_curators(*),playlist_opportunity_items(*,playlists(*)),playlist_invitations(id,status,created_at,expires_at,revoked_at,token_ciphertext,playlist_invitation_responses(*)),playlist_outreach_activity(id,event_type,details,happened_at)").eq("song_id", songId).eq("recording_key", recordingKey).order("updated_at", { ascending: false }),
@@ -58,9 +58,10 @@ export async function GET(request: Request) {
     db.from("playlists").select("*,playlist_curators(*)").order("updated_at", { ascending: false }).limit(2000),
     db.from("collab_demo_versions").select("id,version,status,notes,uploaded_at,shared_at,storage_path,original_filename").eq("song_id", songId).eq("status", "shared").order("version", { ascending: false }),
     db.from("playlist_opportunities").select("id,song_id,recording_key,curator_id,status,updated_at,songs(title)").order("updated_at",{ascending:false}).limit(5000),
+    db.from("outreach_records").select("id,song_id,contact_id,record_type,playlist_name,organization,platform,category,playlist_genre,contact_name,contact_email,contact_method,status,sent_at,follow_up_at,opportunity_url,link,pitch,email_subject,follow_up_subject,follow_up_message,notes,result").eq("song_id", songId).order("updated_at", { ascending: false }),
   ]);
   if (songRes.error || !songRes.data) return fail("Song workspace not found.", 404);
-  const error = [profileRes.error, opportunityRes.error, curatorRes.error, playlistRes.error, demosRes.error, historyRes.error].find(Boolean);
+  const error = [profileRes.error, opportunityRes.error, curatorRes.error, playlistRes.error, demosRes.error, historyRes.error, legacyOutreachRes.error].find(Boolean);
   if (error) return databaseFailure("Playlist outreach", error);
   const counts = Object.fromEntries(statuses.map(status => [status, (opportunityRes.data || []).filter(row => row.status === status).length]));
   const opportunities=(opportunityRes.data||[]).map(row=>{
@@ -85,7 +86,7 @@ export async function GET(request: Request) {
     }
     if (value !== null && value !== undefined) profile[field] = profileArrays.has(field) && typeof value === "string" ? arr(value) : value;
   }
-  return NextResponse.json({ song: songRes.data, profile, opportunities, curators: curatorRes.data || [], playlists: playlistRes.data || [], recordings: [{ key: "primary", label: "Primary recording" }, ...(demosRes.data || []).map(demo => ({ key: demo.id, label: `Version ${demo.version}${demo.notes ? ` · ${demo.notes}` : ""}`, demoId: demo.id }))], counts });
+  return NextResponse.json({ song: songRes.data, profile, opportunities, legacyOutreach: legacyOutreachRes.data || [], curators: curatorRes.data || [], playlists: playlistRes.data || [], recordings: [{ key: "primary", label: "Primary recording" }, ...(demosRes.data || []).map(demo => ({ key: demo.id, label: `Version ${demo.version}${demo.notes ? ` · ${demo.notes}` : ""}`, demoId: demo.id }))], counts });
 }
 
 async function upsertCurator(db: ReturnType<typeof getSupabaseAdmin>, row: Record<string, unknown>) {

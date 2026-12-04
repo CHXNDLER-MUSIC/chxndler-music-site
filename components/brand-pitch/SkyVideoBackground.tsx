@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { parseYouTubeId, toAutoplayingYouTubeEmbed } from "@/lib/youtube";
 
 /**
  * A song's cockpit sky video as a dimmed, muted, looping backdrop that
- * fills whatever box it's placed in (MediaViewerModal's `background` slot).
+ * fills its container as ambient scenery, without accepting user input.
  * Same embed + poster approach as SkyboxVideo: the YouTube thumbnail shows
  * until the iframe loads, then the video fades in. Reduced-motion users get
  * the still frame only.
@@ -18,6 +18,8 @@ import { parseYouTubeId, toAutoplayingYouTubeEmbed } from "@/lib/youtube";
 export default function SkyVideoBackground({ url }: { url: string }) {
   const reduceMotion = useReducedMotion();
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const frameRef = useRef<HTMLIFrameElement>(null);
 
   const { embedUrl, thumbUrl } = useMemo(() => {
     const id = parseYouTubeId(url);
@@ -26,6 +28,20 @@ export default function SkyVideoBackground({ url }: { url: string }) {
       thumbUrl: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null,
     };
   }, [url]);
+
+  useEffect(() => {
+    if (reduceMotion || !embedUrl || failed) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow || !event.origin.includes("youtube.com")) return;
+      let message: { event?: string; info?: number };
+      try { message = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return; }
+      if (message?.event === "onError") { setFailed(true); setReady(false); }
+      if (message?.event === "onReady" || message?.event === "onStateChange" && message.info === 1) setReady(true);
+    };
+    window.addEventListener("message", onMessage);
+    const fallbackTimer = window.setTimeout(() => { if (!ready) setFailed(true); }, 10000);
+    return () => { window.removeEventListener("message", onMessage); window.clearTimeout(fallbackTimer); };
+  }, [embedUrl, failed, ready, reduceMotion]);
 
   if (!embedUrl && !thumbUrl) return null;
 
@@ -44,19 +60,26 @@ export default function SkyVideoBackground({ url }: { url: string }) {
             src={thumbUrl}
             alt=""
             className="object-cover"
-            style={{ ...coverSize, opacity: ready && !reduceMotion ? 0 : 1, transition: "opacity 400ms ease" }}
+            style={{ ...coverSize, opacity: ready && !reduceMotion && !failed ? 0 : 1, transition: "opacity 400ms ease" }}
             data-no-lazy=""
           />
         </div>
       )}
-      {embedUrl && !reduceMotion && (
+      {embedUrl && !reduceMotion && !failed && (
         <div className="[grid-area:1/1] flex items-center justify-center overflow-hidden">
           <iframe
+            ref={frameRef}
             src={embedUrl}
             title="Background video"
-            allow="autoplay; encrypted-media; picture-in-picture"
+            allow="autoplay; encrypted-media"
+            // Private invitation pages suppress referrers globally. YouTube
+            // requires the embedding site's origin as client identification
+            // (otherwise its player fails with Error 153).
+            referrerPolicy="origin"
             tabIndex={-1}
-            onLoad={() => setReady(true)}
+            onLoad={() => frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "sky-background" }), "https://www.youtube.com")}
+            onError={() => { setFailed(true); setReady(false); }}
+            className="pointer-events-none"
             style={{ ...coverSize, border: 0, opacity: ready ? 1 : 0, transition: "opacity 600ms ease" }}
           />
         </div>

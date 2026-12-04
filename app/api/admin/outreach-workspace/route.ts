@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { sendResendEmail } from "@/lib/resendEmail";
@@ -153,6 +153,19 @@ async function send(request: Request, body: Dict) {
 export async function POST(request: Request) {
   const denied = await gate(); if (denied) return denied;
   let body: Dict; try { body = await request.json(); if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error(); } catch { return fail("Invalid outreach record."); }
+  if (body.action === "send-test-template") {
+    const email = text(body.email, 320), title = text(body.templateName, 200) || "Message template";
+    const subject = text(body.subject, 500) || `${title} · Test`;
+    const message = text(body.message, 10000);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid test email address.");
+    if (!message) return fail("The template message is empty.");
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]!));
+    const html = `<div style="background:#09090c;color:#f8f8fb;padding:32px;font-family:Arial,sans-serif"><div style="max-width:600px;margin:auto"><p style="color:#FD52AF;font-size:12px;letter-spacing:2px;font-weight:bold">TEST EMAIL · ${escapeHtml(title)}</p><p style="white-space:pre-wrap;line-height:1.7">${escapeHtml(message)}</p><p style="color:#999;font-size:12px">This is a test of your CHXNDLER message template.</p></div></div>`;
+    try {
+      const result = await sendResendEmail({ to: email, subject, html, text: `${message}\n\n— Test email for ${title}`, idempotencyKey: `outreach-template-test-${randomUUID()}` });
+      return NextResponse.json({ ok: true, id: result.id });
+    } catch (error) { return fail(error instanceof Error ? error.message : "Test email could not be sent.", 502); }
+  }
   if (body.action === "send-pitch" || body.action === "send-follow-up") return send(request, body);
   try {
     const row = clean(body);

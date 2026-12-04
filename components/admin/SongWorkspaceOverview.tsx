@@ -7,15 +7,18 @@ import { songTaskDueDate } from "@/lib/songTaskSchedule";
 type Song = { id: string; title: string; release_date: string | null; production_stages: Record<string, boolean> | null; sky_video_url: string | null; youtube_music_video_url: string | null; spotify_url: string | null };
 type Task = { id: string; song_id: string | null; parent_task_id: string | null; title: string; description: string; status: string; priority: string; due_at: string | null; due_at_is_manual?: boolean; task_category?: string; song_workflow_key?: string | null; content?: { id: string; song_id: string; title: string } | null };
 type OtherReleaseStatus = { contentReleased: boolean; playlistPitched: boolean; syncPlacement: boolean };
-type Milestone = { key: string; label: string; Icon: LucideIcon; color?: string; patterns: RegExp[]; preferred: RegExp; fallback?: (song: Song) => boolean; openTab?: "Content" | "Music Video" };
+export type MilestoneSong = Partial<Pick<Song, "production_stages" | "sky_video_url" | "youtube_music_video_url">>;
+type Milestone = { key: string; label: string; Icon: LucideIcon; color?: string; patterns: RegExp[]; preferred: RegExp; fallback?: (song: MilestoneSong) => boolean; openTab?: "Content" | "Music Video" };
 
-const production: Milestone[] = [
+export type SongWorkspaceMilestone = Milestone;
+
+export const productionMilestones: Milestone[] = [
   { key: "instrumental", label: "Instrumental", Icon: AudioLines, color: "#38BDF8", patterns: [/^finish instrumental(?:\s|$)/i, /instrumental/i], preferred: /^finish instrumental/i, fallback: song => song.production_stages?.instrumental === true },
   { key: "lyrics", label: "Lyrics", Icon: FileText, color: "#C084FC", patterns: [/^finish lyrics(?:\s|$)/i, /^write lyrics(?:\s|$)/i], preferred: /^finish lyrics/i, fallback: song => song.production_stages?.lyrics === true || song.production_stages?.write === true },
   { key: "vocals", label: "Vocals", Icon: Mic2, color: "#FF4FA3", patterns: [/^record vocals(?:\s|$)/i, /^record lyrics(?:\s|$)/i], preferred: /^record vocals/i, fallback: song => song.production_stages?.recorded === true || song.production_stages?.record === true },
   { key: "mix", label: "Mix", Icon: SlidersHorizontal, color: "#A3E635", patterns: [/^mix song(?:\s|$)/i, /^mix and master(?:\s|$)/i, /^mix(?:\s|$)/i], preferred: /^mix song/i, fallback: song => song.production_stages?.mixed === true || song.production_stages?.mix === true },
 ];
-const assets: Milestone[] = [
+export const releaseAssetMilestones: Milestone[] = [
   { key: "cover", label: "Cover Art", Icon: Image, color: "#F472B6", patterns: [/^(create|make) cover art(?:\s|$)/i], preferred: /^make cover art/i, fallback: song => song.production_stages?.cover_art === true, openTab: "Content" },
   { key: "canvas", label: "Canvas", Icon: Music2, color: "#FB923C", patterns: [/^animate vertical cover art/i, /spotify canvas/i], preferred: /^animate vertical cover art/i, fallback: song => song.production_stages?.spotify_canvas === true, openTab: "Content" },
   { key: "sky", label: "Sky", Icon: Cloud, color: "#22D3EE", patterns: [/^animate horizontal cover art.*sky/i, /create sky video/i], preferred: /^animate horizontal cover art/i, fallback: song => song.production_stages?.sky === true || Boolean(song.sky_video_url), openTab: "Content" },
@@ -26,12 +29,17 @@ const assets: Milestone[] = [
 const stageFor: Record<string, string> = { instrumental: "instrumental", lyrics: "lyrics", vocals: "recorded", mix: "mix", cover: "cover_art", canvas: "spotify_canvas", sky: "sky", card: "chxndler_card", video: "music_video_released", distribution: "distribution" };
 const rank: Record<string, number> = { instrumental: 0, lyrics: 1, vocals: 2, mix: 3, cover: 4, canvas: 5, sky: 6, card: 7, video: 8, distribution: 9 };
 
-function matchTask(task: Task, milestone: Milestone) {
+function matchTask(task: Pick<Task, "title" | "song_workflow_key">, milestone: Milestone) {
   if (task.song_workflow_key) {
     const key = milestone.key === "vocals" ? "recorded" : milestone.key;
     if (task.song_workflow_key === key) return true;
   }
   return milestone.patterns.some(pattern => pattern.test(task.title.replace(/\s*[-–—]\s*.+$/, "")) || pattern.test(task.title));
+}
+
+export function isMilestoneComplete(song: MilestoneSong, tasks: Array<Pick<Task, "title" | "status" | "song_workflow_key">>, milestone: Milestone) {
+  const task = tasks.find(item => matchTask(item, milestone));
+  return task ? task.status === "done" : Boolean(milestone.fallback?.(song));
 }
 
 function findTask(tasks: Task[], milestone: Milestone) {
@@ -98,8 +106,8 @@ export default function SongWorkspaceOverview({ song, otherReleaseStatus, onTogg
     if (aDone !== bDone) return Number(aDone) - Number(bDone);
     const dateOrder = (songTaskDueDate(a, currentSong.release_date) || "9999-12-31").localeCompare(songTaskDueDate(b, currentSong.release_date) || "9999-12-31");
     if (dateOrder) return dateOrder;
-    const aKey = [...production, ...assets].find(item => matchTask(a, item))?.key;
-    const bKey = [...production, ...assets].find(item => matchTask(b, item))?.key;
+    const aKey = [...productionMilestones, ...releaseAssetMilestones].find(item => matchTask(a, item))?.key;
+    const bKey = [...productionMilestones, ...releaseAssetMilestones].find(item => matchTask(b, item))?.key;
     return (rank[aKey || ""] ?? 99) - (rank[bKey || ""] ?? 99) || a.title.localeCompare(b.title);
   }), [songTasks]);
   const openCount = songTasks.filter(task => task.status !== "done").length;
@@ -107,18 +115,18 @@ export default function SongWorkspaceOverview({ song, otherReleaseStatus, onTogg
   const shownOpenTasks = showAllTasks ? openTasks : openTasks.slice(0, 5);
   const completedTasks = visibleTasks.filter(task => task.status === "done");
   const autoScheduledCount = songTasks.filter(task => songTaskDueDate(task, currentSong.release_date) && !task.due_at_is_manual).length;
-  const prodTasks = songTasks.filter(task => production.some(item => matchTask(task, item)));
-  const assetTasks = songTasks.filter(task => assets.some(item => matchTask(task, item)));
+  const prodTasks = songTasks.filter(task => productionMilestones.some(item => matchTask(task, item)));
+  const assetTasks = songTasks.filter(task => releaseAssetMilestones.some(item => matchTask(task, item)));
   useEffect(() => {
     const completedCount = (items: Milestone[], tasks: Task[]) => items.filter(item => {
       const task = findTask(tasks, item);
       return task ? task.status === "done" : Boolean(item.fallback?.(currentSong));
     }).length;
-    const nextAsset = loading ? null : assets.find(item => {
+    const nextAsset = loading ? null : releaseAssetMilestones.find(item => {
       const task = findTask(assetTasks, item);
       return task ? task.status !== "done" : !Boolean(item.fallback?.(currentSong));
     })?.label || null;
-    onProgress({ production: completedCount(production, prodTasks), productionTotal: production.length, assets: completedCount(assets, assetTasks), assetsTotal: assets.length, nextAsset });
+    onProgress({ production: completedCount(productionMilestones, prodTasks), productionTotal: productionMilestones.length, assets: completedCount(releaseAssetMilestones, assetTasks), assetsTotal: releaseAssetMilestones.length, nextAsset });
   }, [currentSong, prodTasks, assetTasks, loading, onProgress]);
 
   async function changeStatus(task: Task) {
@@ -152,8 +160,8 @@ export default function SongWorkspaceOverview({ song, otherReleaseStatus, onTogg
   const categoryColor = (task: Task) => /instrumental|layback|mix/i.test(task.title) ? "#38BDF8" : /lyric|profile|card/i.test(task.title) ? "#C084FC" : /vocal|record/i.test(task.title) ? "#FF4FA3" : /sky/i.test(task.title) ? "#22D3EE" : /canvas|cover|image/i.test(task.title) ? "#F472B6" : /video|edit/i.test(task.title) ? "#A78BFA" : task.task_category === "music" ? "#38BDF8" : task.task_category === "editing" ? "#A78BFA" : "#FACC15";
   const taskRows = (rows: Task[]) => rows.map(task => { const complete = task.status === "done", Icon = categoryIcon(task), title = cleanTitle(task.title, song.title), dueDate = songTaskDueDate(task, currentSong.release_date), today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), overdue = !complete && Boolean(dueDate && dueDate < today); return <tr key={task.id} className={`border-b border-white/[.06] last:border-0 ${overdue ? "bg-red-500/[.12]" : "hover:bg-white/[.018]"}`}><td className="py-2.5"><button type="button" disabled={busyTask === task.id} aria-label={complete ? `Reopen ${title}` : `Complete ${title}`} onClick={() => void changeStatus(task)} className={complete ? "text-emerald-400" : "text-white/40 hover:text-white/80"}>{complete ? <CheckCircle2 size={18}/> : <Circle size={18}/>}</button></td><td className="py-2.5"><div className="flex items-center gap-2"><Icon size={16} className="shrink-0" style={{ color: categoryColor(task) }}/><span className={`text-sm font-medium ${complete ? "text-white/35 line-through" : overdue ? "text-red-200" : "text-white/80"}`}>{task.content?.title || title}</span></div></td><td className={`py-2.5 text-right text-xs tabular-nums ${overdue ? "font-bold text-red-400" : "text-white/50"}`}>{date(dueDate)}</td></tr>; });
   return <div className="space-y-3.5">
-    <Tracker title="Music Production" items={production} song={currentSong} tasks={prodTasks} busyTask={busyTask} onToggle={task => void changeStatus(task)} onMissingToggle={(item, complete) => void changeMissingMilestone(item, complete)} onOpen={onOpen}/>
-    <Tracker title="Release Assets" items={assets} song={currentSong} tasks={assetTasks} busyTask={busyTask} onToggle={task => void changeStatus(task)} onMissingToggle={(item, complete) => void changeMissingMilestone(item, complete)} onOpen={onOpen}/>
+    <Tracker title="Music Production" items={productionMilestones} song={currentSong} tasks={prodTasks} busyTask={busyTask} onToggle={task => void changeStatus(task)} onMissingToggle={(item, complete) => void changeMissingMilestone(item, complete)} onOpen={onOpen}/>
+    <Tracker title="Release Assets" items={releaseAssetMilestones} song={currentSong} tasks={assetTasks} busyTask={busyTask} onToggle={task => void changeStatus(task)} onMissingToggle={(item, complete) => void changeMissingMilestone(item, complete)} onOpen={onOpen}/>
     <details className="rounded-xl border border-white/[.08] bg-[#111116]">
       <summary className="cursor-pointer list-none px-4 py-2.5 text-xs font-semibold text-white/55 hover:text-white/80">Other release tracking · promotion and content</summary>
       <div className="grid grid-cols-3 gap-2 border-t border-white/[.07] p-3">

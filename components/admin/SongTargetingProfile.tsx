@@ -21,7 +21,6 @@ const labels: Record<string, string> = {
 const arrays = new Set(["subgenres", "similar_artists", "similar_songs", "instrumentation", "vocal_characteristics", "moods", "lyrical_themes", "target_playlist_categories", "playlist_search_keywords", "listening_occasions", "seasonal_relevance", "geographic_relevance", "playlist_exclusions"]);
 const descriptions = new Set(["production_style", "song_background", "unique_selling_point", "target_audience"]);
 const genres = ["Alternative Pop", "Alt Pop", "Indie Pop", "Pop Rock", "Alternative Rock", "Indie Rock", "Synth Pop", "Bedroom Pop", "Dance Pop", "Electropop", "Acoustic Pop", "Pop Punk", "Emo Pop", "Hyperpop"];
-const show = (value: unknown) => Array.isArray(value) ? value.join(", ") : value == null ? "" : String(value);
 const splitTags = (value: string) => value.split(/[,\n;]/).map(item => item.trim()).filter(Boolean);
 
 export default function SongTargetingProfile({ song, profile, onSaveSection }: { song: Song; profile: Values; onSaveSection: (section: string, values: Values) => Promise<void> }) {
@@ -31,12 +30,11 @@ export default function SongTargetingProfile({ song, profile, onSaveSection }: {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [metadataOpen, setMetadataOpen] = useState(false);
-  const [copyState, setCopyState] = useState("");
   const currentGenre = String(profile.primary_genre !== undefined ? profile.primary_genre || "" : song.genre || "");
   const oneLiner = String(song.meaning || "");
   const summary = useMemo(() => [
-    ["Primary genre", currentGenre], ["BPM", song.bpm], ["Release status", song.is_released ? "Released" : "Unreleased"], ["Song meaning", oneLiner],
-  ].filter(([, value]) => value !== null && value !== undefined && String(value).trim()), [currentGenre, song.bpm, song.is_released, oneLiner]);
+    ["Key", song.musical_key], ["BPM", song.bpm], ["Release status", song.is_released ? "Released" : "Unreleased"],
+  ].filter(([, value]) => value !== null && value !== undefined && String(value).trim()), [song.musical_key, song.bpm, song.is_released]);
 
   function beginEdit(key: SectionKey) {
     if (editing && editing !== key) { setNotice("Save or cancel the current section before editing another."); return; }
@@ -50,22 +48,6 @@ export default function SongTargetingProfile({ song, profile, onSaveSection }: {
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save this section."); }
     finally { setSaving(false); }
   }
-  async function copyProfile() {
-    const lines: string[] = [`SONG TARGETING PROFILE — ${song.title || "Untitled song"}`];
-    const metadata = [["Artist", "CHXNDLER"], ["Release status", song.is_released ? "Released" : "Unreleased"], ["Release date", song.release_date], ["Spotify", song.spotify_url], ["BPM", song.bpm], ["Version", profile.electric_acoustic], ["Recording type", profile.recording_type]];
-    const present = metadata.filter(([, value]) => value !== null && value !== undefined && String(value).trim());
-    if (present.length) { lines.push("", "SONG METADATA"); for (const [label, value] of present) lines.push(`${label}: ${value}`); }
-    for (const section of sections) {
-      const values = section.fields.filter(field => show(profile[field]).trim());
-      if (!values.length) continue;
-      lines.push("", section.title);
-      for (const field of values) lines.push(`${labels[field]}: ${show(profile[field])}`);
-    }
-    if (oneLiner) lines.push("", "SONG MEANING", oneLiner);
-    try { await navigator.clipboard.writeText(lines.join("\n")); setCopyState("Profile copied"); setTimeout(() => setCopyState(""), 2200); }
-    catch { setCopyState("Clipboard unavailable"); setTimeout(() => setCopyState(""), 2200); }
-  }
-
   const fieldView = (field: string) => {
     const value = field === "primary_genre" ? profile.primary_genre ?? song.genre : profile[field];
     const missing = value == null || value === "" || (Array.isArray(value) && !value.length);
@@ -86,10 +68,9 @@ export default function SongTargetingProfile({ song, profile, onSaveSection }: {
 
   return <div className="space-y-3">
     <div className="flex flex-wrap items-start gap-3 border-b border-white/[.08] pb-3">
-      <div className="min-w-0 flex-1"><h3 className="text-base font-bold text-white">{song.title || "Song Targeting Profile"}</h3><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/50">{summary.slice(0, 3).map(([label, value]) => <span key={label}>{label}: <b className="font-medium text-white/75">{value}</b></span>)}</div>{oneLiner && <p className="mt-2 max-w-4xl text-sm leading-5 text-white/70">{oneLiner}</p>}</div>
-      <button type="button" onClick={() => void copyProfile()} title="Copy profile for playlist research" aria-label="Copy song targeting profile" className="shrink-0 rounded-md border border-white/10 px-2.5 py-1.5 text-xs text-white/65 hover:border-[#FD52AF]/35 hover:text-pink-100">▢ <span className="hidden sm:inline">Copy Profile</span></button>
+      <div className="min-w-0 flex-1"><h3 className="text-base font-bold text-white">{song.title || "Song Targeting Profile"}</h3><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/50">{summary.map(([label, value]) => <span key={label}>{label}: <b className="font-medium text-white/75">{value}</b></span>)}</div>{oneLiner && <p className="mt-2 max-w-4xl text-sm leading-5 text-white/70"><b className="font-semibold text-white/75">Meaning:</b> {oneLiner}</p>}</div>
     </div>
-    {(notice || copyState) && <p role="status" className="text-xs text-emerald-200/80">{notice || copyState}</p>}
+    {notice && <p role="status" className="text-xs text-emerald-200/80">{notice}</p>}
     {sections.map(section => <section key={section.key} className="border-b border-white/[.07] pb-3 last:border-0">
       <div className="flex items-center gap-2"><button type="button" onClick={() => editing === section.key ? setNotice("Use Cancel or Save Changes to leave this section.") : beginEdit(section.key)} aria-label={`Edit ${section.title}`} className="mr-auto text-left text-[11px] font-bold tracking-[.14em] text-[#FD52AF] hover:text-pink-200">{section.title}</button><button type="button" onClick={() => beginEdit(section.key)} aria-label={`Edit ${section.title}`} title="Edit section" className="rounded p-1 text-xs text-white/35 hover:text-pink-200">✎</button></div>
       {editing === section.key ? <div className="mt-3">

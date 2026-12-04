@@ -90,6 +90,9 @@ export function toAutoplayingYouTubeEmbed(url: string): string | null {
     playlist: id,  // Required for loop to work
     controls: '0',
     playsinline: '1',
+    disablekb: '1',
+    fs: '0',
+    iv_load_policy: '3',
     // These help YouTube trust the embed
     rel: '0',
     modestbranding: '1',

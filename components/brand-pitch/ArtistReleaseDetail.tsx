@@ -82,18 +82,18 @@ export default function ArtistReleaseDetail({
   invitationContent?: React.ReactNode;
   onlyAvailableTabs?: boolean;
 }) {
-  const { activeId, playing, loading, error, currentTime, duration, toggle, play, seek } = useBrandAudio();
+  const { activeId, playing, loading, error, currentTime, duration, toggle, play, pause, seek } = useBrandAudio();
   const { playHover, playClick } = useInteractionSound();
   const [lyrics, setLyrics] = useState<LyricsState>({ status: "loading" });
   const [meaning, setMeaning] = useState<string | null>(null);
   const [meaningOpen, setMeaningOpen] = useState(false);
-  const [detailTab, setDetailTab] = useState<"lyrics" | "collectible" | "video">("lyrics");
+  const [detailTab, setDetailTab] = useState<"lyrics" | "collectible" | "video" | null>(onlyAvailableTabs ? null : "lyrics");
   const detailTabs = ([
     ["lyrics", "Lyrics", showLyricsSection || lyrics.status !== "missing"],
     ["collectible", "Collectible", !!release.cardArt],
-    ["video", "Music Video", !!release.videoEmbedUrl || !!release.videoConcept || !!release.videoPlan?.concept],
+    ["video", "Music Video", !!release.videoEmbedUrl || (!onlyAvailableTabs && (!!release.videoConcept || !!release.videoPlan?.concept))],
   ] as const).filter(([, , available]) => !onlyAvailableTabs || available);
-  useEffect(() => { if (detailTabs.length && !detailTabs.some(([key]) => key === detailTab)) setDetailTab(detailTabs[0][0]); }, [detailTab, detailTabs]);
+  useEffect(() => { if (detailTab && !detailTabs.some(([key]) => key === detailTab)) setDetailTab(onlyAvailableTabs ? null : detailTabs[0]?.[0] || null); }, [detailTab, detailTabs, onlyAvailableTabs]);
   const [collabOpen, setCollabOpen] = useState(false);
   const [collabChoicesOpen, setCollabChoicesOpen] = useState(false);
   const [contributionType, setContributionType] = useState("");
@@ -102,6 +102,7 @@ export default function ArtistReleaseDetail({
   const [isInstrumental, setIsInstrumental] = useState(false);
   const [isAcoustic, setIsAcoustic] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const videoFrameRef = useRef<HTMLIFrameElement>(null);
   // Latest toggle for the Space shortcut below (its listener is bound once).
   const togglePlaybackRef = useRef(() => {});
   // Space plays/pauses the song while this view is open. Left alone when
@@ -146,6 +147,21 @@ export default function ArtistReleaseDetail({
   const isLoading = isActive && loading;
   const shownTime = isActive ? currentTime : 0;
   const shownDuration = isActive ? duration : 0;
+  useEffect(() => {
+    if (!onlyAvailableTabs || !playing || !isActive) return;
+    videoFrameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "https://www.youtube.com");
+  }, [isActive, onlyAvailableTabs, playing]);
+  useEffect(() => {
+    if (!onlyAvailableTabs) return;
+    const onVideoMessage = (event: MessageEvent) => {
+      if (event.source !== videoFrameRef.current?.contentWindow || !event.origin.includes("youtube.com")) return;
+      let message: { event?: string; info?: number };
+      try { message = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return; }
+      if (message?.event === "onStateChange" && message.info === 1 && isActive && playing) pause();
+    };
+    window.addEventListener("message", onVideoMessage);
+    return () => window.removeEventListener("message", onVideoMessage);
+  }, [isActive, onlyAvailableTabs, pause, playing]);
   const availableAudioVersions = [
     ...(mainAudioSrc ? [{ key: "electric" as const, label: "Electric" }] : []),
     ...(acousticAudioSrc && acousticCoverSrc ? [{ key: "acoustic" as const, label: "Acoustic" }] : []),
@@ -208,11 +224,18 @@ export default function ArtistReleaseDetail({
   }, [meaningUrlOverride]);
 
   return (
-    <div ref={rootRef}>
+    <div ref={rootRef} className={onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : undefined}>
       {/* Cover + title / player / streaming links */}
       <div className="grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center">
         {/* The cover doubles as a play/pause button. */}
-        <button
+        {onlyAvailableTabs ? <div
+          role="img"
+          aria-label={`${release.title} cover artwork`}
+          className="relative mx-auto w-full max-w-[17rem] overflow-hidden rounded-xl border border-white/10 bg-black/40"
+          style={{ aspectRatio: "1 / 1", boxShadow: `0 0 2.5rem -1rem ${PINK}88` }}
+        >
+          <img src={displayCover} alt={`${release.title} cover artwork`} className="absolute inset-0 h-full w-full object-cover" data-no-lazy="" />
+        </div> : <button
           type="button"
           disabled={!audioSrc}
           onClick={() => {
@@ -251,7 +274,7 @@ export default function ArtistReleaseDetail({
               )}
             </span>
           </span>}
-        </button>
+        </button>}
 
         {showSubjectToChangeNote && <p className="-mt-3 -mb-1 text-center text-xs font-semibold text-[#ff3ea5]">Lyrics and artwork are subject to change.</p>}
 
@@ -288,13 +311,14 @@ export default function ArtistReleaseDetail({
           </div>
         )}
 
-        <div className="min-w-0 w-full max-w-[42rem] mx-auto">
+        <div className={`min-w-0 w-full mx-auto ${onlyAvailableTabs ? "max-w-[40rem] text-center" : "max-w-[42rem]"}`}>
           <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white/85">
             {privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>
           <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] text-[#ff3ea5] break-words`} style={{ textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
             {release.title}
           </h3>
+          {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
           {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className="mt-2 max-w-prose text-sm leading-6 text-white/75">{release.oneLiner}</p>}
           {availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
@@ -307,7 +331,7 @@ export default function ArtistReleaseDetail({
           </div>}
 
           {/* Player */}
-          <div className="mt-3 flex items-center gap-[0.875rem]">
+          <div className={`mt-3 flex items-center gap-[0.875rem] ${onlyAvailableTabs ? "mx-auto max-w-[34rem] text-left" : ""}`}>
             <button
               type="button"
               disabled={!audioSrc}
@@ -358,7 +382,7 @@ export default function ArtistReleaseDetail({
           </div>
           {!audioSrc && <p className="mt-[0.5rem] text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white/40">Audio file coming soon</p>}
           {audioSrc && isActive && error && <p className="mt-[0.5rem] text-[0.75rem] text-white/50">{error}</p>}
-          {detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mt-5 grid gap-2 rounded-full border border-white/10 bg-black/35 p-1" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
+          {!onlyAvailableTabs&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mt-5 grid gap-2 rounded-full border border-white/10 bg-black/35 p-1" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
             {detailTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={detailTab === key} onClick={() => setDetailTab(key)} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: PINK, background: "rgba(255,62,165,.14)", boxShadow: `inset 0 0 0 1px ${PINK}88, 0 0 18px ${PINK}33`, textShadow: `0 0 10px ${PINK}88` } : { color: "rgba(255,255,255,.62)" }}>{label}</button>)}
           </nav>}
         </div>
@@ -366,10 +390,14 @@ export default function ArtistReleaseDetail({
 
       {invitationContent}
 
+      {onlyAvailableTabs&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mx-auto mt-6 grid w-full max-w-[640px] gap-1 rounded-full border border-white/10 bg-black/55 p-1" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
+        {detailTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { if (key === "video" && isActive && playing) pause(); setDetailTab(current => current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: PINK, background: "rgba(255,62,165,.14)", boxShadow: `inset 0 0 0 1px ${PINK}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>)}
+      </nav>}
+
       {collabChoicesOpen && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCollabChoicesOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="collab-options-title" className="w-full max-w-2xl rounded-t-3xl border border-white/10 bg-[#101014] p-5 text-white shadow-2xl sm:rounded-2xl sm:p-7"><div><p className="text-xs font-black uppercase tracking-[.2em] text-[#ff3ea5]">{release.title}{isAcoustic ? " · ACOUSTIC" : " · ELECTRIC"}</p><h2 id="collab-options-title" className="mt-2 text-2xl font-black">How would you like to collaborate?</h2>{release.videoConcept && release.collaborationOpportunities?.includes("video") && <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">Video vision: {release.videoConcept}</p>}</div><div className="mt-5 grid gap-2 sm:grid-cols-2">{([["feature", "SING / FEATURE", "Sing or rap a verse, or add a vocal feature.", "Vocals / Feature"], ["remix", "REMIX", "Shape the production, arrangement, or a remix.", "Production / Remix"], ["video", "CREATE MUSIC VIDEO", "Pitch a visual treatment or video collaboration.", "Music Video"]] as const).filter(([key]) => key === "remix" || (!release.isReleased && ((key === "feature" && (release.collaborationOpportunities?.includes("feature") || release.readyForCollab)) || (key === "video" && release.collaborationOpportunities?.includes("video"))))).map(([key, label, description, contribution]) => <button key={label} type="button" onClick={() => { playCollabClickSound(); setContributionType(contribution); setCollabChoiceNotice(""); }} aria-pressed={contributionType === contribution} className={`rounded-xl border p-4 text-left transition ${contributionType === contribution ? "border-[#ff3ea5] bg-[#ff3ea5]/10" : "border-white/10 bg-white/[.03] hover:border-white/25"}`}><span className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff", backgroundColor: key === "feature" ? "rgba(255,117,186,.12)" : key === "remix" ? "rgba(125,211,252,.12)" : "rgba(196,161,255,.12)" }}><ContributionIcon type={key} /></span><span className="font-bold" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff" }}>{label}</span></span><span className="mt-1 block text-xs leading-5 text-white/60">{description}</span></button>)}</div>{collabChoiceNotice && <p role="status" className="mt-4 rounded-lg border border-[#38B6FF]/25 bg-[#38B6FF]/[.08] p-3 text-sm text-white/80">{collabChoiceNotice}</p>}<div className="mt-5 flex flex-wrap justify-end gap-3"><button type="button" onClick={() => setCollabChoicesOpen(false)} className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/75">Cancel</button><button type="button" disabled={!contributionType} onClick={() => { if (!release.databaseId) { setCollabChoiceNotice("This opportunity is not connected to a song request workspace yet. Your choice has not been sent."); return; } setCollabChoicesOpen(false); setCollabOpen(true); }} className="rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button></div></section></div>}
       {collabOpen && release.databaseId && <CollabRequestForm songId={release.databaseId} title={isAcoustic ? `${release.title} (Acoustic)` : release.title} artwork={displayCover} invitedName={invitedName} invitedEmail={invitedEmail} initialContributionType={contributionType} initialMessage={collabInitialMessage} close={() => setCollabOpen(false)} />}
 
-      <div role="tabpanel" className="mt-4 min-h-[9rem] rounded-2xl border border-white/10 bg-black/25 p-4 sm:p-6">
+      {detailTab&&<div id={onlyAvailableTabs ? `invitation-panel-${release.slug}` : undefined} role="tabpanel" className="mx-auto mt-3 w-full max-w-[640px] min-h-[9rem] rounded-2xl border border-white/10 bg-black/65 p-4 backdrop-blur-md sm:p-6">
           {detailTab === "lyrics" && (showLyricsSection || lyrics.status !== "missing") && (
             <section aria-label="Lyrics" className="min-w-0">
               <div
@@ -407,7 +435,7 @@ export default function ArtistReleaseDetail({
           )}
           {detailTab === "lyrics" && !showLyricsSection && lyrics.status === "missing" && <p className="py-8 text-center text-sm font-bold uppercase tracking-[0.14em] text-white/55">Lyrics coming soon</p>}
 
-          {detailTab === "lyrics" && meaning && (
+          {detailTab === "lyrics" && meaning && !onlyAvailableTabs && (
             <section aria-label="Song meaning" className="min-w-0">
               <button
                 type="button"
@@ -436,15 +464,15 @@ export default function ArtistReleaseDetail({
           )}
           {detailTab === "collectible" && !release.cardArt && <section aria-label={`${release.title} locked collectible`} className="py-5 text-center"><div className="relative mx-auto aspect-[5/7] w-[70%] max-w-[18rem] overflow-hidden rounded-2xl border border-white/15 bg-black/30 shadow-[0_1.5rem_4rem_rgba(0,0,.45)]"><img src={getCardImageUrl("BACK")} alt="Back of the CHXNDLER card" className="h-full w-full object-contain"/><div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-2 bg-black/75 px-4 py-3 text-xs font-black uppercase tracking-[.2em] text-white"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Locked</div></div></section>}
           {detailTab === "video" && <div className="space-y-5">
-            {(release.videoConcept?.trim() || release.videoPlan?.concept?.trim()) && <section className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>VIDEO CONCEPT</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoConcept?.trim() || release.videoPlan?.concept?.trim()}</p></section>}
-            {(release.videoPlan?.locations || release.videoPlan?.performers) && <section className="grid gap-3 sm:grid-cols-2">{release.videoPlan.locations && <div className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>Locations</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoPlan.locations}</p></div>}{release.videoPlan.performers && <div className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>Actors & Performers</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoPlan.performers}</p></div>}</section>}
-            {release.videoEmbedUrl && <section aria-label="Music video"><SectionLabel>Music Video</SectionLabel><div className="mt-3 w-full overflow-hidden rounded-xl border border-white/10 bg-black" style={{ aspectRatio: "16 / 9" }}><iframe src={`${release.videoEmbedUrl}?rel=0`} title={`${release.title} music video`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen loading="lazy" className="h-full w-full" /></div></section>}
+            {!onlyAvailableTabs && (release.videoConcept?.trim() || release.videoPlan?.concept?.trim()) && <section className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>VIDEO CONCEPT</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoConcept?.trim() || release.videoPlan?.concept?.trim()}</p></section>}
+            {!onlyAvailableTabs && (release.videoPlan?.locations || release.videoPlan?.performers) && <section className="grid gap-3 sm:grid-cols-2">{release.videoPlan.locations && <div className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>Locations</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoPlan.locations}</p></div>}{release.videoPlan.performers && <div className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>Actors & Performers</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoPlan.performers}</p></div>}</section>}
+            {release.videoEmbedUrl && <section aria-label="Music video"><SectionLabel>Music Video</SectionLabel><div className="mt-3 w-full overflow-hidden rounded-xl border border-white/10 bg-black" style={{ aspectRatio: "16 / 9" }}><iframe ref={videoFrameRef} src={`${release.videoEmbedUrl}?rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(typeof window === "undefined" ? "" : window.location.origin)}`} title={`${release.title} music video`} allow="encrypted-media; picture-in-picture" referrerPolicy="origin" allowFullScreen loading="lazy" className="h-full w-full" /></div><a href={release.youtubeUrl || release.videoEmbedUrl.replace("/embed/", "/watch?v=")} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-pink-200 hover:text-white">Watch on YouTube <span aria-hidden="true">↗</span></a></section>}
             {!release.videoEmbedUrl && <p className="text-sm font-black uppercase tracking-[0.18em] text-[#ff3ea5] drop-shadow-[0_0_12px_rgba(255,62,165,.75)]">No music video yet</p>}
             {showCollabRequest && <div className="grid gap-3">
               <button type="button" onClick={() => { playClick(); setContributionType("Music Video"); setCollabInitialMessage(""); setCollabChoiceNotice(""); setCollabOpen(true); }} className="group flex items-center gap-3 rounded-xl border border-[#ff3ea5] bg-[#ff3ea5] p-4 text-left shadow-[0_0_24px_rgba(255,62,165,.25)] transition hover:-translate-y-0.5 hover:bg-[#ff66b8]"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/15 text-black"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span><span className="min-w-0 flex-1"><span className="block text-sm font-black uppercase tracking-[.06em] text-[#170d14]">Collaborate as Videographer</span><span className="mt-1 block text-xs leading-5 text-black/75">Help plan or create the music video.</span></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 text-black"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>}
           </div>}
-      </div>
+      </div>}
 
 
       <style jsx>{`

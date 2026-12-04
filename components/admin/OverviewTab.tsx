@@ -6,30 +6,25 @@ import Link from "next/link";
 import { songCoverPath } from "@/lib/songCover";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
 import { parseYouTubeId } from "@/lib/youtube";
-import { milestoneValue, songProductionLabel, trackedProductionMilestones, type ProductionMilestone, type ProductionStage } from "@/lib/songWorkflow";
+import { songProductionLabel, trackedProductionMilestones } from "@/lib/songWorkflow";
 import SkyVideoBackground from "@/components/brand-pitch/SkyVideoBackground";
 import PracticeTab from "@/components/admin/PracticeTab";
-import { ProductionStageIcon } from "@/components/admin/SongProductionProgress";
-import { OpportunityIcon, postReleaseKpis } from "@/components/admin/SongTracker";
+import { isMilestoneComplete, productionMilestones, releaseAssetMilestones, type SongWorkspaceMilestone } from "@/components/admin/SongWorkspaceOverview";
 
 type Song = {
   id: string; title: string; slug: string; is_released: boolean; release_date?: string | null; workflow_stage?: string | null;
-  sky_video_url?: string | null;
+  sky_video_url?: string | null; youtube_music_video_url?: string | null;
   audio_status?: string | null; production_tracking_started?: boolean;
   production_stages?: Record<string, boolean> | null; production_progress_verified?: boolean; next_action?: string | null; next_action_manual?: boolean;
   postRelease?: { playlistPitched: boolean; syncPlacement: boolean; spotifyCanvas: boolean; sky: boolean; chxndlerCard: boolean; musicVideo: boolean; contentReleased: boolean };
   linkedTask?: Task | null;
 };
-type Task = { id: string; title: string; status: string; priority: string; due_at: string | null; task_category?: "music" | "editing" | "admin"; business_area?: string; song_id?: string | null; song?: { id: string; title: string } | null; content?: { id: string; song_id: string } | null };
+type Task = { id: string; title: string; status: string; priority: string; due_at: string | null; task_category?: "music" | "editing" | "admin"; business_area?: string; song_id?: string | null; song_workflow_key?: string | null; song?: { id: string; title: string } | null; content?: { id: string; song_id: string } | null };
 type OutreachRecord = { id: string; status?: string | null };
 type SyncRecord = { id: string; status?: string | null };
 type CollaborationRequest = { id: string; song_id?: string | null; artist_name: string; contribution_type: string; status: string; submitted_at: string; songs?: { title?: string } | null };
 
 const generatedProfileTask = (title: string) => title.trim().toLowerCase() === "complete song profile";
-const focusProductionStages: Array<{ milestone: ProductionMilestone; stage: ProductionStage }> = [
-  { milestone: "lyrics", stage: "Writing" }, { milestone: "mixed", stage: "Mixing" }, { milestone: "recorded", stage: "Recording" },
-];
-const focusStageColors: Record<ProductionStage, string> = { Idea: "#EF43A3", Writing: "#A78BFA", Recording: "#F2B84B", Mixing: "#55D6A4", Mastering: "#55D6A4" };
 const activePitchStatuses = new Set(["Planned", "Sent", "Follow-up"]);
 const terminalSyncStatuses = new Set(["Licensed", "Passed", "Declined", "Closed"]);
 const songColors = ["#FF8BC4", "#76D8FF", "#B99AFF", "#FFC66D", "#7EE0B5", "#FF9A7A"];
@@ -92,6 +87,23 @@ function taskTitleColor(category: Task["task_category"], title: string) {
     : category === "music" ? "#38B6FF"
     : category === "editing" ? "#B99AFF"
     : "#F2B84B";
+}
+
+function MilestoneRibbon({ title, items, song, tasks }: { title: string; items: SongWorkspaceMilestone[]; song: Song; tasks: Task[] }) {
+  const complete = items.map(item => isMilestoneComplete(song, tasks, item));
+  const completedCount = complete.filter(Boolean).length;
+  return <section aria-label={title} className="rounded-lg border border-white/[.08] bg-black/20 px-3 py-2.5 sm:px-4">
+    <h4 className="mb-2 text-[.58rem] font-bold uppercase tracking-[.16em] text-white/55">{title}</h4>
+    <div role="progressbar" aria-label={`${title} progress`} aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={completedCount} className="grid h-1 gap-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map((item, index) => <span key={item.key} className="rounded-full transition-colors" style={{ backgroundColor: complete[index] ? item.color || "#FD52AF" : "rgba(255,255,255,.08)", boxShadow: complete[index] ? `0 0 7px ${item.color || "#FD52AF"}55` : "none" }} />)}
+    </div>
+    <div className="mt-1.5 grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map((item, index) => <div key={item.key} title={`${item.label} · ${complete[index] ? "Complete" : "Incomplete"}`} aria-label={`${item.label} ${complete[index] ? "complete" : "incomplete"}`} className="flex min-w-0 flex-col items-center gap-1 rounded-md px-0.5 py-1 text-center">
+        <span className="grid h-7 w-7 place-items-center" style={{ color: item.color ? `${item.color}${complete[index] ? "" : "99"}` : complete[index] ? "#FD52AF" : "rgba(255,255,255,.5)" }}><item.Icon size={19} strokeWidth={1.8}/></span>
+        <span className="max-w-full break-words text-[.5rem] font-bold uppercase leading-tight sm:text-[.62rem]" style={{ color: item.color ? `${item.color}${complete[index] ? "" : "99"}` : complete[index] ? "rgba(255,255,255,.85)" : "rgba(255,255,255,.5)" }}>{item.label}</span>
+      </div>)}
+    </div>
+  </section>;
 }
 
 function localToday() {
@@ -204,16 +216,10 @@ export default function OverviewTab() {
     .sort(taskOrder()), [tasks]);
   const featuredSong = songs.find(song => song.id === selectedSongId) || null;
   const taskBelongsToSong = (task: Task, songId: string) => task.song_id === songId || task.song?.id === songId || task.content?.song_id === songId;
+  const focusSongTasks = featuredSong ? tasks.filter(task => taskBelongsToSong(task, featuredSong.id)) : [];
   const focusTasks = featuredSong ? actionableTasks.filter(task => taskBelongsToSong(task, featuredSong.id)) : actionableTasks.filter(task => !task.song_id);
   const focusCollaborationRequests = featuredSong ? collaborationRequests.filter(request => request.song_id === featuredSong.id) : [];
   const milestoneCount = featuredSong ? trackedProductionMilestones(featuredSong) : null;
-  const focusProgress = featuredSong ? [
-    { key: "instrumental", color: "#60A5FA", complete: featuredSong.production_stages?.instrumental === true },
-    ...focusProductionStages.map(({ milestone, stage }) => ({ key: milestone, color: focusStageColors[stage], complete: milestoneValue(featuredSong, milestone) })),
-    ...postReleaseKpis.map(item => ({ key: item.key, color: item.color, complete: featuredSong.postRelease?.[item.key] === true })),
-  ] : [];
-  const completedFocusSteps = focusProgress.filter(item => item.complete).length;
-  const activeFocusColor = [...focusProgress].reverse().find(item => item.complete)?.color || focusProgress[0]?.color || "#FD52AF";
   const [contentRemaining, setContentRemaining] = useState<number | null>(null);
 
   useEffect(() => {
@@ -307,7 +313,7 @@ export default function OverviewTab() {
         <div className="min-w-0 text-center sm:text-left"><div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-between"><h3 className="text-3xl font-black tracking-tight text-[#FD52AF] [text-shadow:0_2px_10px_rgba(0,0,0,.8)] sm:text-4xl">{featuredSong.title}</h3><div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end"><span className={`inline-flex items-center rounded-full border px-4 py-2 text-sm font-bold ${featuredSong.is_released ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-300" : "border-red-400/35 bg-red-500/[.08] text-red-400"}`}>{featuredSong.is_released ? "Released" : "Unreleased"}</span>{!featuredSong.is_released && <span className="inline-flex items-center gap-2 rounded-full bg-black/40 px-4 py-2 text-sm font-semibold text-white"><svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5 text-[#FD52AF]" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 15.5V4.5M3 15.5h14M6 12l3-3 2 2 4-5"/></svg>{songProductionLabel(featuredSong)}</span>}</div></div>
           {featuredSong.release_date && <p className="mt-2 text-lg font-bold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">RELEASE DAY: <span className="text-[#FD52AF]">{(() => { const [year, month, day] = featuredSong.release_date!.slice(0, 10).split("-"); return `${month}/${day}/${year}`; })()}</span></p>}
           <p className="mt-2 text-sm font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">CONTENT TO RELEASE: <strong className="text-2xl font-black text-[#FD52AF]">{contentRemaining ?? "—"}</strong></p>
-          {milestoneCount !== null && <div className="mx-auto mt-3 w-full max-w-2xl sm:mx-0"><div className="mt-2 flex items-center justify-between gap-2 sm:gap-4" aria-label="Song production and post-release status"><span title={`Instrumental · ${featuredSong.production_stages?.instrumental ? "Complete" : "Incomplete"}`} aria-label={`Instrumental ${featuredSong.production_stages?.instrumental ? "complete" : "incomplete"}`} style={{ filter: featuredSong.production_stages?.instrumental ? "drop-shadow(0 0 5px #60A5FA) drop-shadow(0 0 9px #60A5FA)" : "none" }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`h-8 w-8 sm:h-9 sm:w-9 ${featuredSong.production_stages?.instrumental ? "opacity-100" : "opacity-40"}`}><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>{focusProductionStages.map(({ milestone, stage }) => { const complete = milestoneValue(featuredSong, milestone); return <span key={milestone} title={`${stage} · ${complete ? "Complete" : "Incomplete"}`} aria-label={`${stage} ${complete ? "complete" : "incomplete"}`}><span style={{ filter: complete ? `drop-shadow(0 0 5px ${focusStageColors[stage]}) drop-shadow(0 0 9px ${focusStageColors[stage]})` : "none" }}><ProductionStageIcon stage={stage} complete={complete} dimIncomplete={true} className="h-8 w-8 sm:h-9 sm:w-9" /></span></span>; })}{postReleaseKpis.map(item => { const complete = featuredSong.postRelease?.[item.key] === true; return <span key={item.key} title={`${item.label} · ${complete ? "Complete" : "Incomplete"}`} aria-label={`${item.label} ${complete ? "complete" : "incomplete"}`} style={{ color: item.color, opacity: complete ? 1 : .38, filter: complete ? `drop-shadow(0 0 5px ${item.color}) drop-shadow(0 0 9px ${item.color})` : "none" }}><OpportunityIcon kind={item.kind} className="h-8 w-8 sm:h-9 sm:w-9" /></span>; })}</div><div aria-label={`Production and release progress: ${completedFocusSteps} of ${focusProgress.length} complete`} className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-[width,background-color] duration-300" style={{ width: `${focusProgress.length ? (completedFocusSteps / focusProgress.length) * 100 : 0}%`, backgroundColor: activeFocusColor, boxShadow: `0 0 9px ${activeFocusColor}99` }} /></div></div>}
+          {milestoneCount !== null && <div className="mx-auto mt-3 grid w-full max-w-2xl gap-2.5 sm:mx-0"><MilestoneRibbon title="Music Production" items={productionMilestones} song={featuredSong} tasks={focusSongTasks}/><MilestoneRibbon title="Release Assets" items={releaseAssetMilestones} song={featuredSong} tasks={focusSongTasks}/></div>}
         </div>
       </div> : <div className="relative flex flex-col items-center px-5 py-9 text-center sm:py-11"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#FD52AF]/20 bg-[#FD52AF]/[.06] text-xl text-[#FD52AF]" aria-hidden="true">♪</div><h3 className="mt-3 text-lg font-bold text-white">Choose your focus song</h3><p className="mt-1 max-w-sm text-sm leading-5 text-white/45">Your selected song will stay here between visits. Nothing is picked for you.</p><label className="mt-4"><span className="sr-only">Choose a song to feature</span><select value="" disabled={savingSong || !songs.length} onChange={event => { if (event.target.value) void chooseSong(event.target.value); }} className="min-w-48 rounded-xl border border-white/[.12] bg-[#17171c] px-4 py-3 text-sm font-semibold text-white outline-none focus:border-[#FD52AF]/50"><option value="" disabled>{songs.length ? "Choose a song…" : "No songs available"}</option>{songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label></div>}
       {error && <p role="alert" className="relative border-t border-red-300/10 bg-red-300/[.035] px-4 py-2.5 text-sm text-red-200 sm:px-6">{error}</p>}

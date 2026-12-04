@@ -67,6 +67,9 @@ export default function OutreachTemplatesTab() {
   const [selectedId, setSelectedId] = useState(templates[0].id);
   const [values, setValues] = useState(samples);
   const [copied, setCopied] = useState(false);
+  const [testEmail, setTestEmail] = useState("alien@chxndler.world");
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testNotice, setTestNotice] = useState("");
   const template = templates.find(item => item.id === selectedId) || templates[0];
   const variables = useMemo(() => [...new Set(`${template.subject || ""}\n${template.body}`.match(/{{\s*([\w]+)\s*}}/g) || [])].map(match => match.replace(/[{}\s]/g, "")), [template]);
   const render = (value: string) => value.replace(/{{\s*([\w]+)\s*}}/g, (_match, key: string) => values[key] ?? `{{${key}}}`);
@@ -76,6 +79,16 @@ export default function OutreachTemplatesTab() {
     await navigator.clipboard?.writeText(`${subject ? `${subject}\n\n` : ""}${body}`);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
+  }
+  async function sendTest() {
+    setSendingTest(true); setTestNotice("");
+    try {
+      const response = await fetch("/api/admin/outreach-workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "send-test-template", email: testEmail, templateName: template.name, subject, message: body }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Test email could not be sent.");
+      setTestNotice(`Test email sent to ${testEmail}.`);
+    } catch (error) { setTestNotice(error instanceof Error ? error.message : "Test email could not be sent."); }
+    finally { setSendingTest(false); }
   }
   function resetSample() { setValues(samples); }
 
@@ -90,7 +103,10 @@ export default function OutreachTemplatesTab() {
       <div className="rounded-xl border border-white/[.08] bg-white/[.025] p-4">
         <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Test with sample details</h3><button type="button" onClick={resetSample} className="text-xs text-[#FD52AF]">Reset samples</button></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">{variables.map(key => <label key={key} className="block text-xs capitalize text-white/45">{key.replaceAll("_", " ")}<input value={values[key] ?? ""} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} className={`${inputClass} mt-1`}/></label>)}</div>
-        <p className="mt-3 text-[.68rem] text-white/35">Changing these values updates the preview instantly. This is a local preview; it won’t send or log a message.</p>
+        <p className="mt-3 text-[.68rem] text-white/35">Changing these values updates the preview instantly. Test sends go only to the address below and do not log curator outreach.</p>
+        <label className="mt-4 block text-xs font-semibold text-white/55">TEST EMAIL ADDRESS<input type="email" required value={testEmail} onChange={event => setTestEmail(event.target.value)} className={`${inputClass} mt-1`} placeholder="you@example.com" /></label>
+        <button type="button" onClick={() => void sendTest()} disabled={sendingTest || !testEmail.trim()} className="mt-3 w-full rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black disabled:cursor-wait disabled:opacity-50">{sendingTest ? "Sending test…" : "Send test email"}</button>
+        {testNotice && <p role="status" className="mt-2 text-xs text-white/70">{testNotice}</p>}
       </div>
     </div>
     <div className="min-w-0 rounded-xl border border-white/[.08] bg-[#101014] p-4 sm:p-5">
