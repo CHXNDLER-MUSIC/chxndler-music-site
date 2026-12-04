@@ -37,14 +37,17 @@ export async function POST(request: Request) {
   const access = await authorize();
   if (access.response) return access.response;
   const body = await request.json();
+  if (body.follow_up_at && (typeof body.follow_up_at !== "string" || Number.isNaN(Date.parse(body.follow_up_at)))) return NextResponse.json({ error: "Invalid follow-up date." }, { status: 400 });
+  const followUp = body.follow_up_at ? new Date(body.follow_up_at).toISOString() : null;
   const row: Record<string, unknown> = {
     first_name: clean(body.first_name, 120), last_name: clean(body.last_name, 120),
     email: clean(body.email, 320), phone: clean(body.phone, 60), venue: clean(body.venue, 500),
     note: clean(body.note, 5000), industry_category: clean(body.industry_category, 120) || "Other",
     relationship: clean(body.relationship, 500), referred_by: clean(body.referred_by, 300),
     connection_status: allowedStatuses.includes(body.connection_status) ? body.connection_status : "not_contacted",
+    follow_up_at: followUp,
   };
-  if (!row.first_name && !row.last_name) return NextResponse.json({ error: "Enter a contact name." }, { status: 400 });
+  if (!row.first_name && !row.last_name && !row.email && !row.phone) return NextResponse.json({ error: "Enter a name, email, or phone number." }, { status: 400 });
   const { data, error } = await getSupabaseAdmin().from("marketing_contacts").insert(row).select("id").single();
   if (error) return NextResponse.json({ error: "Unable to save this contact." }, { status: 500 });
   return NextResponse.json({ id: data.id });
@@ -81,6 +84,14 @@ export async function DELETE(request: Request) {
   if (access.response) return access.response;
   const body = await request.json().catch(() => ({}));
   const id = typeof body.id === "string" ? body.id : "";
+  if (id.startsWith("phone-signup:")) {
+    const signupId = id.slice("phone-signup:".length);
+    if (!/^[0-9a-f-]{36}$/i.test(signupId)) return NextResponse.json({ error: "Invalid contact." }, { status: 400 });
+    const { data, error } = await getSupabaseAdmin().from("phone_signups").delete().eq("id", signupId).select("id").maybeSingle();
+    if (error) return NextResponse.json({ error: "Unable to remove this phone signup." }, { status: 500 });
+    if (!data) return NextResponse.json({ error: "Contact not found." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  }
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Invalid contact." }, { status: 400 });
   const { data, error } = await getSupabaseAdmin().from("marketing_contacts").delete().eq("id", id).select("id").maybeSingle();
   if (error) return NextResponse.json({ error: "Unable to delete this contact." }, { status: 500 });

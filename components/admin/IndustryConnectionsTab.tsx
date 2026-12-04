@@ -99,7 +99,8 @@ export default function IndustryConnectionsTab() {
     setError("");
   }
   async function deleteContact(contact: Contact) {
-    if (!contact.editable || !window.confirm(`Delete ${[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "this contact"} from your contacts? This cannot be undone.`)) return;
+    const canRemove = contact.editable || contact.id.startsWith("phone-signup:");
+    if (!canRemove || !window.confirm(`Remove ${[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "this contact"} from your contacts? This cannot be undone.`)) return;
     setDeleting(true); setError("");
     try {
       const response = await fetch("/api/admin/industry-connections", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: contact.id }) });
@@ -170,7 +171,7 @@ export default function IndustryConnectionsTab() {
               <label className="text-xs text-white/55 sm:col-span-2">Notes<textarea rows={3} value={editDraft.note} onChange={event => setEditDraft(current => ({ ...current, note: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white" /></label>
               <label className="text-xs text-white/55">Follow-up date<input type="date" value={editDraft.follow_up_at} onChange={event => setEditDraft(current => ({ ...current, follow_up_at: event.target.value }))} className="mt-1 block rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white" /></label>
               {error && <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/[.06] p-3 text-sm text-red-100 sm:col-span-2">{error}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">{profile.editable ? <button type="button" disabled={deleting} onClick={() => void deleteContact(profile)} className="rounded-lg border border-red-300/25 px-4 py-2 text-sm text-red-200 hover:bg-red-300/10 disabled:opacity-50">{deleting ? "Deleting…" : "Delete profile"}</button> : <p className="text-xs text-white/40">Saving creates an editable contact linked to this signup.</p>}<button disabled={deleting} className="rounded-lg bg-[#ff3ea5] px-4 py-2 text-sm font-bold text-black disabled:opacity-50">Save details</button></div>
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">{profile.editable || profile.id.startsWith("phone-signup:") ? <button type="button" disabled={deleting} onClick={() => void deleteContact(profile)} className="rounded-lg border border-red-300/25 px-4 py-2 text-sm text-red-200 hover:bg-red-300/10 disabled:opacity-50">{deleting ? "Removing…" : "Remove contact"}</button> : <p className="text-xs text-white/40">Saving creates an editable contact linked to this record.</p>}<button disabled={deleting} className="rounded-lg bg-[#ff3ea5] px-4 py-2 text-sm font-bold text-black disabled:opacity-50">Save details</button></div>
             </form>
           ) : (
             <div>
@@ -201,7 +202,7 @@ export default function IndustryConnectionsTab() {
                   }} disabled={!profile.editable} className="mt-1.5 block rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white disabled:opacity-50" />
                 </label>
               </div>
-              {profile.editable && <div className="mt-5 flex justify-end"><button type="button" onClick={() => void deleteContact(profile)} className="rounded-lg border border-red-300/25 px-4 py-2 text-sm text-red-200 hover:bg-red-300/10">Delete profile</button></div>}
+              {(profile.editable || profile.id.startsWith("phone-signup:")) && <div className="mt-5 flex justify-end"><button type="button" onClick={() => void deleteContact(profile)} className="rounded-lg border border-red-300/25 px-4 py-2 text-sm text-red-200 hover:bg-red-300/10">Remove contact</button></div>}
             </div>
           )}
         </section>

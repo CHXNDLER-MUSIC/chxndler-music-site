@@ -16,7 +16,7 @@ function clean(body: Record<string, unknown>) {
       row[field] = value || null;
     } else {
       if (value !== null && typeof value !== "string") throw new Error(`Invalid ${field.replaceAll("_", " ")}.`);
-      if (field === "opportunity_url" && value && (typeof value !== "string" || !/^https?:\/\//i.test(value))) throw new Error("Enter a valid opportunity URL starting with http or https.");
+      if ((field === "opportunity_url" || field === "link") && value && (typeof value !== "string" || !/^https?:\/\//i.test(value))) throw new Error("Enter a valid page URL starting with http or https.");
       row[field] = typeof value === "string" ? value.trim().slice(0, field === "pitch" || field === "notes" ? 10000 : field === "result" ? 2000 : field === "opportunity_url" ? 1000 : 500) || null : null;
     }
   }
@@ -24,6 +24,12 @@ function clean(body: Record<string, unknown>) {
   if (row.record_type && !["prospect", "opportunity"].includes(String(row.record_type))) throw new Error("Choose a valid opportunity type.");
   if (row.category && !["Playlists", "Blogs & Press", "Influencers", "Radio", "Sync Pitching", "Record Labels", "Brands & Businesses", "Other"].includes(String(row.category))) throw new Error("Choose a valid category.");
   return row;
+}
+function requireOpportunityPage(row: Record<string, unknown>) {
+  if (row.record_type !== "opportunity") return;
+  const url = row.category === "Playlists" ? row.link || row.opportunity_url : row.opportunity_url;
+  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) throw new Error(row.category === "Playlists" ? "Add the playlist page URL before saving this opportunity." : "Add the opportunity page URL before saving this opportunity.");
+  row.opportunity_url = url;
 }
 export async function GET() {
   const denied = await gate(); if (denied) return denied;
@@ -42,7 +48,7 @@ export async function POST(request: Request) {
   try {
     const row = clean(body);
     if (![row.contact_name, row.organization, row.playlist_name].some(value => typeof value === "string" && value.trim())) return NextResponse.json({ error: "Enter a target or opportunity name." }, { status: 400 });
-    if (typeof row.contact_name === "string") row.contact_name = row.contact_name.trim().slice(0, 180); row.status ??= "Planned"; row.record_type ??= "opportunity"; row.updated_at = new Date().toISOString();
+    if (typeof row.contact_name === "string") row.contact_name = row.contact_name.trim().slice(0, 180); row.status ??= "Planned"; row.record_type ??= "opportunity"; requireOpportunityPage(row); row.updated_at = new Date().toISOString();
     const { data, error } = await getSupabaseAdmin().from("outreach_records").insert(row).select("id").single();
     if (error) return NextResponse.json({ error: "Unable to save this outreach record." }, { status: 500 });
     return NextResponse.json({ id: data.id }, { status: 201 });
@@ -55,7 +61,7 @@ export async function PATCH(request: Request) {
   catch { return NextResponse.json({ error: "Invalid outreach record." }, { status: 400 }); }
   if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return NextResponse.json({ error: "Choose a valid outreach record." }, { status: 400 });
   try {
-    const row = clean(body); row.updated_at = new Date().toISOString();
+    const row = clean(body); requireOpportunityPage(row); row.updated_at = new Date().toISOString();
     const { data, error } = await getSupabaseAdmin().from("outreach_records").update(row).eq("id", body.id).select("id").maybeSingle();
     if (error || !data) return NextResponse.json({ error: "Unable to update this outreach record." }, { status: error ? 500 : 404 });
     return NextResponse.json({ ok: true });
