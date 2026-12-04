@@ -44,28 +44,40 @@ export async function GET(request: Request, { params }: Context) {
   const curator: any = invite.playlist_curators;
   const relatedPlaylists = (items.data || []).map((item: any) => item.playlists).filter((item: any) => item?.id);
   if (!relatedPlaylists.length && legacyPlaylist.data) relatedPlaylists.push(legacyPlaylist.data);
-  const linked = relatedPlaylists.map((playlist: any) => ({
+  let linked = relatedPlaylists.map((playlist: any) => ({
     id: playlist.id,
     playlist_name: playlist.playlist_name,
     playlist_url: playlist.playlist_url || (playlist.spotify_playlist_id ? `https://open.spotify.com/playlist/${encodeURIComponent(playlist.spotify_playlist_id)}` : null),
     playlist_artwork_url: playlist.playlist_artwork_url || null,
     curator_name: playlist.playlist_curators?.full_name || playlist.playlist_curators?.first_name || playlist.playlist_curators?.organization || null,
   }));
+  // A playlist invitation belongs to the target named on this outreach record.
+  // Other playlists on a curator's opportunity are not interchangeable targets.
+  if (/playlist|curator/i.test(String(outreach?.category || "")) && outreach?.playlist_name) {
+    const target = linked.find((item: any) => item.playlist_name?.trim().toLowerCase() === String(outreach.playlist_name).trim().toLowerCase());
+    if (target) linked = [target];
+    else if (legacyPlaylist.data) {
+      const legacyCurator: any = Array.isArray(legacyPlaylist.data.playlist_curators) ? legacyPlaylist.data.playlist_curators[0] : legacyPlaylist.data.playlist_curators;
+      linked = [{ id: legacyPlaylist.data.id, playlist_name: legacyPlaylist.data.playlist_name, playlist_url: legacyPlaylist.data.playlist_url || (legacyPlaylist.data.spotify_playlist_id ? `https://open.spotify.com/playlist/${encodeURIComponent(legacyPlaylist.data.spotify_playlist_id)}` : null), playlist_artwork_url: legacyPlaylist.data.playlist_artwork_url || null, curator_name: legacyCurator?.full_name || legacyCurator?.first_name || legacyCurator?.organization || null }];
+    }
+    else linked = [];
+  }
   const recipientPlaylistCurator = linked[0]?.curator_name || "";
-  const headerName = outreach?.contact_name || curator?.full_name || curator?.first_name || recipientPlaylistCurator || curator?.organization || outreach?.organization || outreach?.company_music_supervisor || outreach?.playlist_name || "";
+  const contactLabel = outreach?.contact_name || curator?.full_name || curator?.first_name || recipientPlaylistCurator || curator?.organization || outreach?.organization || outreach?.company_music_supervisor || outreach?.playlist_name || "";
+  const headerName = curator?.first_name || String(contactLabel).trim().split(/\s+/)[0] || "";
   const recording: any = demo.data;
   const categoryText = String(outreach?.category || "").toLowerCase();
-  const kind = /playlist|curator/.test(categoryText) ? "playlist" : /influenc|creator|social/.test(categoryText) ? "influencer" : /brand|sponsor|partner/.test(categoryText) ? "brand" : /press|media|publication/.test(categoryText) ? "press" : /radio|station|airplay/.test(categoryText) ? "radio" : /sync|film|tv|game|licens/.test(categoryText) ? "sync" : "opportunity";
+  const kind = /playlist|curator/.test(categoryText) ? "playlist" : /artist.?collab|collaborat/.test(categoryText) ? "collaboration" : /influenc|creator|social/.test(categoryText) ? "influencer" : /brand|sponsor|partner/.test(categoryText) ? "brand" : /press|media|publication/.test(categoryText) ? "press" : /radio|station|airplay/.test(categoryText) ? "radio" : /sync|film|tv|game|licens/.test(categoryText) ? "sync" : "opportunity";
   const opportunityUrl = [outreach?.link, outreach?.opportunity_url].find((value: unknown) => {
     if (typeof value !== "string") return false;
     try { return ["http:", "https:"].includes(new URL(value).protocol); } catch { return false; }
   }) || "";
-  const related = outreach ? { kind, platform: outreach.platform || null, opportunityName: outreach.playlist_name || outreach.organization || outreach.company_music_supervisor || outreach.contact_name || outreach.project_type || null, opportunityUrl, pitch: invite.personal_note || outreach.pitch || "" } : null;
+  const related = outreach ? { kind, platform: outreach.platform || null, opportunityName: outreach.playlist_name || outreach.organization || outreach.company_music_supervisor || outreach.contact_name || outreach.project_type || null, opportunityUrl } : null;
   const links = { spotifyUrl: song.spotify_url || "", appleMusicUrl: song.apple_music_url || "" };
   const workspaceVideo = videoProject.data?.workspace?.release?.videoUrl;
   const videoUrl = song.youtube_music_video_url || (typeof workspaceVideo === "string" ? workspaceVideo : null) || catalogVideo.data?.video_link || "";
   const videoId = videoUrl ? toYouTubeEmbed(videoUrl) : null;
-  return NextResponse.json({ invitation: { id: invite.id, opportunityId: invite.opportunity_id, personalNote: invite.personal_note, recipientLabel: headerName, selectedPlaylists: linked, opportunity: related }, release: { databaseId: song.id, slug: song.slug, title: song.title, artist: "CHXNDLER", oneLiner: song.meaning || "", isReleased: !!song.is_released, releaseDate: song.release_date, coverArt: songCoverPath(song.slug, song.title), audioUrl, audioVersion: recording?.original_filename || (song.is_released ? "Released recording" : "Approved shared recording"), spotifyUrl: links.spotifyUrl, appleMusicUrl: links.appleMusicUrl, youtubeUrl: videoUrl, videoEmbedUrl: videoId, cardArt: card.data?.card_name ? getCardImageUrl(card.data.card_name) : null, skyVideoUrl: song.sky_video_url || youtubeSkyFor(song.slug) } }, { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive", "Referrer-Policy": "no-referrer" } });
+  return NextResponse.json({ invitation: { id: invite.id, opportunityId: invite.opportunity_id, recipientLabel: headerName, selectedPlaylists: linked, opportunity: related }, release: { databaseId: song.id, slug: song.slug, title: song.title, artist: "CHXNDLER", oneLiner: song.meaning || "", isReleased: !!song.is_released, releaseDate: song.release_date, coverArt: songCoverPath(song.slug, song.title), audioUrl, audioVersion: recording?.original_filename || (song.is_released ? "Released recording" : "Approved shared recording"), spotifyUrl: links.spotifyUrl, appleMusicUrl: links.appleMusicUrl, youtubeUrl: videoUrl, videoEmbedUrl: videoId, cardArt: card.data?.card_name ? getCardImageUrl(card.data.card_name) : null, skyVideoUrl: song.sky_video_url || youtubeSkyFor(song.slug) } }, { headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow, noarchive", "Referrer-Policy": "no-referrer" } });
 }
 
 export async function POST(request: Request, { params }: Context) {

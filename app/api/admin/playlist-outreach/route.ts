@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { publicSiteUrl } from "@/lib/outreachEmail";
 
 export const runtime = "nodejs";
 const statuses = ["Suggested", "Draft Ready", "Sent", "Replied", "Placed", "Declined"] as const;
@@ -263,7 +264,7 @@ export async function POST(request: Request) {
     await db.from("playlist_invitations").update({status:"revoked",revoked_at:new Date().toISOString()}).eq("opportunity_id",opportunity.id).eq("status","active");
     const created = await db.from("playlist_invitations").insert({ opportunity_id: opportunity.id, curator_id: opportunity.curator_id, song_id: opportunity.song_id, recording_key: opportunity.recording_key, demo_version_id: demoVersionId, token_hash: tokenHash, token_ciphertext:sealToken(token), personal_note: text(body.personalNote, 3000), expires_at: body.expiresAt && !Number.isNaN(Date.parse(body.expiresAt)) ? new Date(body.expiresAt).toISOString() : null }).select("id").single();
     if (created.error) return fail("Invitation could not be created.", 500);
-    const base = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin, link = `${base}/playlist-invite/${token}`;
+    const base = publicSiteUrl(), link = `${base}/playlist-invite/${token}`;
     await db.from("playlist_outreach_activity").insert({ opportunity_id: opportunity.id, invitation_id: created.data.id, event_type: "invitation_created", details: {} });
     return NextResponse.json({ id: created.data.id, link });
   }

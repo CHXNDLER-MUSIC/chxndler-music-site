@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { playlistOutreachTemplates } from "@/lib/playlistOutreachTemplates";
 
-type Template = { id: string; name: string; channel: string; subject?: string; body: string };
+type Template = { id: string; name: string; channel: string; subject?: string; previewText?: string; body: string };
 
 const templates: Template[] = [
   ...playlistOutreachTemplates,
@@ -60,21 +60,36 @@ const samples: Record<string, string> = {
   music_link: "https://www.youtube.com/@chxndlerthealien", intro_video_link: "[Add intro video link]",
   spotify_link: "[Spotify link]", apple_music_link: "[Apple Music link]", instagram_link: "[Instagram link]",
   tiktok_link: "[TikTok link]", youtube_link: "https://www.youtube.com/@chxndlerthealien", facebook_link: "[Facebook link]",
+  recipient_first_name: "Alex", recipient_display_name: "Alex Rivera", song_title: "OCEAN GIRL", playlist_name: "Late Night Indie", playlist_names: "Late Night Indie", personalized_pitch: "I came across your Late Night Indie playlist and thought OCEAN GIRL could be a fit for its late-night alternative pop sound.", release_date_clause: " on August 8.", private_invitation_url: "https://chxndler.world/playlist-invite/sample-preview", match_reason: "Its intimate, atmospheric feel could sit naturally alongside the songs you feature.",
 };
 const inputClass = "w-full rounded-lg border border-white/10 bg-[#101014] px-3 py-2 text-sm text-white";
 
 export default function OutreachTemplatesTab() {
   const [selectedId, setSelectedId] = useState(templates[0].id);
   const [values, setValues] = useState(samples);
+  const [subjectDraft, setSubjectDraft] = useState(templates[0].subject || "");
+  const [bodyDraft, setBodyDraft] = useState(templates[0].body);
+  const [previewDraft, setPreviewDraft] = useState(templates[0].previewText || "");
+  const [templateOverrides, setTemplateOverrides] = useState<Record<string, Partial<Template>>>({});
   const [copied, setCopied] = useState(false);
   const [testEmail, setTestEmail] = useState("alien@chxndler.world");
   const [sendingTest, setSendingTest] = useState(false);
   const [testNotice, setTestNotice] = useState("");
   const template = templates.find(item => item.id === selectedId) || templates[0];
-  const variables = useMemo(() => [...new Set(`${template.subject || ""}\n${template.body}`.match(/{{\s*([\w]+)\s*}}/g) || [])].map(match => match.replace(/[{}\s]/g, "")), [template]);
+  useEffect(() => { try { setTemplateOverrides(JSON.parse(localStorage.getItem("chxndler-outreach-template-edits") || "{}")); } catch { setTemplateOverrides({}); } }, []);
+  useEffect(() => { const saved = templateOverrides[selectedId] || {}; setSubjectDraft(saved.subject ?? template.subject ?? ""); setBodyDraft(saved.body ?? template.body); setPreviewDraft(saved.previewText ?? template.previewText ?? ""); }, [selectedId, templateOverrides]);
+  function editTemplate(field: "subject" | "previewText" | "body", value: string) {
+    const next = { ...templateOverrides, [selectedId]: { ...templateOverrides[selectedId], [field]: value } };
+    setTemplateOverrides(next);
+    try { localStorage.setItem("chxndler-outreach-template-edits", JSON.stringify(next)); } catch { /* Template edits remain usable for this session when storage is unavailable. */ }
+    if (field === "subject") setSubjectDraft(value);
+    if (field === "body") setBodyDraft(value);
+    if (field === "previewText") setPreviewDraft(value);
+  }
+  const variables = useMemo(() => [...new Set(`${subjectDraft}\n${bodyDraft}\n${previewDraft}`.match(/{{\s*([\w]+)\s*}}/g) || [])].map(match => match.replace(/[{}\s]/g, "")), [subjectDraft, bodyDraft, previewDraft]);
   const render = (value: string) => value.replace(/{{\s*([\w]+)\s*}}/g, (_match, key: string) => values[key] ?? `{{${key}}}`);
-  const subject = template.subject ? render(template.subject) : "";
-  const body = render(template.body);
+  const subject = subjectDraft ? render(subjectDraft) : "";
+  const body = render(bodyDraft);
   async function copyDraft() {
     await navigator.clipboard?.writeText(`${subject ? `${subject}\n\n` : ""}${body}`);
     setCopied(true);
@@ -83,7 +98,7 @@ export default function OutreachTemplatesTab() {
   async function sendTest() {
     setSendingTest(true); setTestNotice("");
     try {
-      const response = await fetch("/api/admin/outreach-workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "send-test-template", email: testEmail, templateName: template.name, subject, message: body }) });
+      const response = await fetch("/api/admin/outreach-workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "send-test-template", email: testEmail, templateName: template.name, subject, previewText: render(previewDraft), message: body }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Test email could not be sent.");
       setTestNotice(`Test email sent to ${testEmail}.`);
@@ -100,6 +115,7 @@ export default function OutreachTemplatesTab() {
         </select>
       </label>
       <p className="text-xs text-white/40">{template.channel} · {templates.length} ready-to-use drafts</p>
+      <div className="space-y-3 rounded-xl border border-white/[.08] bg-white/[.025] p-4"><label className="block text-xs text-white/55">Subject line<input value={subjectDraft} onChange={event => editTemplate("subject", event.target.value)} className={`${inputClass} mt-1`}/></label><label className="block text-xs text-white/55">Preview text<input value={previewDraft} onChange={event => editTemplate("previewText", event.target.value)} className={`${inputClass} mt-1`}/></label><label className="block text-xs text-white/55">Email message<textarea rows={8} value={bodyDraft} onChange={event => editTemplate("body", event.target.value)} className={`${inputClass} mt-1 leading-6`}/></label><p className="text-[.68rem] text-white/35">Edits save in this browser and are used for preview, copy, and test send. Outreach records keep their own saved subject and personalized pitch.</p></div>
       <div className="rounded-xl border border-white/[.08] bg-white/[.025] p-4">
         <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Test with sample details</h3><button type="button" onClick={resetSample} className="text-xs text-[#FD52AF]">Reset samples</button></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">{variables.map(key => <label key={key} className="block text-xs capitalize text-white/45">{key.replaceAll("_", " ")}<input value={values[key] ?? ""} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} className={`${inputClass} mt-1`}/></label>)}</div>

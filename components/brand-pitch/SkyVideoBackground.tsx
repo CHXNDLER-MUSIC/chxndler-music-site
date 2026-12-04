@@ -15,7 +15,7 @@ import { parseYouTubeId, toAutoplayingYouTubeEmbed } from "@/lib/youtube";
  * positioning: `container-type: size` also keeps the oversized 16:9 iframe
  * from affecting the height of the box it sits in.
  */
-export default function SkyVideoBackground({ url }: { url: string }) {
+export default function SkyVideoBackground({ url, posterUrl }: { url: string; posterUrl?: string }) {
   const reduceMotion = useReducedMotion();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -43,7 +43,8 @@ export default function SkyVideoBackground({ url }: { url: string }) {
     return () => { window.removeEventListener("message", onMessage); window.clearTimeout(fallbackTimer); };
   }, [embedUrl, failed, ready, reduceMotion]);
 
-  if (!embedUrl && !thumbUrl) return null;
+  const poster = posterUrl || thumbUrl;
+  if (!embedUrl && !poster) return null;
 
   // 16:9 "cover" sizing: at least as wide and as tall as the box.
   const coverSize: React.CSSProperties = {
@@ -54,10 +55,10 @@ export default function SkyVideoBackground({ url }: { url: string }) {
 
   return (
     <div aria-hidden="true" className="pointer-events-none grid h-full w-full overflow-hidden" style={{ containerType: "size" }}>
-      {thumbUrl && (
+      {poster && (
         <div className="[grid-area:1/1] flex items-center justify-center overflow-hidden">
           <img
-            src={thumbUrl}
+            src={poster}
             alt=""
             className="object-cover"
             style={{ ...coverSize, opacity: ready && !reduceMotion && !failed ? 0 : 1, transition: "opacity 400ms ease" }}
@@ -87,7 +88,7 @@ export default function SkyVideoBackground({ url }: { url: string }) {
       {/* Scrim — keeps the title, lyrics and controls readable over any sky. */}
       <div
         className="[grid-area:1/1]"
-        style={{ background: "linear-gradient(to bottom, rgba(16,16,20,0.6), rgba(16,16,20,0.82) 45%, rgba(16,16,20,0.92))" }}
+        style={{ background: "linear-gradient(to bottom, rgba(8,8,12,0.4), rgba(8,8,12,0.58) 50%, rgba(8,8,12,0.72))" }}
       />
     </div>
   );

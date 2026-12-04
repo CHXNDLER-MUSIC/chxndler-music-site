@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUpRight, Music2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowUpRight } from "lucide-react";
 import ArtistReleaseDetail from "@/components/brand-pitch/ArtistReleaseDetail";
 import SkyVideoBackground from "@/components/brand-pitch/SkyVideoBackground";
 import { BrandAudioProvider, useBrandAudio } from "@/components/brand-pitch/BrandAudioContext";
 import type { ArtistRelease } from "@/components/brand-pitch/artistRelease";
 
 type Playlist = { id: string; playlist_name: string; playlist_url: string | null; playlist_artwork_url: string | null; curator_name?: string | null };
-type Opportunity = { kind: string; platform: string | null; opportunityName: string | null; opportunityUrl: string; pitch: string } | null;
-type Invitation = { id: string; opportunityId: string | null; personalNote: string; recipientLabel: string; selectedPlaylists: Playlist[]; opportunity?: Opportunity };
+type Opportunity = { kind: string; platform: string | null; opportunityName: string | null; opportunityUrl: string } | null;
+type Invitation = { id: string; opportunityId: string | null; recipientLabel: string; selectedPlaylists: Playlist[]; opportunity?: Opportunity };
 type Release = ArtistRelease & { audioUrl: string; audioVersion: string };
 
 export default function PlaylistInvitationExperience({ token, invitation, release }: { token: string; invitation: Invitation; release: Release }) {
@@ -20,19 +20,6 @@ export default function PlaylistInvitationExperience({ token, invitation, releas
 function safeUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.toString() : null; } catch { return null; }
-}
-
-function platformFor(url: string | null) {
-  if (!url) return "";
-  try {
-    const host = new URL(url).hostname.toLowerCase();
-    if (host.includes("spotify")) return "Spotify";
-    if (host.includes("apple")) return "Apple Music";
-    if (host.includes("youtube")) return "YouTube Music";
-    if (host.includes("deezer")) return "Deezer";
-    if (host.includes("soundcloud")) return "SoundCloud";
-    return "Open playlist";
-  } catch { return ""; }
 }
 
 function InvitationContent({ token, invitation, release }: { token: string; invitation: Invitation; release: Release }) {
@@ -50,16 +37,19 @@ function InvitationContent({ token, invitation, release }: { token: string; invi
 
   useEffect(() => { sessionKey.current = crypto.randomUUID(); }, []);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("preview") === "admin") return;
     const key = `private-invitation-viewed:${token}`;
     try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch { /* Session storage can be unavailable in private browsing. */ }
     void fetch(`/api/playlist-invitations/${encodeURIComponent(token)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "viewed" }) });
   }, [token]);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("preview") === "admin") return;
     const isInvitationPlaying = playing && activeId === audioId;
     if (isInvitationPlaying && !wasPlaying.current) void fetch(`/api/playlist-invitations/${encodeURIComponent(token)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "started" }) });
     wasPlaying.current = isInvitationPlaying;
   }, [activeId, audioId, playing, token]);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("preview") === "admin") return;
     if (!playing || activeId !== audioId) return;
     const next = Math.floor(currentTime);
     if (next - reportedSeconds.current < 30) return;
@@ -71,6 +61,7 @@ function InvitationContent({ token, invitation, release }: { token: string; invi
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!response || sending || sent) return;
+    if (new URLSearchParams(window.location.search).get("preview") === "admin") { setError("Admin preview mode · responses are not submitted."); return; }
     setSending(true); setError("");
     try {
       const result = await fetch(`/api/playlist-invitations/${encodeURIComponent(token)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "respond", response, message, submissionKey: sessionKey.current || crypto.randomUUID() }) });
@@ -81,15 +72,26 @@ function InvitationContent({ token, invitation, release }: { token: string; invi
     finally { setSending(false); }
   }
 
-  const note = invitation.personalNote || invitation.opportunity?.pitch || "I wanted to share this song with you. Thanks for taking a listen.\n\n— CHXNDLER ♡";
-  const hasSignature = /(?:^|\n)\s*(?:—|–|-)?\s*CHXNDLER(?:\s*[♡♥])?\s*$/i.test(note);
-  const firstPlaylist = invitation.selectedPlaylists[0];
-  const pitchCard = <section className="mt-5 rounded-2xl border border-white/10 bg-[#09090d]/75 p-4 shadow-sm backdrop-blur-md sm:p-5" aria-label="Personal note and response">
-    <p className="text-[10px] font-black uppercase tracking-[.22em] text-[#ff3ea5]">A Personal Note</p>
-    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-white/90 sm:text-[15px] sm:leading-7">{note}</p>
-    {!hasSignature && <img src="/elements/PINK%20SIGNATURE.png" alt="CHXNDLER signature" className="mx-auto mt-2 block h-[88px] w-44 object-cover object-center" />}
-    <OpportunityPreview invitation={invitation} playlist={firstPlaylist} />
-    <div className="mt-5 border-t border-white/10 pt-4">
+  const kind = invitation.opportunity?.kind || "opportunity";
+  const playlist = invitation.selectedPlaylists[0];
+  const playlistUrl = safeUrl(playlist?.playlist_url);
+  const playlistName = playlist?.playlist_name?.trim();
+  const note: Record<string, { heading: string; message: ReactNode }> = {
+    playlist: { heading: "A SONG FOR YOUR PLAYLIST", message: <>I’d love for you to consider this track for {playlistName ? <>{playlistUrl ? <a href={playlistUrl} target="_blank" rel="noopener noreferrer" className="text-pink-200 underline decoration-pink-200/40 underline-offset-4 hover:text-white">{playlistName}</a> : playlistName}</> : "your playlist"}. Let me know what you think!</> },
+    influencer: { heading: "LET’S CREATE SOMETHING", message: <>I’d love to see what you could create with this song. Let me know what you think!</> },
+    collaboration: { heading: "LET’S CREATE SOMETHING", message: <>I’d love to see what you could create with this song. Let me know what you think!</> },
+    sync: { heading: "LET’S BRING A STORY TO LIFE", message: <>I’d love to explore how this song could bring your next project to life.</> },
+    brand: { heading: "LET’S CREATE SOMETHING TOGETHER", message: <>I’d love to explore what we could create together.</> },
+    press: { heading: "THANKS FOR LISTENING", message: <>I’d love to hear your thoughts and share more about the story behind this song.</> },
+    radio: { heading: "A SONG FOR YOUR AIRWAVES", message: <>I’d love for you to consider this track for your station or show.</> },
+    opportunity: { heading: "THANKS FOR LISTENING", message: <>I’d love to hear what you think!</> },
+  };
+  const selectedNote = note[kind] || note.opportunity;
+  const pitchCard = <section className="mt-6 rounded-2xl bg-gradient-to-b from-black/25 to-transparent px-2 py-4 text-center sm:mt-7 sm:px-5" aria-label="A note from CHXNDLER">
+    <p className="text-[10px] font-black uppercase tracking-[.2em] text-[#ff3ea5]">{selectedNote.heading}</p>
+    <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-white/90">{selectedNote.message}</p>
+    <img src="/elements/PINK%20SIGNATURE.png" alt="CHXNDLER signature" className="mx-auto mt-1 block h-12 w-36 object-contain" />
+    <div className="mt-3">
       {sent ? <p role="status" className="text-sm font-medium leading-6 text-pink-100">Thank you for listening and sharing your thoughts. I really appreciate it. — CHXNDLER ♡</p> : <>
         {!responding ? <button type="button" onClick={() => setResponding(true)} className="min-h-12 w-full rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-[#160b12] transition hover:bg-[#ff66b8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Respond to CHXNDLER</button> : <form onSubmit={submit} className="space-y-3">
           <div><h2 className="text-xs font-black uppercase tracking-[.18em] text-[#ff3ea5]">Respond to CHXNDLER</h2><p className="mt-1 text-sm text-white/75">I’d love to hear what you think.</p></div>
@@ -110,39 +112,20 @@ function InvitationContent({ token, invitation, release }: { token: string; invi
   </nav> : null;
 
   return <main className="relative isolate min-h-screen overflow-hidden bg-black pb-8 text-white">
-    {release.skyVideoUrl && <div className="pointer-events-none fixed inset-0 z-0 h-[100dvh] bg-black" aria-hidden="true"><SkyVideoBackground url={release.skyVideoUrl} /></div>}
+    <div className="pointer-events-none fixed inset-0 z-0 h-[100dvh] bg-black" aria-hidden="true">{release.skyVideoUrl && <SkyVideoBackground url={release.skyVideoUrl} posterUrl={release.coverArt} />}</div>
     <div className="relative z-10">
-      <header className="mx-auto flex w-full max-w-[640px] flex-col items-center px-4 pb-2 pt-6 text-center sm:px-6 sm:pt-7">
+      <header className="mx-auto flex w-full max-w-[720px] flex-col items-center px-4 pb-2 pt-6 text-center sm:px-6 sm:pt-7">
         <img src="/elements/logo.webp" alt="CHXNDLER · Heartverse" className="h-12 w-auto object-contain sm:h-14" />
         <p className="mt-3 text-[10px] font-bold uppercase tracking-[.2em] text-white/75 sm:text-[11px]">A Private Invitation For</p>
-        {invitation.recipientLabel && <p className="mt-1 max-w-full break-words text-xl font-extrabold leading-tight text-[#ff3ea5] sm:text-2xl">{invitation.recipientLabel}</p>}
+        {invitation.recipientLabel && <p className="mt-1 max-w-full break-words text-xl font-extrabold leading-tight text-[#ff3ea5] sm:text-2xl">{invitation.recipientLabel.trim().split(/\s+/)[0]}</p>}
       </header>
       <ArtistReleaseDetail release={release} audioSrcOverride={release.audioUrl} audioIdOverride={audioId} showStreamingLinks={false} privateInvitation onlyAvailableTabs invitationContent={<>{pitchCard}{streamingLinks}</>} />
-      <footer className="mx-auto mt-8 max-w-[640px] px-4 text-center sm:px-6">
+      <footer className="mx-auto mt-8 max-w-[720px] px-4 text-center sm:px-6">
         <p className="text-xs text-white/60">There’s a whole universe behind the music.</p>
         <a href="https://chxndler.world" className="mt-2 inline-flex min-h-10 items-center text-[10px] font-black uppercase tracking-[.2em] text-[#ff3ea5] hover:text-pink-200">Enter the Heartverse <ArrowUpRight size={13} className="ml-1"/></a>
       </footer>
     </div>
   </main>;
-}
-
-function OpportunityPreview({ invitation, playlist }: { invitation: Invitation; playlist?: Playlist }) {
-  const opportunity = invitation.opportunity;
-  const kind = playlist ? "playlist" : opportunity?.kind;
-  if (!kind) return null;
-  const titles: Record<string, string> = { playlist: "Suggested Playlist", influencer: "Collaboration", brand: "Proposed Partnership", press: "Suggested Feature", radio: "Suggested Airplay", sync: "Proposed Placement", opportunity: "Opportunity" };
-  const title = titles[kind] || "Opportunity";
-  const name = playlist?.playlist_name || opportunity?.opportunityName;
-  if (!name || name.trim().toLowerCase() === invitation.recipientLabel.trim().toLowerCase()) return null;
-  const url = safeUrl(playlist?.playlist_url || opportunity?.opportunityUrl);
-  const artwork = safeUrl(playlist?.playlist_artwork_url);
-  const creator = playlist?.curator_name;
-  const platform = playlist ? (platformFor(url) || opportunity?.platform) : opportunity?.platform;
-  const content = <>
-    {kind === "playlist" ? artwork ? <img src={artwork} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover"/> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-white/[.08] text-white/65"><Music2 size={22}/></span> : null}
-    <span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-[.18em] text-white/55">{title}</span><span className="mt-1 block break-words text-sm font-bold leading-5 text-white">{name}</span>{(creator || platform) && <span className="mt-1 block text-xs leading-5 text-white/65">{[creator, platform].filter(Boolean).join(" · ")}</span>}{url && <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-pink-200">{kind === "playlist" ? `View on ${platform || "platform"}` : "Explore opportunity"}<ArrowUpRight size={13}/></span>}</span>
-  </>;
-  return <div className="mt-5 border-t border-white/10 pt-4"><div className={`flex items-center gap-3 rounded-xl border border-white/10 bg-black/25 p-3 ${url ? "transition hover:border-white/25" : ""}`}>{url ? <a href={url} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff3ea5]" aria-label={`${name}, opens in a new tab`}>{content}</a> : content}</div></div>;
 }
 
 function SpotifyMark() { return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M6.2 9.2c4.3-1.2 8.6-.8 12 1.2M7.2 12.1c3.5-.9 6.8-.5 9.6 1M8.1 14.8c2.5-.6 4.9-.3 7 .7" fill="none" stroke="#09090c" strokeWidth="1.5" strokeLinecap="round"/></svg>; }

@@ -231,7 +231,7 @@ export default function ArtistReleaseDetail({
         {onlyAvailableTabs ? <div
           role="img"
           aria-label={`${release.title} cover artwork`}
-          className="relative mx-auto w-full max-w-[17rem] overflow-hidden rounded-xl border border-white/10 bg-black/40"
+          className="relative mx-auto w-full max-w-[20.5rem] overflow-hidden rounded-xl border border-white/10 bg-black/40"
           style={{ aspectRatio: "1 / 1", boxShadow: `0 0 2.5rem -1rem ${PINK}88` }}
         >
           <img src={displayCover} alt={`${release.title} cover artwork`} className="absolute inset-0 h-full w-full object-cover" data-no-lazy="" />
@@ -319,7 +319,7 @@ export default function ArtistReleaseDetail({
             {release.title}
           </h3>
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
-          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className="mt-2 max-w-prose text-sm leading-6 text-white/75">{release.oneLiner}</p>}
+          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className={`mx-auto mt-3 max-w-prose text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
           {availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = (version.key === "acoustic") === isAcoustic;
@@ -331,7 +331,7 @@ export default function ArtistReleaseDetail({
           </div>}
 
           {/* Player */}
-          <div className={`mt-3 flex items-center gap-[0.875rem] ${onlyAvailableTabs ? "mx-auto max-w-[34rem] text-left" : ""}`}>
+          <div className={`mt-5 flex items-center gap-[0.875rem] ${onlyAvailableTabs ? "mx-auto max-w-[34rem] text-left" : ""}`}>
             <button
               type="button"
               disabled={!audioSrc}
