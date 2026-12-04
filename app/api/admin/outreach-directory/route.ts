@@ -17,22 +17,32 @@ async function gate() {
 export async function GET() {
   const denied = await gate(); if (denied) return denied;
   const db = getSupabaseAdmin();
-  const [contacts, playlists, songs, ideas, opportunities, links] = await Promise.all([
+  const [contacts, playlists, songs, ideas, opportunities, links, pitchCatalog, pitchMatches, pitchTargets] = await Promise.all([
     db.from("marketing_contacts").select("id,first_name,last_name,email,phone,venue,role_title,industry_category,categories,relationship,note,website_url,social_profiles,last_contacted_at").order("first_name").limit(5000),
-    db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_artwork_url,follower_count,genres,moods,playlist_categories,submission_method,submission_instructions,notes,curator_id").order("playlist_name").limit(5000),
-    db.from("songs").select("id,title,slug,is_released,release_date,meaning,genre,bpm,duration").order("title").limit(2000),
+    db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_artwork_url,follower_count,genres,moods,playlist_categories,submission_method,notes,curator_id").order("playlist_name").limit(5000),
+    db.from("songs").select("id,title,slug,is_released,release_date,meaning,genre,bpm").order("title").limit(2000),
     db.from("sync_ideas").select("id,song_id,song_title,big_category,core_emotion,movies,tv_cartoons,anime,playlists,text_hooks,scenes_to_search,notes,is_favorite").order("song_title").limit(3000),
-    db.from("outreach_records").select("id,category,song_id,song_title,contact_id,playlist_id,sync_idea_id,target_name,playlist_name,platform,link,project_type,opportunity_url,contact_name,organization,contact_email,email_subject,pitch,status,sent_at,follow_up_at,last_contacted_at,notes,created_at,updated_at,legacy_playlist_item_id,legacy_sync_opportunity_id").eq("record_type", "opportunity").order("updated_at", { ascending: false }).limit(10000),
+    db.from("outreach_records").select("id,category,song_id,song_title,contact_id,playlist_id,sync_idea_id,target_name,playlist_name,platform,link,project_type,opportunity_url,contact_name,organization,contact_email,email_subject,pitch,status,sent_at,follow_up_at,notes,created_at,updated_at,legacy_playlist_item_id,legacy_sync_opportunity_id").eq("record_type", "opportunity").order("updated_at", { ascending: false }).limit(10000),
     db.from("playlist_contacts").select("playlist_id,contact_id,is_primary").limit(10000),
+    db.from("chx_pitch_catalog").select("import_song_key,title,song_uuid").limit(5000),
+    db.from("chx_pitch_matches").select("import_match_key,import_song_key,import_lead_key,thematic_score,match_label,why,rights_note,suggested_next_step,source_url,match_review_status").limit(10000),
+    db.from("chx_pitch_opportunities").select("import_lead_key,organization,category,lead_type,submission_route,submission_url,source_url,researched_submission_status,cost_note,priority,risk_note,description,deadline,focus_tags,verification_status").limit(10000),
   ]);
   const issue = [contacts.error, playlists.error, songs.error, ideas.error, opportunities.error, links.error].find(Boolean);
-  if (issue) return fail("Apply the outreach directory migration before loading contacts, playlists and pitches.", 503);
+  if (issue) return fail(`Outreach data could not be loaded: ${issue.message}`, 503);
   const records = opportunities.data || [];
   const [communications, engagement] = await Promise.all([
     records.length ? db.from("outreach_communications").select("id,outreach_record_id,channel,occurred_at,summary,recipient_email,subject,message").in("outreach_record_id", records.map(row => row.id)).order("occurred_at", { ascending: false }).limit(10000) : Promise.resolve({ data: [] as Row[] }),
     records.length ? db.from("playlist_outreach_activity").select("id,outreach_record_id,event_type,details,happened_at").in("outreach_record_id", records.map(row => row.id)).order("happened_at", { ascending: false }).limit(20000) : Promise.resolve({ data: [] as Row[] }),
   ]);
-  return NextResponse.json({ contacts: contacts.data || [], playlists: playlists.data || [], songs: songs.data || [], ideas: ideas.data || [], opportunities: records, playlistContacts: links.data || [], communications: communications.data || [], engagement: engagement.data || [] });
+  const catalogByKey = new Map((pitchCatalog.data || []).map(row => [row.import_song_key, row]));
+  const targetByKey = new Map((pitchTargets.data || []).map(row => [row.import_lead_key, row]));
+  const researchMatches = (pitchMatches.data || []).flatMap(match => {
+    const catalog = catalogByKey.get(match.import_song_key);
+    const target = targetByKey.get(match.import_lead_key);
+    return catalog && target ? [{ ...match, ...target, song_id: catalog.song_uuid, song_title: catalog.title }] : [];
+  }).filter(row => /playlist/i.test(row.category || ""));
+  return NextResponse.json({ contacts: contacts.data || [], playlists: playlists.data || [], songs: songs.data || [], ideas: ideas.data || [], opportunities: records, playlistContacts: links.data || [], communications: communications.data || [], engagement: engagement.data || [], researchMatches });
 }
 
 export async function POST(request: Request) {

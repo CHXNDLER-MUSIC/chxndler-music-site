@@ -18,11 +18,12 @@ export default function OutreachWorkspace({ initialSection = "collabs", onSectio
   const [section, setSection] = useState<Section>(initialSection);
   const [launchContactId, setLaunchContactId] = useState("");
   const [launchOpportunityId, setLaunchOpportunityId] = useState("");
+  const visibleSections = initialSongId ? sections.filter(([id]) => id !== "gigs") : sections;
   useEffect(() => setSection(initialSection), [initialSection]);
   function changeSection(value: Section) { setSection(value); onSectionChange?.(value); }
   return <section>
     <div role="tablist" aria-label="Outreach sections" className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-[#101014] p-1">
-      {sections.map(([id, label, color]) => <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => changeSection(id)} style={{ color, backgroundColor: section === id ? `color-mix(in srgb, ${color} 16%, #101014)` : undefined }} className="shrink-0 rounded-lg px-3 py-2.5 text-base font-semibold transition hover:bg-white/[.06]">{label}</button>)}
+      {visibleSections.map(([id, label, color]) => <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => changeSection(id)} style={{ color, backgroundColor: section === id ? `color-mix(in srgb, ${color} 16%, #101014)` : undefined }} className="shrink-0 rounded-lg px-3 py-2.5 text-base font-semibold transition hover:bg-white/[.06]">{label}</button>)}
     </div>
     {section === "templates" ? <OutreachTemplatesTab /> : section === "gigs" ? <GigOutreachTab /> : section === "contacts" ? <IndustryConnectionsTab onPitchContact={id => { setLaunchContactId(id); setLaunchOpportunityId(""); changeSection("pitches"); }} onOpenOpportunity={id => { setLaunchOpportunityId(id); setLaunchContactId(""); changeSection("pitches"); }} /> : section === "sync" ? <PlaylistSyncWorkspace category="Sync" songId={initialSongId} /> : section === "collabs" ? <CollaborationOutreachTab songId={initialSongId} requestId={requestId} /> : <PlaylistSyncWorkspace category="Playlists" songId={initialSongId} contactId={launchContactId} launchContactId={launchContactId} launchOpportunityId={launchOpportunityId} onLaunchConsumed={() => { setLaunchContactId(""); setLaunchOpportunityId(""); }} />}
   </section>;
