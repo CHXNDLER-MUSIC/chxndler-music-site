@@ -6,6 +6,13 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 export const runtime = "nodejs";
 const statuses = ["Suggested", "Draft Ready", "Sent", "Replied", "Placed", "Declined"] as const;
 type Row = Record<string, any>;
+const profileSections: Record<string, string[]> = {
+  genre: ["primary_genre", "subgenres", "similar_artists", "similar_songs"],
+  sound: ["production_style", "instrumentation", "vocal_characteristics", "energy_level", "danceability", "tempo_feel"],
+  meaning: ["moods", "lyrical_themes", "song_background", "unique_selling_point"],
+  playlist: ["target_playlist_categories", "playlist_search_keywords", "listening_occasions", "seasonal_relevance", "target_audience", "geographic_relevance", "playlist_exclusions"],
+};
+const profileArrays = new Set(["subgenres", "similar_artists", "similar_songs", "instrumentation", "vocal_characteristics", "moods", "lyrical_themes", "target_playlist_categories", "playlist_search_keywords", "listening_occasions", "seasonal_relevance", "geographic_relevance", "playlist_exclusions"]);
 const text = (value: unknown, limit = 4000) => typeof value === "string" ? value.trim().slice(0, limit) : "";
 const uuid = (value: unknown) => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 const arr = (value: unknown): string[] => Array.isArray(value) ? value.filter(item => typeof item === "string").map(item => item.trim()).filter(Boolean).slice(0, 100) : typeof value === "string" ? value.split(/[,;|]/).map(item => item.trim()).filter(Boolean).slice(0, 100) : [];
@@ -45,7 +52,7 @@ export async function GET(request: Request) {
   if (!uuid(songId)) return fail("Choose a song workspace.");
   const [songRes, profileRes, opportunityRes, curatorRes, playlistRes, demosRes, historyRes] = await Promise.all([
     db.from("songs").select("id,title,slug,meaning,genre,sub_genre,sub_genre_2,bpm,musical_key,lyrics,is_released,release_date,spotify_url,apple_music_url,youtube_music_video_url,sky_video_url").eq("id", songId).maybeSingle(),
-    db.from("song_targeting_profiles").select("profile,recording_key").eq("song_id", songId),
+    db.from("song_targeting_profiles").select("*").eq("song_id", songId),
     db.from("playlist_opportunities").select("*,playlist_curators(*),playlist_opportunity_items(*,playlists(*)),playlist_invitations(id,status,created_at,expires_at,revoked_at,token_ciphertext,playlist_invitation_responses(*)),playlist_outreach_activity(id,event_type,details,happened_at)").eq("song_id", songId).eq("recording_key", recordingKey).order("updated_at", { ascending: false }),
     db.from("playlist_curators").select("*").order("updated_at", { ascending: false }).limit(1000),
     db.from("playlists").select("*,playlist_curators(*)").order("updated_at", { ascending: false }).limit(2000),
@@ -60,7 +67,25 @@ export async function GET(request: Request) {
     const invitations=(row.playlist_invitations||[]).map((invite:Row)=>({...invite,token:revealToken(invite.token_ciphertext)}));
     return {...row,playlist_invitations:invitations,playlist_invitation_responses:invitations.flatMap((invite:Row)=>invite.playlist_invitation_responses||[]),relationship_history:row.curator_id?(historyRes.data||[]).filter((entry:Row)=>entry.curator_id===row.curator_id && (entry.song_id!==songId || entry.recording_key!==recordingKey)).slice(0,12):[]};
   });
-  return NextResponse.json({ song: songRes.data, profile: (profileRes.data || []).find(row => row.recording_key === recordingKey)?.profile || {}, opportunities, curators: curatorRes.data || [], playlists: playlistRes.data || [], recordings: [{ key: "primary", label: "Primary recording" }, ...(demosRes.data || []).map(demo => ({ key: demo.id, label: `Version ${demo.version}${demo.notes ? ` · ${demo.notes}` : ""}`, demoId: demo.id }))], counts });
+  const profileRow = (profileRes.data || []).find(row => row.recording_key === recordingKey);
+  const legacy = profileRow?.profile && typeof profileRow.profile === "object" ? profileRow.profile : {};
+  const aliases: Record<string, string[]> = { production_style: ["sound_production"], target_playlist_categories: ["playlist_categories"] };
+  const profile: Row = Object.fromEntries(["recording_type", "electric_acoustic", "language", "explicit_lyrics", "duration"].filter(field => legacy[field] !== undefined).map(field => [field, legacy[field]]));
+  profile.primary_genre = songRes.data.genre || null;
+  for (const field of Object.values(profileSections).flat()) {
+    if (field === "primary_genre") continue; // Canonical value lives on songs.genre.
+    let value = profileRow?.[field];
+    if (profileRow && Object.prototype.hasOwnProperty.call(profileRow, field)) {
+      // Null typed values are intentional empty values. Existing legacy values
+      // are migrated into these columns before the app reads the typed schema.
+      if (value === null || value === undefined) continue;
+    } else {
+      for (const alias of aliases[field] || []) if (legacy[alias] !== undefined) { value = legacy[alias]; break; }
+      if (value === null || value === undefined) value = legacy[field];
+    }
+    if (value !== null && value !== undefined) profile[field] = profileArrays.has(field) && typeof value === "string" ? arr(value) : value;
+  }
+  return NextResponse.json({ song: songRes.data, profile, opportunities, curators: curatorRes.data || [], playlists: playlistRes.data || [], recordings: [{ key: "primary", label: "Primary recording" }, ...(demosRes.data || []).map(demo => ({ key: demo.id, label: `Version ${demo.version}${demo.notes ? ` · ${demo.notes}` : ""}`, demoId: demo.id }))], counts });
 }
 
 async function upsertCurator(db: ReturnType<typeof getSupabaseAdmin>, row: Record<string, unknown>) {
@@ -122,6 +147,54 @@ export async function POST(request: Request) {
     const result = await db.from("song_targeting_profiles").upsert({ song_id: body.songId, recording_key: recordingKey, profile, updated_at: new Date().toISOString() }, { onConflict: "song_id,recording_key" });
     if (result.error) return fail("Targeting profile could not be saved.", 500);
     return NextResponse.json({ ok: true });
+  }
+  if (action === "save-profile-section") {
+    if (!uuid(body.songId)) return fail("Choose a valid song.");
+    const section = text(body.section, 40), allowed = profileSections[section];
+    if (!allowed || !body.values || typeof body.values !== "object" || Array.isArray(body.values)) return fail("Invalid targeting profile section.");
+    const patch: Row = {};
+    if (section === "genre" && Object.prototype.hasOwnProperty.call(body.values, "primary_genre")) {
+      const genre = body.values.primary_genre;
+      if (genre !== null && typeof genre !== "string") return fail("primary_genre must be text.");
+      const updatedSong = await db.from("songs").update({ genre: typeof genre === "string" ? genre.trim().slice(0, 160) : "" }).eq("id", body.songId).select("id,genre").maybeSingle();
+      if (updatedSong.error || !updatedSong.data) return databaseFailure("Song genre", updatedSong.error);
+    }
+    for (const field of allowed) {
+      if (field === "primary_genre") continue;
+      if (!Object.prototype.hasOwnProperty.call(body.values, field)) continue;
+      const value = body.values[field];
+      if (profileArrays.has(field)) {
+        if (value !== null && !Array.isArray(value)) return fail(`${field} must be an array.`);
+        patch[field] = Array.isArray(value) ? value.filter((item: unknown): item is string => typeof item === "string").map((item: string) => item.trim()).filter(Boolean).slice(0, 100) : null;
+      } else {
+        if (value !== null && typeof value !== "string") return fail(`${field} must be text.`);
+        const normalized = typeof value === "string" ? value.trim().slice(0, 8000) : "";
+        if (field === "energy_level" && normalized && !["Low", "Medium", "High"].includes(normalized)) return fail("Energy level must be Low, Medium or High.");
+        if (field === "danceability" && normalized && !["Low", "Medium", "High"].includes(normalized)) return fail("Danceability must be Low, Medium or High.");
+        if (field === "tempo_feel" && normalized && !["Slow", "Midtempo", "Fast"].includes(normalized)) return fail("Tempo feel must be Slow, Midtempo or Fast.");
+        patch[field] = normalized || null;
+      }
+    }
+    if (!Object.keys(patch).length && !(section === "genre" && Object.prototype.hasOwnProperty.call(body.values, "primary_genre"))) return fail("There are no targeting fields to save.");
+    const recordingKey = text(body.recordingKey, 100) || "primary";
+    const saved = await db.from("song_targeting_profiles").update({ ...patch, updated_at: new Date().toISOString() }).eq("song_id", body.songId).eq("recording_key", recordingKey).select("*").maybeSingle();
+    if (saved.error) return databaseFailure("Song targeting profile", saved.error);
+    let row = saved.data;
+    if (!row) {
+      const inserted = await db.from("song_targeting_profiles").insert({ song_id: body.songId, recording_key: recordingKey, ...patch }).select("*").single();
+      if (inserted.error) {
+        if (inserted.error.code === "23505") {
+          const retried = await db.from("song_targeting_profiles").update({ ...patch, updated_at: new Date().toISOString() }).eq("song_id", body.songId).eq("recording_key", recordingKey).select("*").single();
+          if (retried.error) return databaseFailure("Song targeting profile", retried.error);
+          row = retried.data;
+        } else return databaseFailure("Song targeting profile", inserted.error);
+      } else row = inserted.data;
+    }
+    const savedProfile: Row = Object.fromEntries(["recording_type", "electric_acoustic", "language", "explicit_lyrics", "duration"].filter(field => row?.profile?.[field] !== undefined).map(field => [field, row.profile[field]]));
+    if (section === "genre" && Object.prototype.hasOwnProperty.call(body.values, "primary_genre")) savedProfile.primary_genre = body.values.primary_genre;
+    for (const field of Object.values(profileSections).flat()) if (row?.[field] !== null && row?.[field] !== undefined) savedProfile[field] = row[field];
+    Object.assign(savedProfile, patch);
+    return NextResponse.json({ ok: true, profile: savedProfile });
   }
   if (action === "import" || action === "add-playlist") {
     if (!uuid(body.songId)) return fail("Choose a valid song.");

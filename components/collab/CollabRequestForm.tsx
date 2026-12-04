@@ -191,7 +191,7 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
 
           <fieldset className="rounded-xl border border-white/[.1] bg-white/[.02] p-4">
             <legend className="px-1 text-xs font-semibold text-white/80">Do you already have artist profiles on streaming services?</legend>
-            <div className="mt-2 flex gap-5 text-sm text-white/75"><label className="inline-flex items-center gap-2"><input type="radio" name="streamingProfiles" value="yes" checked={hasStreamingProfiles === "yes"} onChange={() => setHasStreamingProfiles("yes")} className="accent-[#FD52AF]"/>Yes</label><label className="inline-flex items-center gap-2"><input type="radio" name="streamingProfiles" value="no" checked={hasStreamingProfiles === "no"} onChange={() => setHasStreamingProfiles("no")} className="accent-[#FD52AF]"/>No / Not yet</label></div>
+            <div className="mt-2 flex gap-5 text-sm text-white/75"><label className="inline-flex items-center gap-2"><input type="radio" name="streamingProfiles" value="yes" checked={hasStreamingProfiles === "yes"} onChange={() => setHasStreamingProfiles("yes")} className="accent-[#FD52AF]"/>Yes</label><label className="inline-flex items-center gap-2"><input type="radio" name="streamingProfiles" value="no" checked={hasStreamingProfiles === "no"} onChange={() => setHasStreamingProfiles("no")} className="accent-[#FD52AF]"/>No</label></div>
             {hasStreamingProfiles === "yes" && <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <label className="text-xs font-semibold text-white/70"><span className="inline-flex items-center gap-1"><Music2 className="h-4 w-4 text-[#1ED760]"/>Spotify <details className="group relative"><summary aria-label="How to find Spotify artist URI" className="cursor-pointer list-none text-[#FD52AF]">ⓘ</summary><span className="absolute left-0 top-5 z-20 hidden w-56 rounded-lg border border-white/10 bg-[#202025] p-3 text-[11px] font-normal leading-5 text-white/75 group-open:block">Open your Spotify artist profile, choose Share, then Copy link. Artist links and Spotify artist URIs are accepted.</span></details></span><input value={streamingProfiles.spotify} onChange={event => setStreamingProfiles(current => ({ ...current, spotify: event.target.value }))} placeholder="Artist URL or spotify:artist:…" className={fieldClass}/></label>
               <label className="text-xs font-semibold text-white/70"><span className="inline-flex items-center gap-1"><Music2 className="h-4 w-4 text-white"/>Apple Music <details className="group relative"><summary aria-label="How to find Apple Music artist URL" className="cursor-pointer list-none text-[#FD52AF]">ⓘ</summary><span className="absolute left-0 top-5 z-20 hidden w-56 rounded-lg border border-white/10 bg-[#202025] p-3 text-[11px] font-normal leading-5 text-white/75 group-open:block">Open your artist page in Apple Music and copy its link.</span></details></span><input value={streamingProfiles.appleMusic} onChange={event => setStreamingProfiles(current => ({ ...current, appleMusic: event.target.value }))} placeholder="Apple Music artist URL" className={fieldClass}/></label>
@@ -215,9 +215,10 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
             {isPublicVideoApplication && <p className="mt-2 text-[.68rem] text-white/40">This public project is accepting music video ideas.</p>}
           </fieldset>
 
-          {needsRecordingArrangement && <label htmlFor="collab-recording-arrangement" className="block text-xs font-semibold text-white/75">Recording arrangement <span className="text-[#FD52AF]">*</span>
-            <RecordingArrangementSelect id="collab-recording-arrangement" name="recordingArrangement" value={recordingArrangement} onChange={setRecordingArrangement} className={fieldClass}/>
-          </label>}
+          {needsRecordingArrangement && <div className="block text-xs font-semibold text-white/75">
+            <span id="collab-recording-arrangement-label">Recording arrangement <span className="text-[#FD52AF]">*</span></span>
+            <RecordingArrangementSelect id="collab-recording-arrangement" labelId="collab-recording-arrangement-label" name="recordingArrangement" value={recordingArrangement} onChange={setRecordingArrangement} className={fieldClass}/>
+          </div>}
 
           <fieldset>
             <legend className="mb-2 text-xs font-semibold text-white/75">MUSIC VIDEO PARTICIPATION <span className="text-[#FD52AF]">*</span></legend>

@@ -8,7 +8,7 @@ const options = [
   { value: "independent", label: "Recording independently", accent: false },
 ] as const;
 
-export default function RecordingArrangementSelect({ id, name, value, onChange, disabled = false, className }: { id: string; name?: string; value: string; onChange: (value: string) => void; disabled?: boolean; className: string }) {
+export default function RecordingArrangementSelect({ id, labelId, name, value, onChange, disabled = false, className }: { id: string; labelId?: string; name?: string; value: string; onChange: (value: string) => void; disabled?: boolean; className: string }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -52,7 +52,7 @@ export default function RecordingArrangementSelect({ id, name, value, onChange, 
   const selected = options.find(option => option.value === value);
   return <div ref={rootRef} className="relative">
     {name && <input type="hidden" name={name} value={value}/>}
-    <button ref={triggerRef} id={id} type="button" role="combobox" aria-label="Recording arrangement" aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-options`} aria-required="true" disabled={disabled} onClick={() => setOpen(current => !current)} onKeyDown={event => {
+    <button ref={triggerRef} id={id} type="button" role="combobox" aria-label={labelId ? undefined : "Recording arrangement"} aria-labelledby={labelId} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-options`} aria-required="true" disabled={disabled} onClick={() => setOpen(current => !current)} onKeyDown={event => {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
         event.preventDefault();
         if (!open) setOpen(true);
@@ -62,7 +62,7 @@ export default function RecordingArrangementSelect({ id, name, value, onChange, 
       <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-white/65 transition-transform ${open ? "rotate-180" : ""}`}/>
     </button>
     {open && <div id={`${id}-options`} role="listbox" aria-label="Recording arrangement options" className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-[160] overflow-hidden rounded-xl border border-white/15 bg-black py-1 shadow-[0_16px_42px_rgba(0,0,0,.75)]">
-      {options.map((option, index) => <button key={option.value} ref={element => { optionRefs.current[index] = element; }} type="button" role="option" aria-selected={value === option.value} onClick={() => select(option.value)} onKeyDown={event => {
+      {options.map((option, index) => <button key={option.value} ref={element => { optionRefs.current[index] = element; }} type="button" role="option" aria-selected={value === option.value} onPointerDown={event => { event.preventDefault(); select(option.value); }} onClick={() => select(option.value)} onKeyDown={event => {
         if (event.key === "ArrowDown") { event.preventDefault(); moveFocus(index, 1); }
         if (event.key === "ArrowUp") { event.preventDefault(); moveFocus(index, -1); }
         if (event.key === "Escape") { event.preventDefault(); setOpen(false); triggerRef.current?.focus(); }
