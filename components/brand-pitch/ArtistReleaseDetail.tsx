@@ -139,6 +139,10 @@ export default function ArtistReleaseDetail({
   const nowPlaying = isAcoustic
     ? { title: `${release.title} (Acoustic)`, artist: release.artist || "CHXNDLER", artwork: displayCover }
     : releaseNowPlaying(release);
+  useEffect(() => {
+    if (activeId === `${baseId}:acoustic`) setIsAcoustic(true);
+    else if (activeId === baseId) setIsAcoustic(false);
+  }, [activeId, baseId]);
   togglePlaybackRef.current = () => {
     if (audioSrc) toggle(id, audioSrc, nowPlaying);
   };
@@ -316,7 +320,7 @@ export default function ArtistReleaseDetail({
             {privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>
           <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] text-[#ff3ea5] break-words`} style={{ textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
-            {release.title}{isAcoustic ? " (Acoustic)" : ""}
+            {release.title}{isAcoustic ? " (ACOUSTIC)" : ""}
           </h3>
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
           {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className={`mx-auto mt-3 max-w-prose text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}

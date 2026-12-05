@@ -20,7 +20,7 @@ export async function GET() {
   const db = getSupabaseAdmin();
   const [contacts, playlists, songs, ideas, opportunities, links, pitchCatalog, pitchMatches, pitchTargets] = await Promise.all([
     db.from("marketing_contacts").select("id,first_name,last_name,email,phone,venue,role_title,industry_category,categories,relationship,note,website_url,social_profiles,last_contacted_at").order("first_name").limit(5000),
-    db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_artwork_url,follower_count,genres,moods,playlist_categories,submission_method,submission_instructions,notes,curator_id").order("playlist_name").limit(5000),
+    db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_artwork_url,follower_count,genres,moods,playlist_categories,submission_method,notes,curator_id,playlist_curators(id,submission_instructions)").order("playlist_name").limit(5000),
     db.from("songs").select("id,title,slug,is_released,release_date,meaning,genre,bpm").order("title").limit(2000),
     db.from("sync_ideas").select("id,song_id,song_title,big_category,core_emotion,movies,tv_cartoons,anime,playlists,text_hooks,scenes_to_search,notes,is_favorite").order("song_title").limit(3000),
     db.from("outreach_records").select("id,category,song_id,song_title,contact_id,playlist_id,sync_idea_id,target_name,playlist_name,platform,link,project_type,placement_type,opportunity_url,contact_name,organization,contact_email,email_subject,pitch,status,sent_at,sent_recipient_email,sent_email_subject,sent_email_body,sent_provider_message_id,last_contacted_at,follow_up_at,notes,created_at,updated_at,legacy_playlist_item_id,legacy_sync_opportunity_id").eq("record_type", "opportunity").order("updated_at", { ascending: false }).limit(10000),
@@ -63,7 +63,6 @@ export async function POST(request: Request) {
       moods: Array.isArray(body.moods) ? body.moods.filter((value: unknown) => typeof value === "string").map((value: string) => value.trim()).filter(Boolean) : [],
       playlist_categories: Array.isArray(body.playlist_categories) ? body.playlist_categories.filter((value: unknown) => typeof value === "string").map((value: string) => value.trim()).filter(Boolean) : [],
       submission_method: text(body.submission_method, 120) || null,
-      submission_instructions: text(body.submission_instructions, 4000) || null,
       notes: text(body.notes, 4000) || null, updated_at: new Date().toISOString(),
     };
     if (update.follower_count !== null && (!Number.isFinite(update.follower_count) || Number(update.follower_count) < 0)) return fail("Follower count must be a non-negative number.");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { AudioLines, Clapperboard, ClipboardList, Cloud, FileText, Images, Mic2, Music2, PencilLine, RectangleHorizontal, RectangleVertical, SlidersHorizontal, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { songCoverPath } from "@/lib/songCover";
@@ -291,12 +292,12 @@ export default function OverviewTab() {
       <span className="min-w-0 flex-1 text-base font-bold uppercase tracking-wider text-[#F2B84B] drop-shadow-[0_0_8px_rgba(242,184,75,.65)]">Practice</span>
     </button>
 
-    {practiceOpen && <div className="fixed inset-0 z-[100] grid place-items-center bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPracticeOpen(false); }}>
+    {practiceOpen && typeof document !== "undefined" && createPortal(<div className="fixed inset-0 z-[900] grid place-items-center bg-black/80 p-3 backdrop-blur-sm sm:p-6" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPracticeOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-label="Practice session" className="flex h-[95vh] max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d11] shadow-2xl">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-4 py-3 pr-20 sm:px-6 sm:pr-24"><label className="inline-flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-[.12em] text-[#ff66b4]">Practice date<input type="date" value={practiceDate} onChange={event => setPracticeDate(event.target.value)} className="rounded-lg border border-white/10 bg-[#111116] px-3 py-2 text-sm font-medium normal-case tracking-normal text-white" /></label><button type="button" autoFocus onClick={() => setPracticeOpen(false)} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black transition hover:bg-[#ff79c3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF]">Finish</button></header>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><PracticeTab date={practiceDate}/></div>
       </section>
-    </div>}
+    </div>, document.body)}
 
     <section aria-labelledby="currently-working-title" className="relative z-30 overflow-visible rounded-2xl border border-white/[.08] bg-[#101014] shadow-[0_20px_65px_rgba(0,0,0,.25)]">
       <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-[#FD52AF]/[.07] blur-3xl" />

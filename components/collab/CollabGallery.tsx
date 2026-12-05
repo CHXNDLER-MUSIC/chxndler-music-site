@@ -97,9 +97,11 @@ function CollabGalleryContent({
   const [selected, setSelected] = useState<SelectedItem | null>(null);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [galleryMode, setGalleryMode] = useState<"carousel" | "grid">("carousel");
+  const [viewportWidth, setViewportWidth] = useState(360);
   const carouselRef = useRef<HTMLDivElement>(null);
   const pointerStartRef = useRef<number | null>(null);
   const draggedRef = useRef(false);
+  const initializedCarouselRef = useRef(false);
   const [requestProject, setRequestProject] = useState<string | null>(null);
   const [showOtherIdeaPicker, setShowOtherIdeaPicker] = useState(false);
   const [otherIdeaType, setOtherIdeaType] = useState<"Songwriting" | "Other" | "">("");
@@ -130,15 +132,26 @@ function CollabGalleryContent({
   }, [tab, videoReleaseTab, artistReleases, unreleasedSongs, canViewFeatures, category]);
   const activeIndex = Math.max(0, items.findIndex(item => item.id === activeItemId));
   const activeItem = items[activeIndex] || null;
-  const carouselGap = 24;
-  const slideWidth = "min(78vw, 30rem)";
+  const slideWidth = Math.min(viewportWidth * 0.78, 480);
+  const carouselStep = slideWidth * 0.62;
+  useEffect(() => {
+    const measure = () => setViewportWidth(carouselRef.current?.clientWidth || window.innerWidth);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [galleryMode, items.length]);
   useEffect(() => {
     if (!items.length) {
       setActiveItemId(null);
       return;
     }
-    if (!activeItemId || !items.some(item => item.id === activeItemId)) setActiveItemId(items[0].id);
-  }, [items, activeItemId]);
+    if (!activeItemId || !items.some(item => item.id === activeItemId)) {
+      const next = items[0];
+      if (initializedCarouselRef.current && next.audioUrl) audio.prepare(next.id, next.audioUrl, { title: next.release.title, artist: next.release.artist || "CHXNDLER", artwork: next.release.coverArt });
+      setActiveItemId(next.id);
+    }
+    initializedCarouselRef.current = true;
+  }, [items, activeItemId, audio]);
   const videoSongs = useMemo(() => {
     const catalog = [...artistReleases, ...unreleasedSongs]
       .filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId || other.slug === song.slug) === index)
@@ -266,17 +279,14 @@ function CollabGalleryContent({
                 onPointerUp={event => { if (pointerStartRef.current === null) return; const delta = event.clientX - pointerStartRef.current; pointerStartRef.current = null; if (Math.abs(delta) > 45) { draggedRef.current = true; moveCarousel(delta < 0 ? 1 : -1); window.setTimeout(() => { draggedRef.current = false; }, 0); } }}
                 onPointerCancel={() => { pointerStartRef.current = null; }}
               >
-                <div className="collab-carousel-track" style={{ gap: `${carouselGap}px`, transform: `translateX(calc(50% - (${slideWidth} / 2) - ${activeIndex} * (${slideWidth} + ${carouselGap}px)))` }}>
+                <div className="collab-carousel-track" style={{ transform: `translateX(${viewportWidth / 2 - slideWidth / 2 - activeIndex * carouselStep}px)` }}>
                   {items.map((item, index) => {
                     const distance = Math.abs(index - activeIndex);
                     const image = item.release.coverArt || placeholderCover(item.release.title);
                     const isActiveAudio = audio.activeId === item.id || audio.activeId === `${item.id}:acoustic`;
-                    const acoustic = audio.activeId === `${item.id}:acoustic`;
-                    const time = isActiveAudio ? audio.currentTime : 0;
-                    const duration = isActiveAudio ? audio.duration : 0;
-                    return <article key={item.id} className={`collab-carousel-slide${index === activeIndex ? " is-active" : ""}`} style={{ width: slideWidth, opacity: distance > 2 ? .22 : distance === 2 ? .42 : distance === 1 ? .68 : 1, transform: `scale(${distance === 0 ? 1 : distance === 1 ? .87 : .76})` }}>
+                    return <article key={item.id} className={`collab-carousel-slide${index === activeIndex ? " is-active" : ""}`} style={{ width: `${slideWidth}px`, marginRight: `${-slideWidth * .38}px`, opacity: distance > 2 ? .22 : distance === 2 ? .42 : distance === 1 ? .68 : 1, transform: `scale(${distance === 0 ? 1 : distance === 1 ? .87 : .76})` }}>
                       <button type="button" className="collab-artwork-open" onClick={() => { if (draggedRef.current) return; if (index !== activeIndex) { focusItem(item); return; } openItem(item); }} aria-label={index === activeIndex ? `Explore ${item.release.title}` : `Show ${item.release.title}`}>
-                        <img src={image} alt={`${item.release.title} cover artwork`} loading={distance <= 1 ? "eager" : "lazy"} fetchPriority={distance === 0 ? "high" : "auto"} />
+                        <img src={image} alt={`${item.release.title} cover artwork`} loading={distance <= 1 ? "eager" : "lazy"} fetchPriority={distance === 0 ? "high" : "auto"} onError={event => { const img = event.currentTarget; if (item.release.cardArt && img.dataset.cardFallback !== "true") { img.dataset.cardFallback = "true"; img.src = item.release.cardArt; } else if (img.dataset.genericFallback !== "true") { img.dataset.genericFallback = "true"; img.src = "/covers/CHXNDLER.webp"; } else { img.onerror = null; img.src = placeholderCover(item.release.title); } }} />
                       </button>
                       {distance === 0 && item.audioUrl && <button type="button" className="collab-artwork-play" aria-label={isActiveAudio && audio.playing ? `Pause ${item.release.title}` : `Play ${item.release.title}`} onClick={() => toggleMainPlayback(item)}>{isActiveAudio && audio.playing ? "Ⅱ" : "▶"}</button>}
                     </article>;
@@ -287,7 +297,7 @@ function CollabGalleryContent({
             </div>
             {activeItem && <div className="collab-song-info" key={activeItem.id}>
               <p className="collab-song-artist">{activeItem.release.artist || "CHXNDLER"}</p>
-              <h1>{activeItem.release.title}{audio.activeId === `${activeItem.id}:acoustic` ? " (Acoustic)" : ""}</h1>
+              <h1>{activeItem.release.title}{audio.activeId === `${activeItem.id}:acoustic` ? " (ACOUSTIC)" : ""}</h1>
               {activeItem.release.oneLiner && <p className="collab-song-description">{activeItem.release.oneLiner}</p>}
               {activeItem.audioUrl && <div className="collab-mini-player">
                 <button type="button" onClick={() => toggleMainPlayback(activeItem)} aria-label={audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Pause song" : "Play song"}>{audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Ⅱ" : "▶"}</button>
@@ -295,7 +305,7 @@ function CollabGalleryContent({
                 <input aria-label="Song playback position" type="range" min="0" max={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.max(1, audio.duration) : 1} value={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.min(audio.currentTime, Math.max(1, audio.duration)) : 0} onChange={event => { if (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) audio.seek(Number(event.target.value)); }} />
                 <span>{formatTime(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? audio.duration : 0)}</span>
               </div>}
-              <div className="collab-song-actions"><button type="button" className="collab-explore" onClick={() => openItem(activeItem)}>Explore Song</button><span className="collab-song-count">{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</span><button type="button" className="collab-view-toggle" onClick={() => setGalleryMode("grid")} aria-label="Switch to grid view" title="Grid view">▦</button></div>
+              <div className="collab-song-actions"><button type="button" className="collab-explore" style={{ backgroundColor: tab === "collabs" ? "#fcd34d" : "#ff3ea5" }} onClick={() => openItem(activeItem)}>Explore Song</button><span className="collab-song-count">{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</span><button type="button" className="collab-view-toggle" onClick={() => setGalleryMode("grid")} aria-label="Switch to grid view" title="Grid view">▦</button></div>
             </div>}
           </> : <>
             <div className="collab-grid-tools"><span>{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</span><button type="button" onClick={() => setGalleryMode("carousel")} aria-label="Return to carousel">◉</button></div>
@@ -386,6 +396,7 @@ function CollabGalleryContent({
         .collab-video-grid{display:grid;gap:.8rem}.collab-video-card{display:grid;grid-template-columns:6rem 1fr;gap:1rem;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.25);padding:.75rem}.collab-video-card>img{width:6rem;aspect-ratio:1;object-fit:cover}.collab-video-card h3{margin:.35rem 0;font-size:1rem;font-weight:800}.collab-video-card p{margin:.4rem 0;color:rgba(255,255,255,.65);font-size:.85rem;white-space:pre-wrap}.collab-video-status{color:#ff77bb;font-size:.58rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.collab-video-card audio{display:block;width:min(100%,22rem);height:2rem;margin:.7rem 0}.collab-video-card button{display:inline-block;border:1px solid rgba(255,62,165,.55);border-radius:999px;background:transparent;padding:.55rem .8rem;color:#ff3ea5;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
         .collab-tabs button:focus-visible,.collab-back:focus-visible{outline:2px solid #ff3ea5;outline-offset:2px}
         .collab-grid{max-width:1600px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.55rem,1vw,1rem)}
+        .collab-discovery{max-width:1600px;margin:0 auto}.collab-carousel-shell{position:relative;margin:0 auto;max-width:1100px;padding:0 1rem}.collab-carousel-viewport{position:relative;overflow:hidden;width:100%;outline:none;touch-action:pan-y;user-select:none}.collab-carousel-viewport:focus-visible{outline:1px solid rgba(255,62,165,.45);outline-offset:5px}.collab-carousel-track{display:flex;align-items:center;transition:transform .48s cubic-bezier(.22,.7,.2,1);will-change:transform;padding:1.25rem 0}.collab-carousel-slide{position:relative;flex:0 0 auto;aspect-ratio:1;transition:transform .48s cubic-bezier(.22,.7,.2,1),opacity .35s ease}.collab-carousel-slide.is-active{z-index:2}.collab-artwork-open{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;border:0;border-radius:3px;background:#111;cursor:pointer}.collab-artwork-open img{display:block;width:100%;height:100%;object-fit:contain}.collab-artwork-play{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:3.3rem;height:3.3rem;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.42);border-radius:50%;background:rgba(8,8,11,.58);color:white;font-size:1.1rem;backdrop-filter:blur(8px);cursor:pointer;opacity:.86;transition:opacity .2s,background .2s}.collab-artwork-play:hover{opacity:1;background:rgba(8,8,11,.8)}.collab-arrow{position:absolute;z-index:4;top:50%;display:grid;place-items:center;width:2.7rem;height:2.7rem;transform:translateY(-50%);border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(8,8,11,.75);color:white;font-size:2rem;line-height:1;cursor:pointer}.collab-arrow-left{left:-.2rem}.collab-arrow-right{right:-.2rem}.collab-song-info{max-width:42rem;margin:.35rem auto 0;padding:0 1rem;text-align:center}.collab-song-artist{margin:0 0 .35rem;color:#ff77bb;font-size:.68rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase}.collab-song-info h1{margin:0;font-size:clamp(1.55rem,4vw,2.5rem);font-weight:900;letter-spacing:-.035em;line-height:1.1}.collab-song-description{max-width:34rem;margin:.55rem auto 0;color:rgba(255,255,255,.64);font-size:.9rem;line-height:1.5}.collab-mini-player{display:flex;align-items:center;gap:.65rem;max-width:29rem;margin:1rem auto 0;color:rgba(255,255,255,.65);font-size:.7rem;font-variant-numeric:tabular-nums}.collab-mini-player>button{display:grid;place-items:center;width:2.25rem;height:2.25rem;flex:0 0 auto;border:0;border-radius:50%;background:#ff3ea5;color:#09090c;font-size:.9rem;font-weight:900;cursor:pointer}.collab-mini-player input{flex:1;min-width:0;height:3px;accent-color:#ff3ea5;cursor:pointer}.collab-song-actions{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem}.collab-explore{border:0;border-radius:999px;background:#ff3ea5;padding:.75rem 1.2rem;color:#09090c;font-size:.72rem;font-weight:900;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}.collab-song-count{color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-view-toggle,.collab-grid-tools button{display:grid;place-items:center;width:2rem;height:2rem;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:transparent;color:rgba(255,255,255,.65);font-size:1rem;cursor:pointer}.collab-grid-tools{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;max-width:1600px;margin:0 auto .65rem;color:rgba(255,255,255,.45);font-size:.65rem;font-variant-numeric:tabular-nums}.collab-grid .collab-cover img{height:100%;object-fit:contain}.collab-grid .collab-cover{aspect-ratio:1}
         .collab-cover{position:relative;display:block;width:100%;margin:0;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:3px;overflow:hidden;background:#121216;cursor:pointer;text-align:left}
         .collab-release-date{position:absolute;right:.6rem;bottom:.6rem;padding:.3rem .5rem;border:1px solid #69e0c0;border-radius:999px;background:#69e0c0;color:#111116;font-size:.56rem;font-weight:800;letter-spacing:.025em;text-transform:uppercase;backdrop-filter:blur(6px)}
         .collab-release-date[data-release-status="released"]{border-color:rgba(105,224,192,.48);color:#69e0c0}
@@ -411,7 +422,8 @@ function CollabGalleryContent({
         @media(min-width:700px){.collab-tabs button{font-size:1.35rem}}
         @media(min-width:760px){.collab-video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:520px){.collab-tabs button{font-size:1rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}}
-        @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button{transition:none}}
+        @media(max-width:600px){.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.6rem 0}.collab-arrow{display:none}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{margin-top:.75rem}.collab-song-actions{margin-top:.75rem}}
+        @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}}
       `}</style>
     </main>
   );
