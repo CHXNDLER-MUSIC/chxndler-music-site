@@ -14,6 +14,12 @@ alter table public.playlists
   add column if not exists confirmed_requirements jsonb not null default '{}'::jsonb,
   add column if not exists date_researched date;
 
+-- Source-owned fallback identities make curator imports repeatable even when
+-- the research does not yet provide an email address.
+alter table public.marketing_contacts add column if not exists import_source_key text;
+create unique index if not exists marketing_contacts_import_source_key_unique
+  on public.marketing_contacts(import_source_key) where import_source_key is not null and import_source_key <> '';
+
 alter table public.playlists drop constraint if exists playlists_submission_scope_check;
 alter table public.playlists add constraint playlists_submission_scope_check
   check (submission_scope in ('playlist','curator','network','unknown'));

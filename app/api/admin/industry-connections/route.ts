@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     note: clean(body.note, 5000), industry_category: clean(body.industry_category, 120) || "Other",
     categories: Array.isArray(body.categories) ? [...new Set(body.categories.filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim()).filter(Boolean))].slice(0, 30) : [clean(body.industry_category, 120) || "Other"],
     display_name: clean(body.display_name, 240), role_title: clean(body.role_title, 240), contact_type: clean(body.contact_type, 120), website_url: clean(body.website_url, 1000), social_profiles: body.social_profiles && typeof body.social_profiles === "object" && !Array.isArray(body.social_profiles) ? body.social_profiles : {},
-    source_url: clean(body.source_url, 1000), verified_at: body.verified_at || null, outreach_eligible: body.outreach_eligible !== false,
+    source_url: clean(body.source_url, 1000), verified_at: body.verified_at || null,
     relationship: clean(body.relationship, 500), referred_by: clean(body.referred_by, 300),
     connection_status: allowedStatuses.includes(body.connection_status) ? body.connection_status : "not_contacted",
     follow_up_at: followUp,
