@@ -54,7 +54,7 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
   const [addPlaylistId, setAddPlaylistId] = useState("");
   const [addTargetName, setAddTargetName] = useState("");
   const [addTargetUrl, setAddTargetUrl] = useState("");
-  const [view, setView] = useState<"outreach" | "directory">("outreach");
+  const [view] = useState<"outreach" | "directory">("directory");
   const [suggestedMatches, setSuggestedMatches] = useState<Row[]>([]);
   const [addSubmissionMethod, setAddSubmissionMethod] = useState("form");
 
@@ -290,19 +290,20 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
     const count = (values: string[], set: Set<string>) => values.filter(value => set.has(String(value).toLowerCase())).length;
     const matches = data.playlists.map(playlist => {
       const contacts = data.playlistContacts.filter(link => link.playlist_id === playlist.id).map(link => data.contacts.find(contact => contact.id === link.contact_id)).filter(Boolean) as Row[];
+      const confirmed = playlist.confirmed_requirements || {};
       if (alreadyPitched.has(playlist.id) || playlist.accepts_unsolicited === "no" || ["paused", "closed"].includes(playlist.availability_status)) return null;
-      if (contacts.length && contacts.every(contact => contact.connection_status === "do_not_contact" || contact.outreach_eligible === false)) return null;
-      const eligibleContact = contacts.find(contact => contact.connection_status !== "do_not_contact" && contact.outreach_eligible !== false);
-      if (!eligibleContact && (!playlist.submission_url || !playlist.submission_method)) return null;
-      if ((playlist.release_statuses || []).length && !playlist.release_statuses.some((value: string) => value.toLowerCase() === releaseStatus)) return null;
-      if ((playlist.release_date_from || playlist.release_date_to) && (!releaseDate || (playlist.release_date_from && releaseDate < playlist.release_date_from) || (playlist.release_date_to && releaseDate > playlist.release_date_to))) return null;
-      if ((playlist.explicit_lyrics_preferences || []).length && (!explicitStatus || explicitStatus === "unknown" || !playlist.explicit_lyrics_preferences.some((value: string) => value.toLowerCase() === explicitStatus))) return null;
-      if ((playlist.bpm_min != null || playlist.bpm_max != null) && (!Number.isFinite(bpm) || bpm <= 0 || (playlist.bpm_min != null && bpm < playlist.bpm_min) || (playlist.bpm_max != null && bpm > playlist.bpm_max))) return null;
-      if ((playlist.vocal_preferences || []).length && (!songVocal.size || !count(playlist.vocal_preferences, songVocal))) return null;
-      if ((playlist.language_preferences || []).length && (!songLanguages.size || !count(playlist.language_preferences, songLanguages))) return null;
-      if ((playlist.energy_preferences || []).length && (!music.energy || !playlist.energy_preferences.some((value: string) => value.toLowerCase() === String(music.energy).toLowerCase()))) return null;
-      if ((playlist.production_styles || []).length && (!songProduction.size || !count(playlist.production_styles, songProduction))) return null;
-      if ((playlist.song_types || []).length && (!songType || !playlist.song_types.some((value: string) => value.toLowerCase() === songType))) return null;
+      const eligibleContacts = contacts.filter(contact => contact.connection_status !== "do_not_contact" && contact.outreach_eligible !== false);
+      const method = String(playlist.submission_method || "").toLowerCase();
+      const eligibleContact = method.includes("email") ? eligibleContacts.find(contact => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(contact.email || ""))) : eligibleContacts[0];
+      const hasChannel = method.includes("email") ? Boolean(eligibleContact?.email || playlist.submission_email) : method.includes("social") ? Boolean(eligibleContact?.social_profiles) : Boolean(playlist.submission_url && method);
+      if (!hasChannel) return null;
+      if (Array.isArray(confirmed.release_statuses) && confirmed.release_statuses.length && !confirmed.release_statuses.some((value: string) => value.toLowerCase() === releaseStatus)) return null;
+      if ((confirmed.release_date_from || confirmed.release_date_to) && (!releaseDate || (confirmed.release_date_from && releaseDate < confirmed.release_date_from) || (confirmed.release_date_to && releaseDate > confirmed.release_date_to))) return null;
+      if (Array.isArray(confirmed.explicit_lyrics_preferences) && confirmed.explicit_lyrics_preferences.length && explicitStatus && explicitStatus !== "unknown" && !confirmed.explicit_lyrics_preferences.some((value: string) => value.toLowerCase() === explicitStatus)) return null;
+      if ((confirmed.bpm_min != null || confirmed.bpm_max != null) && Number.isFinite(bpm) && bpm > 0 && ((confirmed.bpm_min != null && bpm < confirmed.bpm_min) || (confirmed.bpm_max != null && bpm > confirmed.bpm_max))) return null;
+      if (Array.isArray(confirmed.vocal_preferences) && confirmed.vocal_preferences.length && songVocal.size && !count(confirmed.vocal_preferences, songVocal)) return null;
+      if (Array.isArray(confirmed.languages) && confirmed.languages.length && songLanguages.size && !count(confirmed.languages, songLanguages)) return null;
+      if (Array.isArray(confirmed.song_types) && confirmed.song_types.length && songType && !confirmed.song_types.some((value: string) => value.toLowerCase() === songType)) return null;
       const genres = count([...(playlist.genres || []), ...(playlist.secondary_genres || []), ...(playlist.playlist_categories || [])], songGenres);
       const moods = count(playlist.moods || [], songMoods), artists = count(playlist.similar_artists || [], songArtists);
       const contexts = count([...(playlist.playlist_categories || []), ...(playlist.listening_contexts || [])], songContexts);
@@ -344,6 +345,13 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
       return [{ ...target, id: target.import_match_key || target.id || targetName, target_name: targetName, target_url: target.submission_url || target.source_url || "", matchScore: score, matchReason: [...(themeMatches.length ? [`${themeMatches.length} lyrical theme match${themeMatches.length === 1 ? "" : "es"}`] : []), ...(keyMatch ? ["key reference"] : []), ...(bpmMatch ? ["BPM reference"] : []), ...(hasInstrumental ? ["instrumental recording available"] : []), "master and composition clearance confirmed", "one-stop clearance confirmed"].join(" · ") }];
     }).sort((a: Row, b: Row) => b.matchScore - a.matchScore);
   }
+
+  function matchingSongsForPlaylist(playlistId: string) {
+    return data.songs.flatMap(song => {
+      const match = matchingPlaylists(song.id).find(item => item.id === playlistId);
+      return match ? [{ ...song, ...match }] : [];
+    });
+  }
   async function addSuggestedPlaylist(playlist: Row) {
     const chosenSong = songId || addSongId || songFilter;
     const response = await fetch("/api/admin/outreach-directory", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create-opportunity", category: "Playlists", songId: chosenSong, playlistId: playlist.id, contactId: playlist.matchedContactId || null, submissionMethod: playlist.submission_method || "form", matchReason: playlist.matchReason }) });
@@ -359,15 +367,37 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
     setSuggestedMatches(current => current.filter(item => item.id !== target.id)); await load(); setNotice("Sync target added as Suggested.");
   }
 
+  async function beginPlaylistOutreach(playlistId: string, chosenSongId: string, contactId: string | null, matchReason = "") {
+    if (!chosenSongId) { setError("Choose a song before starting outreach."); return; }
+    const playlist = data.playlists.find(item => item.id === playlistId);
+    const method = String(playlist?.submission_method || "");
+    const contact = data.contacts.find(item => item.id === contactId);
+    const socialProfiles = contact?.social_profiles;
+    const socialUrl = Array.isArray(socialProfiles) ? socialProfiles.find((value: unknown) => typeof value === "string" && /^https?:\/\//i.test(value)) : socialProfiles && typeof socialProfiles === "object" ? Object.values(socialProfiles).find(value => typeof value === "string" && /^https?:\/\//i.test(value)) : "";
+    const destination = method.toLowerCase().includes("social") ? String(socialUrl || "") : playlist?.submission_url || "";
+    if (!method.toLowerCase().includes("email") && !destination) { setError("Needs Research: verify the submission destination first."); return; }
+    const popup = !method.toLowerCase().includes("email") ? window.open("about:blank", "_blank", "noopener,noreferrer") : null;
+    const response = await fetch("/api/admin/outreach-directory", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create-opportunity", category: "Playlists", songId: chosenSongId, playlistId, contactId, submissionMethod: method, matchReason }) });
+    const result = await response.json();
+    if (!response.ok && response.status !== 409) { popup?.close(); setError(result.error || "Outreach could not be prepared."); return; }
+    const id = result.id || result.existing?.id;
+    if (!id) { setError("The existing outreach record could not be opened."); return; }
+    await load();
+    const record = data.opportunities.find(item => item.id === id) || { id, song_id: chosenSongId, playlist_id: playlistId, contact_id: contactId, category: "Playlists", status: "Suggested" };
+    if (method.toLowerCase().includes("email")) { await openTarget(record); return; }
+    if (popup) popup.location.href = destination; else window.open(destination, "_blank", "noopener,noreferrer");
+    const completed = window.confirm("The submission page opened in a new tab. Confirm only after you finish submitting the song.");
+    if (completed) await recordExternalSubmission({ ...record, opportunity_url: destination });
+    else setNotice("Outreach draft saved. It will remain unsubmitted until you confirm completion.");
+  }
+
   return <section>
     <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{songId ? scopedSong?.title || "Song outreach" : "All songs"}</p><h2 className="mt-1 text-lg font-bold">{category === "Playlists" ? "Playlist Outreach" : "Sync Outreach"}</h2></div>
-      <div className="flex gap-2">{category === "Playlists" ? <button type="button" onClick={() => { const chosenSong = songId || addSongId || songFilter; if (!chosenSong) { setError("Choose a song first to find matches."); return; } const matches = matchingPlaylists(chosenSong); setSuggestedMatches(matches); if (!matches.length) setNotice("No unpitched playlists matched the available song tags."); }} className="rounded-lg border border-[#FD52AF]/40 px-4 py-2.5 text-sm font-semibold text-[#ff9dcd]">Find Matching Playlists</button> : <button type="button" onClick={() => { if (!songId && !addSongId) { setError("Choose a song first to find sync matches."); return; } setSuggestedMatches(matchingSyncTargets(songId || addSongId)); }} className="rounded-lg border border-[#FD52AF]/40 px-4 py-2.5 text-sm font-semibold text-[#ff9dcd]">Find Cleared Sync Matches</button>}<button type="button" onClick={() => { setAdding(true); setError(""); setAddSongId(songId || songFilter); setAddContactId(contactId || launchContactId || ""); setAddPlaylistId(""); }} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black transition hover:bg-[#ff7fbe]">+ Add Target</button></div>
+      <div><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{songId ? scopedSong?.title || "Song outreach" : "All songs"}</p><h2 className="mt-1 text-lg font-bold">{category === "Playlists" ? "Playlists" : "Sync Outreach"}</h2></div>
+      {category === "Sync" && <div className="flex gap-2"><button type="button" onClick={() => { if (!songId && !addSongId) { setError("Choose a song first to find sync matches."); return; } setSuggestedMatches(matchingSyncTargets(songId || addSongId)); }} className="rounded-lg border border-[#FD52AF]/40 px-4 py-2.5 text-sm font-semibold text-[#ff9dcd]">Find Cleared Sync Matches</button><button type="button" onClick={() => { setAdding(true); setError(""); setAddSongId(songId || songFilter); setAddContactId(contactId || launchContactId || ""); setAddPlaylistId(""); }} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black transition hover:bg-[#ff7fbe]">+ Add Target</button></div>}
     </header>
 
-    {category === "Playlists" && <div role="tablist" aria-label="Playlist views" className="mb-4 flex gap-1 rounded-xl border border-white/[.07] bg-[#101014] p-1"><button type="button" role="tab" aria-selected={view === "outreach"} onClick={() => setView("outreach")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${view === "outreach" ? "bg-[#FD52AF]/15 text-[#ff9dcd]" : "text-white/55"}`}>Outreach</button><button type="button" role="tab" aria-selected={view === "directory"} onClick={() => setView("directory")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${view === "directory" ? "bg-[#FD52AF]/15 text-[#ff9dcd]" : "text-white/55"}`}>Directory</button></div>}
-
-    {category === "Playlists" && view === "directory" ? <PlaylistDirectory data={data} onReload={load} onPitch={playlistId => { setAddPlaylistId(playlistId); setAddContactId(""); setAddSongId(songId); setAdding(true); setView("outreach"); }} /> : <>
+    {category === "Playlists" ? <PlaylistDirectory data={data} fixedSongId={songId} onReload={load} findMatches={matchingPlaylists} findSongsForPlaylist={matchingSongsForPlaylist} onOpenOutreach={row => void openTarget(row)} onPitch={(playlistId, chosenSongId, contactId, reason) => void beginPlaylistOutreach(playlistId, chosenSongId, contactId, reason)} /> : <>
 
     <div className="mb-3 flex flex-wrap gap-2">
       <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Search outreach targets" placeholder="Search playlist, curator, song…" className={`${input} min-w-52 flex-1`}/>

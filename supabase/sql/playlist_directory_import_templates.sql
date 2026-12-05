@@ -105,7 +105,7 @@ update public.marketing_contacts c set
   email = coalesce(c.email, lower(trim(m.email))),
   website_url = coalesce(c.website_url, nullif(m.website_url,'')),
   social_profiles = coalesce(nullif(c.social_profiles, '{}'::jsonb), m.social_profiles, '{}'::jsonb),
-  categories = (select array(select distinct x from unnest(coalesce(c.categories,'{}') || coalesce(m.categories,'{}')) x where x <> '')),
+  categories = (select array(select distinct x from unnest(coalesce(c.categories,'{}') || coalesce(m.categories,'{}') || array['Playlist']::text[]) x where x <> '')),
   industry_category = coalesce(c.industry_category, 'Playlist'),
   source_url = coalesce(c.source_url, nullif(m.source_url,'')),
   verified_at = greatest(c.verified_at, m.verified_at),
@@ -143,19 +143,19 @@ with incoming as (
   ) p on true
 )
 update public.playlists p set
-  playlist_name = coalesce(nullif(m.playlist_name,''),p.playlist_name),
+  playlist_name = case when p.playlist_name is null or (m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at)) then coalesce(nullif(m.playlist_name,''),p.playlist_name) else p.playlist_name end,
   platform = coalesce(nullif(m.platform,''),p.platform),
   platform_playlist_id = coalesce(p.platform_playlist_id,nullif(m.platform_playlist_id,'')),
   playlist_url = coalesce(p.playlist_url,nullif(m.playlist_url,'')),
   playlist_artwork_url = coalesce(p.playlist_artwork_url,nullif(m.playlist_artwork_url,'')),
   playlist_description = coalesce(p.playlist_description,nullif(m.playlist_description,'')),
-  genres = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(nullif(m.genres,'{}'),p.genres) else coalesce(p.genres,nullif(m.genres,'{}')) end,
-  secondary_genres = case when cardinality(coalesce(p.secondary_genres,'{}'))=0 then coalesce(nullif(m.secondary_genres,'{}'),p.secondary_genres) else p.secondary_genres end,
-  moods = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(nullif(m.moods,'{}'),p.moods) else coalesce(p.moods,nullif(m.moods,'{}')) end,
-  similar_artists = case when cardinality(coalesce(p.similar_artists,'{}'))=0 then coalesce(nullif(m.similar_artists,'{}'),p.similar_artists) else p.similar_artists end,
-  vocal_preferences = case when cardinality(coalesce(p.vocal_preferences,'{}'))=0 then coalesce(nullif(m.vocal_preferences,'{}'),p.vocal_preferences) else p.vocal_preferences end,
-  language_preferences = case when cardinality(coalesce(p.language_preferences,'{}'))=0 then coalesce(nullif(m.language_preferences,'{}'),p.language_preferences) else p.language_preferences end,
-  follower_count = coalesce(m.follower_count,p.follower_count),
+  genres = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(nullif(m.genres,'{}'),p.genres) when cardinality(coalesce(p.genres,'{}'))=0 then coalesce(m.genres,p.genres) else p.genres end,
+  secondary_genres = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(nullif(m.secondary_genres,'{}'),p.secondary_genres) when cardinality(coalesce(p.secondary_genres,'{}'))=0 then coalesce(m.secondary_genres,p.secondary_genres) else p.secondary_genres end,
+  moods = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(nullif(m.moods,'{}'),p.moods) when cardinality(coalesce(p.moods,'{}'))=0 then coalesce(m.moods,p.moods) else p.moods end,
+  similar_artists = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(nullif(m.similar_artists,'{}'),p.similar_artists) when cardinality(coalesce(p.similar_artists,'{}'))=0 then coalesce(m.similar_artists,p.similar_artists) else p.similar_artists end,
+  vocal_preferences = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(nullif(m.vocal_preferences,'{}'),p.vocal_preferences) when cardinality(coalesce(p.vocal_preferences,'{}'))=0 then coalesce(m.vocal_preferences,p.vocal_preferences) else p.vocal_preferences end,
+  language_preferences = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(nullif(m.language_preferences,'{}'),p.language_preferences) when cardinality(coalesce(p.language_preferences,'{}'))=0 then coalesce(m.language_preferences,p.language_preferences) else p.language_preferences end,
+  follower_count = case when m.last_verified_at is not null and (m.old_verified_at is null or m.last_verified_at >= m.old_verified_at) then coalesce(m.follower_count,p.follower_count) else coalesce(p.follower_count,m.follower_count) end,
   submission_method = coalesce(p.submission_method,nullif(m.submission_method,'')),
   submission_url = coalesce(p.submission_url,nullif(m.submission_url,'')),
   submission_email = coalesce(p.submission_email,nullif(m.submission_email,'')),
@@ -232,6 +232,7 @@ join lateral (select id,playlist_name,platform,playlist_url,submission_url,submi
   or (nullif(trim(ip.playlist_url),'') is not null and regexp_replace(lower(trim(p.playlist_url)), '/+$','')=regexp_replace(lower(trim(ip.playlist_url)), '/+$','')) order by id limit 1) p on true
 left join lateral (select c.id,c.first_name,c.last_name,c.email from public.playlist_contacts pc join public.marketing_contacts c on c.id=pc.contact_id
   where pc.playlist_id=p.id and c.outreach_eligible is distinct from false and c.connection_status <> 'do_not_contact'
+  and nullif(trim(c.email),'') is not null
   and (nullif(trim(i.contact_email),'') is null or lower(trim(c.email))=lower(trim(i.contact_email))) order by pc.is_primary desc,c.created_at limit 1) c on true
 where (c.id is not null or (p.submission_url is not null and p.submission_method is not null and p.availability_status not in ('paused','closed') and p.accepts_unsolicited <> 'no'))
 on conflict (song_id,playlist_id) where category='Playlists' and song_id is not null and playlist_id is not null and legacy_playlist_item_id is null do nothing;

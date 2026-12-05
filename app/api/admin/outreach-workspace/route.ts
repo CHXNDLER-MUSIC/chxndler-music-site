@@ -166,45 +166,46 @@ async function send(request: Request, body: Dict) {
   if (["Placed", "Completed", "Declined", "Closed"].includes(record.status || "")) return fail("Reopen this target before sending another message.", 409);
   if (followUp ? !record.sent_at : !!record.sent_at) return fail(followUp ? "Send an initial pitch before a follow-up." : "This pitch was already sent. Open it to follow up.", 409);
   if (!record.song_id) return fail("Needs Info: assign a song before sending.");
+  if (isPlaylist && record.contact_method && !String(record.contact_method).toLowerCase().includes("email")) return fail("This target uses an external submission channel, not email.", 409);
 
   const [{ data: contact }, { data: song }] = await Promise.all([
     record.contact_id ? db.from("marketing_contacts").select("id,first_name,last_name,email,venue,role_title,industry_category,categories,connection_status,outreach_eligible").eq("id", record.contact_id).maybeSingle() : Promise.resolve({ data: null }),
     db.from("songs").select("id,title,slug,is_released,release_date").eq("id", record.song_id).maybeSingle(),
   ]);
-  if (!contact) return fail("Needs Info: link an existing contact before sending.");
   if (!song) return fail("Needs Info: the assigned song could not be found.");
-  if (contact.connection_status === "do_not_contact") return fail("This contact is marked do not contact.", 409);
-  if (contact.outreach_eligible === false) return fail("This contact is marked ineligible for outreach.", 409);
-  if (isPlaylist && ![...(Array.isArray(contact.categories) ? contact.categories : []), contact.industry_category || ""].some(value => String(value).trim().toLowerCase() === "playlist")) return fail("Needs Info: the selected contact must be tagged Playlist.");
-  const email = text(contact.email, 320);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Needs Info: add a valid email address to this contact.");
+  if (contact?.connection_status === "do_not_contact") return fail("This contact is marked do not contact.", 409);
+  if (contact?.outreach_eligible === false) return fail("This contact is marked ineligible for outreach.", 409);
+  if (isPlaylist && contact && ![...(Array.isArray(contact.categories) ? contact.categories : []), contact.industry_category || ""].some(value => String(value).trim().toLowerCase() === "playlist")) return fail("Needs Info: the selected contact must be tagged Playlist.");
 
   let playlist: Dict | null = null;
   if (isPlaylist && record.playlist_id) {
-    const [playlistResult, linkResult] = await Promise.all([
-      db.from("playlists").select("id,playlist_name,platform,playlist_url,accepts_unsolicited,availability_status").eq("id", record.playlist_id).maybeSingle(),
-      db.from("playlist_contacts").select("playlist_id").eq("playlist_id", record.playlist_id).eq("contact_id", record.contact_id).maybeSingle(),
-    ]);
-    playlist = playlistResult.data;
-    if (!playlist || !linkResult.data) return fail("Needs Info: link this playlist to the selected contact in Contacts.");
+    const { data: playlistRow } = await db.from("playlists").select("id,playlist_name,platform,playlist_url,submission_email,submission_url,submission_method,accepts_unsolicited,availability_status").eq("id", record.playlist_id).maybeSingle();
+    playlist = playlistRow;
+    if (!playlist) return fail("Needs Info: the target playlist could not be found.");
+    if (contact) {
+      const { data: link } = await db.from("playlist_contacts").select("playlist_id").eq("playlist_id", record.playlist_id).eq("contact_id", record.contact_id).maybeSingle();
+      if (!link) return fail("Needs Info: link this playlist to the selected contact in Contacts.");
+    } else if (!playlist.submission_email) return fail("Needs Info: add a verified playlist submission email.");
     if (playlist.accepts_unsolicited === "no") return fail("This playlist is marked as not accepting unsolicited submissions.", 409);
     if (["paused", "closed"].includes(playlist.availability_status || "")) return fail("This playlist is not accepting submissions right now.", 409);
   }
-  const contactName = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
-  const firstName = contactName.split(/\s+/)[0] || "there";
+  const email = text(contact?.email || record.contact_email || playlist?.submission_email, 320);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Needs Info: add a verified recipient email address.");
+  const contactName = [contact?.first_name, contact?.last_name].filter(Boolean).join(" ");
+  const firstName = contact?.first_name || contact?.venue || playlist?.playlist_name || "there";
   const songTitle = text(song.title, 250);
-  const targetName = playlist?.playlist_name || text(record.target_name || contact.role_title || contact.venue, 240);
+  const targetName = playlist?.playlist_name || text(record.target_name || contact?.role_title || contact?.venue, 240);
   const template = isPlaylist ? playlistOutreachTemplates.find(item => item.id === (song.is_released === false ? "playlist-pitch-unreleased" : "playlist-pitch-released")) : null;
   const variables: Record<string, string> = {
     recipient_first_name: firstName,
     first_name: firstName,
-    recipient_display_name: contactName || firstName,
-    contact_name: contactName || firstName,
+    recipient_display_name: contactName || contact?.venue || playlist?.playlist_name || firstName,
+    contact_name: contactName || contact?.venue || playlist?.playlist_name || firstName,
     song_title: songTitle,
     playlist_name: playlist?.playlist_name || "",
     playlist_names: playlist?.playlist_name || "",
     artist_name: "CHXNDLER",
-    organization: text(contact.venue, 240),
+    organization: text(contact?.venue, 240),
     release_date_clause: song.release_date ? ` on ${song.release_date}` : "",
     personalized_pitch: text(record.match_reason, 600)
       ? `I thought ${songTitle} might be relevant to ${playlist?.playlist_name ? `your playlist, “${playlist.playlist_name},”` : "your curation"} because ${text(record.match_reason, 600)}.`
@@ -246,8 +247,8 @@ async function send(request: Request, body: Dict) {
     const resolvedSubject = interpolate(subject);
     if (/\{\{\s*\w+\s*\}\}/.test(`${resolvedSubject}\n${emailMessage}`)) return fail("Resolve all pitch template variables before sending.");
     const coverUrl = song.slug ? resolvePublicAsset(songCoverPath(song.slug, songTitle)) : "";
-    const optOutUrl = `${publicSiteUrl()}/api/outreach/unsubscribe?token=${encodeURIComponent(createOptOutToken(record.contact_id))}`;
-    const emailData = { recipientName: contactName || targetName || "friend", recipientFirstName: firstName, songTitle, coverUrl, invitationUrl: invitation.link, message: emailMessage, subject: resolvedSubject, previewText: song.is_released === false ? "A private invitation to hear my upcoming release." : "A private listening experience, prepared for you.", ctaText: "Open Your Private Invitation →", optOutUrl };
+    const optOutUrl = record.contact_id ? `${publicSiteUrl()}/api/outreach/unsubscribe?token=${encodeURIComponent(createOptOutToken(record.contact_id))}` : "";
+    const emailData = { recipientName: contactName || contact?.venue || targetName || playlist?.playlist_name || "there", recipientFirstName: firstName, songTitle, coverUrl, invitationUrl: invitation.link, message: emailMessage, subject: resolvedSubject, previewText: song.is_released === false ? "A private invitation to hear my upcoming release." : "A private listening experience, prepared for you.", ctaText: "Open Your Private Invitation →", optOutUrl };
     const delivery = await sendResendEmail({
       to: email,
       subject: resolvedSubject,
@@ -270,7 +271,7 @@ async function send(request: Request, body: Dict) {
       send_lock_token: null,
       send_lock_expires_at: null,
       updated_at: sentTime.toISOString(),
-      ...(followUp ? {} : { sent_at: sentDate, status: "Sent", email_subject: resolvedSubject, pitch }),
+      ...(followUp ? {} : { sent_at: sentDate, status: "Submitted", email_subject: resolvedSubject, pitch }),
     };
     if (!record.follow_up_at) patch.follow_up_at = followUpDate;
     const saved = await db.from("outreach_records").update(patch).eq("id", id).eq("send_lock_token", lockToken);
