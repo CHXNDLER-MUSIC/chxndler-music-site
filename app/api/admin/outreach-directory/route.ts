@@ -18,7 +18,7 @@ async function gate() {
 export async function GET() {
   const denied = await gate(); if (denied) return denied;
   const db = getSupabaseAdmin();
-  const [contacts, playlists, songs, ideas, opportunities, links, pitchCatalog, pitchMatches, pitchTargets] = await Promise.all([
+  const [contacts, playlists, songs, ideas, opportunitiesResult, links, pitchCatalog, pitchMatches, pitchTargets] = await Promise.all([
     db.from("marketing_contacts").select("id,first_name,last_name,email,phone,venue,role_title,industry_category,categories,relationship,note,website_url,social_profiles,last_contacted_at").order("first_name").limit(5000),
     db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_artwork_url,follower_count,genres,moods,playlist_categories,submission_method,notes,curator_id,playlist_curators(id,submission_instructions)").order("playlist_name").limit(5000),
     db.from("songs").select("id,title,slug,is_released,release_date,meaning,genre,bpm").order("title").limit(2000),
@@ -29,6 +29,12 @@ export async function GET() {
     db.from("chx_pitch_matches").select("import_match_key,import_song_key,import_lead_key,thematic_score,match_label,why,rights_note,suggested_next_step,source_url,match_review_status").limit(10000),
     db.from("chx_pitch_opportunities").select("import_lead_key,organization,category,lead_type,submission_route,submission_url,source_url,researched_submission_status,cost_note,priority,risk_note,description,deadline,focus_tags,verification_status").limit(10000),
   ]);
+  // Some deployed databases may not have received the additive migration yet.
+  // Keep the worklist usable while that migration rolls out; last_contacted_at
+  // is optional for displaying existing opportunities.
+  const opportunities = opportunitiesResult.error?.code === "42703" && /last_contacted_at/i.test(opportunitiesResult.error.message)
+    ? await db.from("outreach_records").select("id,category,song_id,song_title,contact_id,playlist_id,sync_idea_id,target_name,playlist_name,platform,link,project_type,placement_type,opportunity_url,contact_name,organization,contact_email,email_subject,pitch,status,sent_at,sent_recipient_email,sent_email_subject,sent_email_body,sent_provider_message_id,follow_up_at,notes,created_at,updated_at,legacy_playlist_item_id,legacy_sync_opportunity_id").eq("record_type", "opportunity").order("updated_at", { ascending: false }).limit(10000)
+    : opportunitiesResult;
   const issue = [contacts.error, playlists.error, songs.error, ideas.error, opportunities.error, links.error].find(Boolean);
   if (issue) return fail(`Outreach data could not be loaded: ${issue.message}`, 503);
   const records = opportunities.data || [];
