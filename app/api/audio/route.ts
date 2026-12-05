@@ -7,12 +7,6 @@ import { getApiUser, isAdminUser } from "@/lib/apiAuth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Storage SDK paths are interpolated into a URL. Encode each object-key
-// segment so literal question marks (such as in song titles) are not parsed
-// as query separators by the storage endpoint.
-const encodeStoragePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
-
-
 export async function GET(request: Request) {
   const path = new URL(request.url).searchParams.get("path") || "";
   if (!path || path.length > 500 || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")) {
@@ -39,7 +33,10 @@ export async function GET(request: Request) {
   }
   const storage = db.storage.from("tracks");
   let actualPath = path;
-  let { data, error: signedError } = await storage.createSignedUrl(encodeStoragePath(actualPath), 60 * 60);
+  // Supabase Storage's SDK expects a raw object key and URL-encodes it
+  // internally. Pre-encoding here breaks signed URLs for names with spaces,
+  // parentheses, or other punctuation (including acoustic release uploads).
+  let { data, error: signedError } = await storage.createSignedUrl(actualPath, 60 * 60);
   if (signedError || !data?.signedUrl) {
     const variantOf = (value: string) => /[\s_-]*\(?acoustic\)?$/i.test(value) ? "acoustic" : /-instrumental$/i.test(value) ? "instrumental" : /-(full|full-version)$/i.test(value) ? "full" : "";
     const requestedVariant = variantOf(stem);
@@ -69,7 +66,7 @@ export async function GET(request: Request) {
     const resolved = await walk();
     if (resolved) {
       actualPath = resolved;
-      ({ data, error: signedError } = await storage.createSignedUrl(encodeStoragePath(actualPath), 60 * 60));
+      ({ data, error: signedError } = await storage.createSignedUrl(actualPath, 60 * 60));
     }
   }
   if (signedError || !data?.signedUrl) return NextResponse.json({ error: "Audio file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });

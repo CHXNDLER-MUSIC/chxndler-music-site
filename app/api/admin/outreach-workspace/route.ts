@@ -168,12 +168,13 @@ async function send(request: Request, body: Dict) {
   if (!record.song_id) return fail("Needs Info: assign a song before sending.");
 
   const [{ data: contact }, { data: song }] = await Promise.all([
-    record.contact_id ? db.from("marketing_contacts").select("id,first_name,last_name,email,venue,role_title,industry_category,categories,connection_status").eq("id", record.contact_id).maybeSingle() : Promise.resolve({ data: null }),
+    record.contact_id ? db.from("marketing_contacts").select("id,first_name,last_name,email,venue,role_title,industry_category,categories,connection_status,outreach_eligible").eq("id", record.contact_id).maybeSingle() : Promise.resolve({ data: null }),
     db.from("songs").select("id,title,slug,is_released,release_date").eq("id", record.song_id).maybeSingle(),
   ]);
   if (!contact) return fail("Needs Info: link an existing contact before sending.");
   if (!song) return fail("Needs Info: the assigned song could not be found.");
   if (contact.connection_status === "do_not_contact") return fail("This contact is marked do not contact.", 409);
+  if (contact.outreach_eligible === false) return fail("This contact is marked ineligible for outreach.", 409);
   if (isPlaylist && ![...(Array.isArray(contact.categories) ? contact.categories : []), contact.industry_category || ""].some(value => String(value).trim().toLowerCase() === "playlist")) return fail("Needs Info: the selected contact must be tagged Playlist.");
   const email = text(contact.email, 320);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Needs Info: add a valid email address to this contact.");
@@ -181,11 +182,13 @@ async function send(request: Request, body: Dict) {
   let playlist: Dict | null = null;
   if (isPlaylist && record.playlist_id) {
     const [playlistResult, linkResult] = await Promise.all([
-      db.from("playlists").select("id,playlist_name,platform,playlist_url").eq("id", record.playlist_id).maybeSingle(),
+      db.from("playlists").select("id,playlist_name,platform,playlist_url,accepts_unsolicited,availability_status").eq("id", record.playlist_id).maybeSingle(),
       db.from("playlist_contacts").select("playlist_id").eq("playlist_id", record.playlist_id).eq("contact_id", record.contact_id).maybeSingle(),
     ]);
     playlist = playlistResult.data;
     if (!playlist || !linkResult.data) return fail("Needs Info: link this playlist to the selected contact in Contacts.");
+    if (playlist.accepts_unsolicited === "no") return fail("This playlist is marked as not accepting unsolicited submissions.", 409);
+    if (["paused", "closed"].includes(playlist.availability_status || "")) return fail("This playlist is not accepting submissions right now.", 409);
   }
   const contactName = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
   const firstName = contactName.split(/\s+/)[0] || "there";
@@ -203,9 +206,13 @@ async function send(request: Request, body: Dict) {
     artist_name: "CHXNDLER",
     organization: text(contact.venue, 240),
     release_date_clause: song.release_date ? ` on ${song.release_date}` : "",
-    personalized_pitch: `I thought ${songTitle} could be a good fit for ${playlist?.playlist_name || "your curation"} and wanted to share it with you.`,
+    personalized_pitch: text(record.match_reason, 600)
+      ? `I thought ${songTitle} might be relevant to ${playlist?.playlist_name ? `your playlist, “${playlist.playlist_name},”` : "your curation"} because ${text(record.match_reason, 600)}.`
+      : playlist?.playlist_name
+        ? `I found your playlist, “${playlist.playlist_name},” and wanted to share ${songTitle} for your consideration.`
+        : `I wanted to share ${songTitle} for your consideration.`,
     private_invitation_url: "",
-    match_reason: text(record.notes, 600),
+    match_reason: text(record.match_reason, 600),
   };
   const interpolate = (value: string) => value.replace(/{{\s*([\w]+)\s*}}/g, (_match, key: string) => variables[key] ?? "");
   const savedPitch = text(body.pitch || record.pitch, 10000);
@@ -216,6 +223,7 @@ async function send(request: Request, body: Dict) {
     ? text(body.follow_up_subject || record.follow_up_subject, 500) || `Following up on ${songTitle}`
     : text(body.email_subject || record.email_subject, 500) || (template ? interpolate(template.subject || "") : `A song for ${targetName || contactName}`);
   if (!subject) return fail("Needs Info: add an email subject before sending.");
+  if (/\{\{\s*\w+\s*\}\}/.test(`${subject}\n${pitch}`)) return fail("Resolve all pitch template variables before sending.");
 
   // The conditional update atomically claims a target. A second click or
   // concurrent request cannot reach the provider while this claim is active.
@@ -236,6 +244,7 @@ async function send(request: Request, body: Dict) {
     const message = followUp ? interpolate(followUpMessage) : interpolate(pitch);
     const emailMessage = followUp ? message : composeOutreachMessage(message, firstName, songTitle, song.is_released !== false, song.release_date);
     const resolvedSubject = interpolate(subject);
+    if (/\{\{\s*\w+\s*\}\}/.test(`${resolvedSubject}\n${emailMessage}`)) return fail("Resolve all pitch template variables before sending.");
     const coverUrl = song.slug ? resolvePublicAsset(songCoverPath(song.slug, songTitle)) : "";
     const optOutUrl = `${publicSiteUrl()}/api/outreach/unsubscribe?token=${encodeURIComponent(createOptOutToken(record.contact_id))}`;
     const emailData = { recipientName: contactName || targetName || "friend", recipientFirstName: firstName, songTitle, coverUrl, invitationUrl: invitation.link, message: emailMessage, subject: resolvedSubject, previewText: song.is_released === false ? "A private invitation to hear my upcoming release." : "A private listening experience, prepared for you.", ctaText: "Open Your Private Invitation →", optOutUrl };

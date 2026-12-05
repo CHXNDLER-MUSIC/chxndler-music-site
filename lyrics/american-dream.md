@@ -1,53 +1,59 @@
-Oh, woah
-Oh, woah
-Oh, woah
+[What do you do?]
+[What do you do?]
+[What do you do?]
 
-You know you love me (Yo), 
-I know you care (Uh-huh)
-Just shout whenever (Yo), 
-and I'll be there (Uh-huh)
-You are my love (Yo), 
-you are my heart (Uh-huh)
-And we will never, ever, 
-ever be apart (Yo, uh-huh)
-Are we an item? (Yo) Girl, 
-quit playin' (Uh-huh)
-"We're just friends" (Yo), 
-what are you sayin'? (Uh-huh)
-Said, "There's another" (Yo), 
-and looked right in my eyes (Uh-huh)
-My first love broke my heart for the first time (Yo), 
-and I was like (Uh-huh)
+What do you do?
+I’m living the dream
+Gold in my pocket, blood on the scene
+They love you kid, you’re going far!
+Someday you’ll drive a nice car
 
-Baby, baby, baby, oh
-Like baby, baby, baby, no
-Like baby, baby, baby, oh
-I thought you'd always be mine, mine
-Baby, baby, baby, oh
-Like baby, baby, baby, no
-Like baby, baby, baby, oh
-I thought you'd always be mine, mine
+One day, I’ll give it a try
+As my life pass me by
+All I see, is everything I swore I’d never be
+The American Dream
+Kiss my ass
+The American Dream
+Kiss my ass
+The American Dream
+Kiss my ass
+The American Dream
+Kiss my ass
 
-Oh, for you, 
-I would've done whatever (Uh-huh)
-And I just can't believe we ain't together (Yo, uh-huh)
-And I wanna play it cool (Yo), 
-but I'm losin' you (Uh-huh)
-I'll buy you anything (Yo), 
-I'll buy you any ring (Uh-huh)
-And I'm in pieces (Yo), 
-baby, fix me (Uh-huh)
-And just shake me 'til you wake me from this bad dream (Yo, uh-huh)
-I'm goin' down (Yo), 
-down, down, down (Uh-huh)
-And I just can't believe my first love won't be around, 
-and I'm like
+Suit and tie, I can’t breathe
+I work seven days a week
+I sold my soul to the king
+No time to sleep, no time to dream
+Happy on paper, I cried in my car
+Now the ink begins to fade
+The face in the mirror ask who you are
+I don’t recognize my name
 
-Baby, baby, baby, oh
-Like baby, baby, baby, no
-Like baby, baby, baby, oh
-I thought you'd always be mine, mine
-Baby, baby, baby, oh
-Like baby, baby, baby, no
-Like baby, baby, baby, oh
-I thought you'd always be mine, mine
+One day, I’ll give it a try
+As my life pass me by
+All I see is everything I swore I’d never be
+The American Dream
+Kiss my ass
+The American Dream
+Kiss my ass
+
+Living the dream, living the lie
+Living the dream, watch me die
+Living the dream, living the lie
+Living the dream, watch me die
+
+One day, I’ll give it a try
+As my life pass me by
+All I see is everything I swore I’d never be
+The American Dream
+Kiss my ass
+The American Dream
+Kiss my ass
+The American Dream
+Kiss my ass
+The American Dream
+Kiss my ass
+One day, I’ll give it a try
+Kiss my ass
+The American Dream
+The American Dream

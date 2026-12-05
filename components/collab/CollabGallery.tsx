@@ -106,7 +106,6 @@ function CollabGalleryContent({
   const carouselRef = useRef<HTMLDivElement>(null);
   const pointerStartRef = useRef<number | null>(null);
   const draggedRef = useRef(false);
-  const initializedCarouselRef = useRef(false);
   const [requestProject, setRequestProject] = useState<string | null>(null);
   const [showOtherIdeaPicker, setShowOtherIdeaPicker] = useState(false);
   const [otherIdeaType, setOtherIdeaType] = useState<"Songwriting" | "Other" | "">("");
@@ -138,10 +137,8 @@ function CollabGalleryContent({
   const activeIndex = Math.max(0, items.findIndex(item => item.id === activeItemId));
   const activeItem = items[activeIndex] || null;
   const collaborationLabel = tab === "collabs"
-    ? `CHXNDLER × ${invitedArtistName.trim().toUpperCase() || "YOU"}`
-    : activeItem?.release.artist?.trim() && activeItem.release.artist.trim().toUpperCase() !== "CHXNDLER"
-      ? activeItem.release.artist.trim().toUpperCase()
-      : "";
+    ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}`
+    : activeItem?.release.artist?.trim().toUpperCase() || "CHXNDLER";
   const slideWidth = Math.min(viewportWidth * 0.78, 480);
   const carouselStep = slideWidth * 0.62;
   const carouselTrackPosition = items.length > 1 ? carouselPosition ?? items.length + activeIndex : 0;
@@ -158,11 +155,15 @@ function CollabGalleryContent({
     }
     if (!activeItemId || !items.some(item => item.id === activeItemId)) {
       const next = items[0];
-      if (initializedCarouselRef.current && next.audioUrl) audio.prepare(next.id, next.audioUrl, { title: next.release.title, artist: next.release.artist || "CHXNDLER", artwork: next.release.coverArt });
+      if (next.audioUrl) audio.prepare(next.id, next.audioUrl, { title: next.release.title, artist: next.release.artist || "CHXNDLER", artwork: next.release.coverArt });
       setActiveItemId(next.id);
       setCarouselPosition(items.length);
+    } else {
+      const active = items.find(item => item.id === activeItemId);
+      if (active?.audioUrl && audio.activeId !== active.id && audio.activeId !== `${active.id}:acoustic`) {
+        audio.prepare(active.id, active.audioUrl, { title: active.release.title, artist: active.release.artist || "CHXNDLER", artwork: active.release.coverArt });
+      }
     }
-    initializedCarouselRef.current = true;
   }, [items, activeItemId, audio]);
   const videoSongs = useMemo(() => {
     const catalog = [...artistReleases, ...unreleasedSongs]
@@ -184,18 +185,20 @@ function CollabGalleryContent({
     if (release) setSelected({ id: `invite:${release.slug}`, from: "collabs", release, audioUrl: release.audioUrl });
   }, [invitedSongSlug, artistReleases, unreleasedSongs]);
 
-  useEffect(() => {
-    if (!selected) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setSelected(null);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, audio]);
-
   const openItem = (item: SelectedItem) => {
+    // Start the song first while Safari still considers the cover click a
+    // direct user gesture. Web Audio UI sounds can otherwise consume the
+    // activation before HTMLMediaElement.play() is requested.
+    if (item.audioUrl) {
+      const acoustic = audio.activeId === `${item.id}:acoustic`;
+      const id = acoustic ? `${item.id}:acoustic` : item.id;
+      const src = acoustic ? `/api/audio?path=${encodeURIComponent(`${item.release.slug}-acoustic.mp3`)}` : item.audioUrl;
+      audio.play(id, src, {
+        title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title,
+        artist: item.release.artist || "CHXNDLER",
+        artwork: item.release.coverArt,
+      });
+    }
     playCoverOpenSound();
     setActiveItemId(item.id);
     setSelected(item);
@@ -291,7 +294,7 @@ function CollabGalleryContent({
         <section className="collab-discovery" aria-label={`${TAB_LABELS[tab]} song collection`}>
           {galleryMode === "carousel" ? <>
             <div className="collab-carousel-shell">
-              {items.length > 1 && <button type="button" className="collab-arrow collab-arrow-left" onClick={() => moveCarousel(-1)} aria-label="Previous song">‹</button>}
+              {items.length > 1 && <button type="button" className="collab-arrow collab-arrow-left" onClick={() => { playCollabClickSound(); moveCarousel(-1); }} aria-label="Previous song">‹</button>}
               <div
                 className="collab-carousel-viewport" ref={carouselRef} tabIndex={0} aria-label="Song carousel. Use left and right arrow keys to change songs."
                 onKeyDown={event => { if (event.key === "ArrowLeft") { event.preventDefault(); moveCarousel(-1); } else if (event.key === "ArrowRight") { event.preventDefault(); moveCarousel(1); } }}
@@ -311,14 +314,14 @@ function CollabGalleryContent({
                     const distance = Math.abs(virtualIndex - carouselTrackPosition);
                     const image = item.release.coverArt || placeholderCover(item.release.title);
                     return <article key={`${virtualIndex}-${item.id}`} className={`collab-carousel-slide${isActive ? " is-active" : ""}`} style={{ width: `${slideWidth}px`, marginRight: `${-slideWidth * .38}px`, zIndex: 20 - distance, opacity: 1, filter: `brightness(${distance === 0 ? 1 : distance === 1 ? .76 : .62})`, transform: `scale(${distance === 0 ? 1 : distance === 1 ? .87 : .76})` }}>
-                      <button type="button" className="collab-artwork-open" onClick={() => { if (draggedRef.current) return; if (!isActive) { focusItem(item); return; } openItem(item); }} aria-label={isActive ? `Explore ${item.release.title}` : `Show ${item.release.title}`}>
+                      <button type="button" className="collab-artwork-open" onClick={() => { if (draggedRef.current) return; if (!isActive) { focusItem(item); return; } openItem(item); }} aria-label={isActive ? `Open details for ${item.release.title}` : `Show ${item.release.title}`}>
                         <img src={image} alt={`${item.release.title} cover artwork`} loading={distance <= 1 ? "eager" : "lazy"} fetchPriority={distance === 0 ? "high" : "auto"} onError={event => { const img = event.currentTarget; if (item.release.cardArt && img.dataset.cardFallback !== "true") { img.dataset.cardFallback = "true"; img.src = item.release.cardArt; } else if (img.dataset.genericFallback !== "true") { img.dataset.genericFallback = "true"; img.src = "/covers/CHXNDLER.webp"; } else { img.onerror = null; img.src = placeholderCover(item.release.title); } }} />
                       </button>
                     </article>;
                   }) : items.map((item, index) => <article key={item.id} className={`collab-carousel-slide${index === activeIndex ? " is-active" : ""}`} style={{ width: `${slideWidth}px`, marginRight: `${-slideWidth * .38}px`, filter: index === activeIndex ? "brightness(1)" : "brightness(.76)", opacity: 1, transform: `scale(${index === activeIndex ? 1 : .87})` }}><button type="button" className="collab-artwork-open" onClick={() => openItem(item)} aria-label={`Explore ${item.release.title}`}><img src={item.release.coverArt || placeholderCover(item.release.title)} alt={`${item.release.title} cover artwork`} /></button></article>)}
                 </div>
               </div>
-              {items.length > 1 && <button type="button" className="collab-arrow collab-arrow-right" onClick={() => moveCarousel(1)} aria-label="Next song">›</button>}
+              {items.length > 1 && <button type="button" className="collab-arrow collab-arrow-right" onClick={() => { playCollabClickSound(); moveCarousel(1); }} aria-label="Next song">›</button>}
             </div>
             <p className="collab-carousel-count">{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</p>
             {activeItem && <div className="collab-song-info" key={activeItem.id}>
@@ -329,7 +332,7 @@ function CollabGalleryContent({
                 <button type="button" onClick={() => toggleMainPlayback(activeItem)} aria-label={audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Pause song" : "Play song"}>{audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Ⅱ" : "▶"}</button>
                 <span>{formatTime(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? audio.currentTime : 0)}</span>
                 <input aria-label="Song playback position" type="range" min="0" max={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.max(1, audio.duration) : 1} value={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.min(audio.currentTime, Math.max(1, audio.duration)) : 0} onChange={event => { if (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) audio.seek(Number(event.target.value)); }} style={{ background: `linear-gradient(to right,#ff3ea5 ${audio.duration > 0 && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? (audio.currentTime / audio.duration) * 100 : 0}%,rgba(255,255,255,.28) 0)`, backgroundSize: "100% 5px", backgroundRepeat: "no-repeat", backgroundPosition: "center" }} />
-                <span>{formatTime(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? audio.duration : 0)}</span>
+                <span>{(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) && audio.duration > 0 ? formatTime(audio.duration) : "--:--"}</span>
               </div>}
             </div>}
           </> : <>
@@ -358,11 +361,12 @@ function CollabGalleryContent({
           kind={TAB_LABELS[selected.from]}
           accent="#ff3ea5"
           maxWidthClassName="max-w-[76rem]"
+          mobileFullScreen
           background={modalBackground}
           header={
-            <div className="pr-[3rem] -mt-[0.25rem] sm:-mt-[0.5rem] min-h-[2.5rem] flex items-center">
+            <div className="sticky top-0 z-30 flex min-h-[3rem] items-center bg-[#101014]/95 px-4 pb-2 backdrop-blur-md max-[900px]:flex min-[901px]:hidden" style={{ paddingTop: "max(.75rem, env(safe-area-inset-top))" }}>
               <button type="button" onClick={() => { playCollabClickSound(); closeDetail(); }} className="collab-back">
-                <span aria-hidden="true">←</span> Back to {TAB_LABELS[selected.from]}
+                <span aria-hidden="true">←</span> Back to Open for Collab
               </button>
             </div>
           }
@@ -380,9 +384,11 @@ function CollabGalleryContent({
             showCollabRequest={selected.from === "collabs"}
             showStreamingLinks={selected.release.isReleased === true}
             showSubjectToChangeNote={selected.from === "collabs"}
+            listeningRoom
+            artistLine={selected.from === "collabs" ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}` : selected.release.artist?.trim() || "CHXNDLER"}
             acousticAudioSrc={ACOUSTIC_SONG_SLUGS.has(selected.release.slug) ? `/api/audio?path=${encodeURIComponent(`${selected.release.slug}-acoustic.mp3`)}` : null}
             acousticCoverSrc={ACOUSTIC_SONG_SLUGS.has(selected.release.slug) ? songCoverPath(`${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
-            invitedName={invitedArtistName || invitedDisplayName}
+            invitedName={invitedArtistName || invitedDisplayName || "YOU"}
             invitedEmail={invitedEmail}
           />
         </MediaViewerModal>
@@ -424,6 +430,11 @@ function CollabGalleryContent({
         .collab-discovery{max-width:1600px;margin:0 auto}.collab-carousel-shell{position:relative;margin:0 auto;max-width:1100px;padding:0 1rem}.collab-carousel-viewport{position:relative;overflow:hidden;width:100%;outline:none;touch-action:pan-y;user-select:none}.collab-carousel-viewport:focus-visible{outline:1px solid rgba(255,62,165,.45);outline-offset:5px}.collab-carousel-track{display:flex;align-items:center;transition:transform .48s cubic-bezier(.22,.7,.2,1);will-change:transform;padding:1.25rem 0}.collab-carousel-slide{position:relative;flex:0 0 auto;aspect-ratio:1;transition:transform .48s cubic-bezier(.22,.7,.2,1),opacity .35s ease}.collab-carousel-slide.is-active{z-index:2}.collab-artwork-open{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;border:0;border-radius:3px;background:#111;cursor:pointer}.collab-artwork-open img{display:block;width:100%;height:100%;object-fit:contain}.collab-artwork-play{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:3.3rem;height:3.3rem;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.42);border-radius:50%;background:rgba(8,8,11,.58);color:white;font-size:1.1rem;backdrop-filter:blur(8px);cursor:pointer;opacity:.86;transition:opacity .2s,background .2s}.collab-artwork-play:hover{opacity:1;background:rgba(8,8,11,.8)}.collab-arrow{position:absolute;z-index:4;top:50%;display:grid;place-items:center;width:2.7rem;height:2.7rem;transform:translateY(-50%);border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(8,8,11,.75);color:white;font-size:2rem;line-height:1;cursor:pointer}.collab-arrow-left{left:-.2rem}.collab-arrow-right{right:-.2rem}.collab-carousel-count{margin:.25rem auto 0;text-align:center;color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-song-info{max-width:42rem;margin:.15rem auto 0;padding:0 1rem;text-align:center}.collab-song-artist{margin:0 0 .35rem;color:#ff77bb;font-size:.68rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase}.collab-song-info h1{margin:0;font-size:clamp(1.55rem,4vw,2.5rem);font-weight:900;letter-spacing:-.035em;line-height:1.1}.collab-song-description{max-width:34rem;margin:.55rem auto 0;color:rgba(255,255,255,.64);font-size:.9rem;line-height:1.5}.collab-mini-player{display:flex;align-items:center;gap:.65rem;max-width:29rem;margin:1rem auto 0;color:rgba(255,255,255,.65);font-size:.7rem;font-variant-numeric:tabular-nums}.collab-mini-player>button{display:grid;place-items:center;width:2.25rem;height:2.25rem;flex:0 0 auto;border:0;border-radius:50%;background:#ff3ea5;color:#09090c;font-size:.9rem;font-weight:900;cursor:pointer}.collab-mini-player input{flex:1;min-width:0;height:3px;accent-color:#ff3ea5;cursor:pointer}.collab-song-actions{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem}.collab-explore{border:0;border-radius:999px;background:#ff3ea5;padding:.75rem 1.2rem;color:#09090c;font-size:.72rem;font-weight:900;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}.collab-song-count{color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-view-toggle,.collab-grid-tools button{display:grid;place-items:center;width:2rem;height:2rem;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:transparent;color:rgba(255,255,255,.65);font-size:1rem;cursor:pointer}.collab-grid-tools{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;max-width:1600px;margin:0 auto .65rem;color:rgba(255,255,255,.45);font-size:.65rem;font-variant-numeric:tabular-nums}.collab-grid .collab-cover img{height:100%;object-fit:contain}.collab-grid .collab-cover{aspect-ratio:1}
         .collab-carousel-shell{width:min(100%,1100px)}
         .collab-carousel-slide{transition:transform .48s cubic-bezier(.22,.7,.2,1),filter .25s ease}
+        .collab-mini-player>button{width:2.75rem;height:2.75rem}
+        .collab-mini-player input{height:28px;touch-action:pan-x}
+        .collab-song-actions{margin-top:.6rem}
+        .collab-explore{min-height:2.75rem;border:1px solid rgba(255,62,165,.42);background:rgba(255,62,165,.1);padding:.65rem 1.2rem;color:#ff9dce;transition:background .2s,border-color .2s,color .2s}
+        .collab-explore:hover{border-color:#ff3ea5;background:rgba(255,62,165,.18);color:#fff}
         .collab-carousel-slide:hover{z-index:30!important;filter:brightness(1.08)!important;transform:translateY(-4px) scale(1.02)!important}
         .collab-artwork-open{transition:box-shadow .25s ease,filter .25s ease}
         .collab-artwork-open:hover{box-shadow:0 0 2rem rgba(255,62,165,.24);filter:brightness(1.06)}

@@ -1,23 +1,16 @@
-I think I know you
-From somewhere else
-Or maybe I just
-Know the feeling
-
 Three in the morning
-Wrong side of town
-You were in the elevator
-Going up, I was coming down
-
+Other side of town
+You were in the elevator going up
+I was coming down
 You said, "Come with me"
 Like we'd done this before
-Now there's somebody in a fur coat
-Passed out on the floor
+I was ready to leave
+Till you held the door
 
-I lost my jacket
-You lost your phone
-Everybody's acting
-Like they've always known
-
+You put your hands around my waist
+But I kinda like it that way
+Now I’m halfway to heaven
+And I don't even know your name
 And I don't know
 What happens next
 But you look at me
@@ -32,8 +25,10 @@ When the feeling takes hold
 We can disappear
 For a minute or so
 
-*(Like this... like this...)*
-*(A little... a little...)*
+Like this... like this...
+Like this... like this...
+
+[YOUR VERSE]
 
 And I don't know
 What happens next
@@ -57,7 +52,6 @@ You said something
 I couldn't hear
 So I moved closer
 And you disappeared
-
 There you are.
 
 I like it like this

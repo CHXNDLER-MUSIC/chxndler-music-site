@@ -25,7 +25,7 @@ function TabIcon({ name }: { name: IconName }) {
     finance: <><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 15h2m6 0h2"/></>,
     more: <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
   };
-  return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="admin-tab-icon h-5 w-5 shrink-0">{paths[name]}</svg>;
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="admin-tab-icon h-6 w-6 shrink-0">{paths[name]}</svg>;
 }
 
 export default function AdminTabs() {
@@ -74,13 +74,13 @@ export default function AdminTabs() {
       <button type="button" aria-label="Open admin tabs" aria-expanded={moreOpen} aria-haspopup="menu" onClick={() => setMoreOpen(value => !value)} className="admin-menu-trigger flex h-16 w-16 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fd52af]">
         <svg aria-hidden="true" viewBox="0 0 28 28" width="44" height="44" fill="none" stroke="#fd52af" strokeWidth="2.8" strokeLinecap="round" className="drop-shadow-[0_0_5px_rgba(253,82,175,1)] drop-shadow-[0_0_14px_rgba(253,82,175,.9)]"><path d="M3 6h22M3 14h22M3 22h22"/></svg>
       </button>
-      {moreOpen && <div role="menu" className="absolute right-0 top-full z-30 mt-2 max-h-[calc(100dvh-6rem)] min-w-52 overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-[#15151b] p-1.5 shadow-2xl">{[...primary, ...more].map(([id, label, icon]) => <button key={id} type="button" role="menuitem" aria-current={tab === id ? "page" : undefined} data-tab={id} onClick={() => choose(id)} className={`admin-menu-item ${tab === id ? "is-active" : ""}`}><TabIcon name={icon}/><span>{label}</span></button>)}</div>}
+      {moreOpen && <div role="menu" className="absolute right-0 top-full z-30 mt-2 max-h-[calc(100dvh-6rem)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-[#15151b] p-2 shadow-2xl">{[...primary, ...more].map(([id, label, icon]) => <button key={id} type="button" role="menuitem" aria-current={tab === id ? "page" : undefined} data-tab={id} onClick={() => choose(id)} className={`admin-menu-item ${tab === id ? "is-active" : ""}`}><TabIcon name={icon}/><span>{label}</span></button>)}</div>}
       </nav>
     </div>
     {tab === "overview" ? <OverviewTab /> : tab === "songs" ? <SongTracker /> : tab === "content" ? <ContentTab /> : tab === "tasks" ? <TasksTab /> : tab === "outreach" ? <OutreachWorkspace initialSection={outreachSection} onSectionChange={section => { setOutreachSection(section); const params = new URLSearchParams(window.location.search); params.set("view", "outreach"); params.set("section", section); window.history.pushState(null, "", `${window.location.pathname}?${params.toString()}`); }} initialSongId={outreachSongId} requestId={outreachRequestId} /> : <FinanceTab />}
     <style jsx>{`
       .admin-tab-icon{width:1.25rem;height:1.25rem;flex:none}
-      .admin-menu-item{display:flex;align-items:center;gap:.65rem;width:100%;border:0;border-radius:.6rem;background:transparent;padding:.75rem .8rem;text-align:left;color:rgba(255,255,255,.72);font-size:1rem;line-height:1.4}
+      .admin-menu-item{display:flex;align-items:center;gap:.8rem;width:100%;border:0;border-radius:.7rem;background:transparent;padding:.95rem 1rem;text-align:left;color:rgba(255,255,255,.72);font-size:1.2rem;line-height:1.35}
       .admin-menu-item[data-tab="overview"]{--tab-accent:#59c9ff}.admin-menu-item[data-tab="songs"]{--tab-accent:#fd52af}.admin-menu-item[data-tab="content"]{--tab-accent:#a78bfa}.admin-menu-item[data-tab="outreach"]{--tab-accent:#ffc857}.admin-menu-item[data-tab="tasks"]{--tab-accent:#68d7b0}.admin-menu-item[data-tab="finance"]{--tab-accent:#82aaff}
       .admin-menu-item:hover,.admin-menu-item.is-active{color:var(--tab-accent);background:color-mix(in srgb,var(--tab-accent) 10%,#15151b)}
     `}</style>

@@ -5,6 +5,19 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 export const COLLAB_ACCESS_COOKIE = "chxndler_collab_session";
 export const collabSessionMaxAge = 60 * 60 * 24 * 7;
 
+export type CollabInviteSession = {
+  id: string;
+  display_name: string;
+  artist_name: string;
+  email: string;
+  song_id: string | null;
+  agreement_type: string | null;
+  scope: "song" | "catalog" | "video";
+  source: "invite" | "authorized_person";
+  expires_at?: string | null;
+  revoked_at?: string | null;
+};
+
 function signature(payload: string) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) throw new Error("Collaboration session signing key is not configured.");
@@ -36,7 +49,7 @@ function parseSession(token?: string) {
   } catch { return null; }
 }
 
-export async function getCollabInviteSession() {
+export async function getCollabInviteSession(): Promise<CollabInviteSession | null> {
   const jar = await cookies();
   const session = parseSession(jar.get(COLLAB_ACCESS_COOKIE)?.value);
   if (!session) return null;
@@ -48,16 +61,10 @@ export async function getCollabInviteSession() {
   if (!session.inviteId) return null;
   const db = getSupabaseAdmin();
   let result = await db.from("collaboration_invites")
-    .select("id,display_name,artist_name,first_name,last_name,song_id,invite_scope,invitee_email,agreement_type,revoked_at,expires_at")
+    .select("id,display_name,artist_name,song_id,invite_scope,invitee_email,agreement_type,revoked_at,expires_at")
     .eq("id", session.inviteId).is("revoked_at", null)
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).maybeSingle();
   if (result.error?.code === "42703" && /artist_name/i.test(result.error.message)) {
-    result = await db.from("collaboration_invites")
-      .select("id,display_name,first_name,last_name,song_id,invite_scope,invitee_email,agreement_type,revoked_at,expires_at")
-      .eq("id", session.inviteId).is("revoked_at", null)
-      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).maybeSingle();
-  }
-  if (result.error?.code === "42703" && /first_name|last_name/i.test(result.error.message)) {
     result = await db.from("collaboration_invites")
       .select("id,display_name,song_id,invite_scope,invitee_email,agreement_type,revoked_at,expires_at")
       .eq("id", session.inviteId).is("revoked_at", null)
@@ -71,7 +78,7 @@ export async function getCollabInviteSession() {
     const profile = await db.from("collaborator_artist_profiles").select("artist_name").eq("email_key", email).maybeSingle();
     if (!profile.error && typeof profile.data?.artist_name === "string") artistName = profile.data.artist_name.trim();
   }
-  if (!artistName && !email) {
+  if (!artistName) {
     const inviteContact = await db.from("collaboration_invites").select("contact_id").eq("id", session.inviteId).maybeSingle();
     const contact = inviteContact.data?.contact_id
       ? await db.from("marketing_contacts").select("email").eq("id", inviteContact.data.contact_id).maybeSingle()
@@ -84,11 +91,15 @@ export async function getCollabInviteSession() {
   }
   if (!artistName) {
     const candidate = typeof invite.display_name === "string" ? invite.display_name.trim() : "";
-    const normalizedCandidate = candidate.toLocaleLowerCase("en-US").replace(/\s+/g, " ");
-    const legalNames = [invite.first_name, invite.last_name, [invite.first_name, invite.last_name].filter(Boolean).join(" ")]
-      .filter((value): value is string => typeof value === "string" && Boolean(value.trim()))
-      .map(value => value.trim().toLocaleLowerCase("en-US").replace(/\s+/g, " "));
-    if (candidate && !candidate.includes("@") && !/creative|legacy/i.test(candidate) && !legalNames.includes(normalizedCandidate)) artistName = candidate;
+    if (candidate && !candidate.includes("@") && !/creative|legacy/i.test(candidate)) artistName = candidate;
   }
-  return { ...invite, artist_name: artistName, scope: invite.invite_scope || (invite.song_id ? "song" : "catalog"), email, source: "invite" as const };
+  const scope = invite.invite_scope === "song" || invite.invite_scope === "video" || invite.invite_scope === "catalog"
+    ? invite.invite_scope
+    : invite.song_id ? "song" : "catalog";
+  return {
+    id: String(invite.id), display_name: String(invite.display_name || ""), artist_name: artistName,
+    email, song_id: typeof invite.song_id === "string" ? invite.song_id : null,
+    agreement_type: typeof invite.agreement_type === "string" ? invite.agreement_type : null,
+    scope, source: "invite", expires_at: invite.expires_at || null, revoked_at: invite.revoked_at || null,
+  };
 }

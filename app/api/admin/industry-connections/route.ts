@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
 const allowedStatuses = ["not_contacted", "connected", "follow_up", "active", "do_not_contact"];
-const allowedFields = ["first_name", "last_name", "email", "phone", "venue", "note", "industry_category", "categories", "role_title", "website_url", "social_profiles", "relationship", "referred_by", "connection_status", "last_contacted_at", "follow_up_at", "site_profile_status"] as const;
+const allowedFields = ["first_name", "last_name", "display_name", "email", "phone", "venue", "note", "industry_category", "categories", "role_title", "contact_type", "website_url", "social_profiles", "relationship", "referred_by", "source_url", "verified_at", "outreach_eligible", "connection_status", "last_contacted_at", "follow_up_at", "site_profile_status"] as const;
 const clean = (value: unknown, limit = 300) => typeof value === "string" ? value.trim().slice(0, limit) || null : null;
 
 async function authorize() {
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   const pageSize = 50;
   const contacts: Record<string, unknown>[] = [];
   for (let from = 0; ; from += pageSize) {
-    let builder = db.from("marketing_contacts").select("id,first_name,last_name,email,phone,venue,note,industry_category,categories,role_title,website_url,social_profiles,relationship,referred_by,connection_status,last_contacted_at,follow_up_at,site_profile_status,created_at,updated_at").order("first_name", { ascending: true }).order("id", { ascending: true }).range(from, from + pageSize - 1);
+    let builder = db.from("marketing_contacts").select("id,first_name,last_name,display_name,email,phone,venue,note,industry_category,categories,role_title,contact_type,website_url,social_profiles,relationship,referred_by,source_url,verified_at,outreach_eligible,connection_status,last_contacted_at,follow_up_at,site_profile_status,created_at,updated_at").order("first_name", { ascending: true }).order("id", { ascending: true }).range(from, from + pageSize - 1);
     if (query) builder = builder.or(`first_name.ilike.%${query}%,last_name.ilike.%${query}%,email.ilike.%${query}%,phone.ilike.%${query}%,venue.ilike.%${query}%,industry_category.ilike.%${query}%,relationship.ilike.%${query}%,referred_by.ilike.%${query}%`);
     const { data, error } = await builder;
     if (error) return NextResponse.json({ error: "Unable to load industry connections. Apply the contacts migrations first." }, { status: 500 });
@@ -44,7 +44,8 @@ export async function POST(request: Request) {
     email: clean(body.email, 320), phone: clean(body.phone, 60), venue: clean(body.venue, 500),
     note: clean(body.note, 5000), industry_category: clean(body.industry_category, 120) || "Other",
     categories: Array.isArray(body.categories) ? [...new Set(body.categories.filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim()).filter(Boolean))].slice(0, 30) : [clean(body.industry_category, 120) || "Other"],
-    role_title: clean(body.role_title, 240), website_url: clean(body.website_url, 1000), social_profiles: body.social_profiles && typeof body.social_profiles === "object" && !Array.isArray(body.social_profiles) ? body.social_profiles : {},
+    display_name: clean(body.display_name, 240), role_title: clean(body.role_title, 240), contact_type: clean(body.contact_type, 120), website_url: clean(body.website_url, 1000), social_profiles: body.social_profiles && typeof body.social_profiles === "object" && !Array.isArray(body.social_profiles) ? body.social_profiles : {},
+    source_url: clean(body.source_url, 1000), verified_at: body.verified_at || null, outreach_eligible: body.outreach_eligible !== false,
     relationship: clean(body.relationship, 500), referred_by: clean(body.referred_by, 300),
     connection_status: allowedStatuses.includes(body.connection_status) ? body.connection_status : "not_contacted",
     follow_up_at: followUp,
@@ -83,6 +84,13 @@ export async function PATCH(request: Request) {
     } else if (field === "site_profile_status") {
       if (!["unknown", "has_profile", "no_profile"].includes(body[field])) return NextResponse.json({ error: "Invalid site profile status." }, { status: 400 });
       update[field] = body[field];
+    } else if (field === "outreach_eligible") {
+      if (typeof body[field] !== "boolean") return NextResponse.json({ error: "Outreach eligibility must be true or false." }, { status: 400 });
+      update[field] = body[field];
+    } else if (field === "verified_at") {
+      const value = body[field];
+      if (value !== null && value !== "" && (typeof value !== "string" || Number.isNaN(Date.parse(value)))) return NextResponse.json({ error: "Invalid verification date." }, { status: 400 });
+      update[field] = value ? new Date(value).toISOString() : null;
     } else if (field === "last_contacted_at" || field === "follow_up_at") {
       const value = body[field];
       if (value !== null && value !== "" && (typeof value !== "string" || Number.isNaN(Date.parse(value)))) return NextResponse.json({ error: "Invalid date." }, { status: 400 });

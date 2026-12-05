@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle, Clapperboard, Cloud, Lightbulb, Rocket } from "lucide-react";
 import SongPractice from "@/components/admin/SongPractice";
@@ -8,6 +8,7 @@ import SongContent from "@/components/admin/SongContent";
 import OutreachWorkspace from "@/components/admin/OutreachWorkspace";
 import SongWorkspaceOverview from "@/components/admin/SongWorkspaceOverview";
 import MusicVideoWorkspace from "@/components/admin/MusicVideoWorkspace";
+import SongDetailsEditor from "@/components/admin/SongDetailsEditor";
 import { type PostReleaseKey, type PostReleaseState } from "@/components/admin/PostReleaseIconRow";
 import { songProductionLabel } from "@/lib/songWorkflow";
 
@@ -28,8 +29,10 @@ type MusicVideoProject = {
 };
 type Profile = {
   song: SongProfile; postRelease: PostReleaseState; meaning: string; lyricUrl: string; coverUrl: string;
+  recordingDetails: Array<{ recording_key: string; song_details: Record<string, any>; profile?: Record<string, any>; subgenres?: string[]; similar_artists?: string[]; moods?: string[]; lyrical_themes?: string[]; production_style?: string | null; energy_level?: string | null; vocal_characteristics?: string[]; listening_occasions?: string[] }>;
+  compositionDetails: Record<string, any>;
   musicVideo: MusicVideoProject | null;
-  requests: Array<{ id: string; status: string; submitted_at: string; contribution_type: string; artist_name: string; message: string | null }>;
+  requests: Array<{ id: string; status: string; submitted_at: string; contribution_type: string; artist_name: string; message: string | null; agreement_status?: string; agreement_terms?: Record<string, any> }>;
 };
 type Tab = "Overview" | "Practice" | "Content" | "Outreach";
 
@@ -62,22 +65,15 @@ function musicVideoStages(project: MusicVideoProject) {
 export default function SongWorkspace({ id, embedded = false, onBack }: { id: string; embedded?: boolean; onBack?: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [lyrics, setLyrics] = useState("");
-  const [meaning, setMeaning] = useState("");
-  const [linkValues, setLinkValues] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<Tab>("Overview");
   const [showMusicVideoProject, setShowMusicVideoProject] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [workspaceProgress, setWorkspaceProgress] = useState({ production: 0, productionTotal: 4, assets: 0, assetsTotal: 6, nextAsset: null as string | null });
   const updateWorkspaceProgress = useCallback((progress: { production: number; productionTotal: number; assets: number; assetsTotal: number; nextAsset: string | null }) => {
     setWorkspaceProgress(current => current.production === progress.production && current.productionTotal === progress.productionTotal && current.assets === progress.assets && current.assetsTotal === progress.assetsTotal && current.nextAsset === progress.nextAsset ? current : progress);
   }, []);
-  const [editingReleaseDate, setEditingReleaseDate] = useState(false);
-  const [releaseDateDraft, setReleaseDateDraft] = useState("");
-  const [catalogReleaseDate, setCatalogReleaseDate] = useState("");
-  const [savingReleaseDate, setSavingReleaseDate] = useState(false);
 
   async function load(): Promise<Profile | null> {
     setLoading(true); setProfile(null); setError("");
@@ -85,9 +81,6 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     const data = await response.json();
     if (!response.ok) { setError(data.error || "Unable to load song workspace."); setLoading(false); return null; }
     setProfile(data);
-    setMeaning(data.meaning || "");
-    setCatalogReleaseDate(data.song.release_date || "");
-    setLinkValues(Object.fromEntries(links.map(([label, key]) => [key, data.song[key] || ""])));
     setLoading(false);
     try {
       const lyricsResponse = await fetch(data.lyricUrl, { cache: "no-store" });
@@ -121,42 +114,13 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     }
   }
 
-  async function saveCatalog(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaved(false); setError("");
-    const form = new FormData(event.currentTarget);
-    const body: Record<string, unknown> = { songId: id };
-    for (const key of ["meaning", "category", "genre", "sub_genre", "sub_genre_2", "musical_key"]) body[key] = String(form.get(key) || "");
-    body.bpm = String(form.get("bpm") || "") ? Number(form.get("bpm")) : null;
-    body.release_date = String(form.get("release_date") || "") || null;
-    const response = await fetch("/api/admin/song-profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const result = await response.json();
-    if (!response.ok) { setError(result.error || "Unable to save song details."); return; }
-    setProfile(current => current ? { ...current, song: { ...current.song, ...body, metadata_provenance: Object.fromEntries(Object.entries(current.song.metadata_provenance || {}).filter(([key]) => !(key in body))) } as SongProfile, meaning: String(body.meaning || "") } : current);
-    setCatalogReleaseDate(String(body.release_date || ""));
-    setMeaning(String(body.meaning || "")); setSaved(true);
-  }
-
-  async function saveReleaseDate() {
-    setSavingReleaseDate(true); setError("");
-    try {
-      const response = await fetch("/api/admin/song-profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id, release_date: releaseDateDraft || null }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Unable to save release date.");
-      setProfile(current => current ? { ...current, song: { ...current.song, release_date: releaseDateDraft || null, metadata_provenance: Object.fromEntries(Object.entries(current.song.metadata_provenance || {}).filter(([key]) => key !== "release_date")) } } : current);
-      setCatalogReleaseDate(releaseDateDraft);
-      setEditingReleaseDate(false);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save release date.");
-    } finally {
-      setSavingReleaseDate(false);
-    }
-  }
-
   async function savePracticeSetup(values: { bpm: number | null; musical_key: string; capo_fret: number | null; chord_shape: string }) {
-    const response = await fetch("/api/admin/song-profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id, ...values }) });
+    const primary = profile?.recordingDetails.find(row => row.recording_key === "primary");
+    const currentDetails = primary?.song_details || {};
+    const response = await fetch("/api/admin/song-profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id, ...values, recordingKey: "primary", details: { ...currentDetails, music: { ...(currentDetails.music || {}), bpm: values.bpm, musical_key: values.musical_key } } }) });
     const data = await response.json();
     if (!response.ok) { setError(data.error || "Unable to save song setup."); return false; }
-    setProfile(current => current ? { ...current, song: { ...current.song, ...values } } : current);
+    setProfile(current => current ? { ...current, song: { ...current.song, ...values }, recordingDetails: [...current.recordingDetails.filter(row => row.recording_key !== "primary"), { recording_key: "primary", song_details: { ...currentDetails, music: { ...(currentDetails.music || {}), bpm: values.bpm, musical_key: values.musical_key } } }] } : current);
     return true;
   }
 
@@ -186,12 +150,13 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     setError("");
   }
 
-  async function saveLinks() {
-    const response = await fetch("/api/admin/song-profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id, links: linkValues }) });
-    const data = await response.json();
-    if (!response.ok) { setError(data.error || "Unable to save streaming links."); return; }
-    setProfile(current => current ? { ...current, song: { ...current.song, ...linkValues } as SongProfile } : current);
-    setSaved(true);
+  async function saveComprehensiveSongDetails(payload: Record<string, any>) {
+    setError("");
+    const songFields = payload.song || {};
+    const response = await fetch("/api/admin/song-profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: id, recordingKey: payload.recordingKey, details: payload.details, compositionDetails: payload.compositionDetails, ...songFields, links: Object.fromEntries(links.map(([, key]) => [key, songFields[key] || ""])) }) });
+    const result = await response.json();
+    if (!response.ok) { setError(result.error || "Unable to save Song Details. Your edits are still here."); throw new Error(result.error || "Unable to save Song Details. Your edits are still here."); }
+    setProfile(current => current ? { ...current, song: { ...current.song, ...songFields }, recordingDetails: [...(current.recordingDetails || []).filter(row => row.recording_key !== payload.recordingKey), { recording_key: payload.recordingKey || "primary", song_details: payload.details }], compositionDetails: payload.compositionDetails } : current);
   }
 
   async function createVideo(destination: Tab = "Content") {
@@ -213,6 +178,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
   if (!profile) return <main className={`${embedded ? "min-h-full" : "min-h-screen"} bg-[#0b0b0f] p-6 text-sm text-rose-200`}>{error || "Song unavailable."}</main>;
 
   const song = profile.song;
+  const releaseStatus = song.is_released ? "Released" : song.release_date && song.release_date > new Date().toISOString().slice(0, 10) ? "Scheduled" : "Unreleased";
   const tabs: Tab[] = baseTabs;
 
   return <main style={{ background: "#0b0b0f", minWidth: embedded ? 0 : "100vw", width: embedded ? "100%" : undefined }} className={`admin-dashboard relative isolate ${embedded ? "min-h-full" : "min-h-screen"} !bg-[#0b0b0f] p-4 text-white sm:p-6`}>
@@ -221,14 +187,14 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
 
       <header className="mb-5 flex flex-wrap items-center gap-4 sm:gap-5">
         <img src={profile.coverUrl} alt={`${song.title} artwork`} className="h-20 w-20 shrink-0 rounded-xl border border-white/10 object-cover shadow-[0_10px_32px_rgba(0,0,0,.3)] sm:h-24 sm:w-24" />
-        <div className="min-w-0 flex-1"><p className="text-[.62rem] font-bold uppercase tracking-[.18em] text-[#EF43A3]">Song workspace</p><h1 className="mt-1 break-words text-2xl font-black tracking-tight sm:text-3xl">{song.title}</h1><div className="mt-3 flex flex-wrap gap-2.5"><span className={`inline-flex flex-col rounded-lg border px-3 py-2 ${song.is_released ? "border-[#34D399]/30 bg-[#34D399]/[.08]" : "border-[#FF4FA3]/30 bg-[#FF4FA3]/[.08]"}`}><span className={`text-[.58rem] font-extrabold uppercase tracking-[.14em] ${song.is_released ? "text-[#6EE7B7]" : "text-[#FF80B8]"}`}>Release status</span><strong className={`mt-0.5 text-sm font-extrabold ${song.is_released ? "text-[#34D399]" : "text-[#FF4FA3]"}`}>{song.is_released ? "Released" : "Unreleased"}</strong></span><span className="inline-flex flex-col rounded-lg border border-[#C084FC]/30 bg-[#C084FC]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#D8B4FE]">Stage</span><strong className="mt-0.5 text-sm font-extrabold text-[#C084FC]"><Lightbulb aria-hidden="true" className="mr-1 inline h-4 w-4"/>{songProductionLabel(song)}</strong></span><span className="inline-flex flex-col rounded-lg border border-[#22D3EE]/30 bg-[#22D3EE]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#67E8F9]">Release Assets</span><strong className="mt-0.5 text-sm font-extrabold text-[#22D3EE]">{workspaceProgress.nextAsset === "Sky" ? <Cloud aria-hidden="true" className="mr-1 inline h-4 w-4"/> : <Clapperboard aria-hidden="true" className="mr-1 inline h-4 w-4"/>}<Link href={`/admin/songs/${song.id}?tab=content`} className="hover:underline">{workspaceProgress.nextAsset || "Open content"}</Link></strong></span><span className="inline-flex flex-col rounded-lg border border-[#FACC15]/30 bg-[#FACC15]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#FDE047]">Release date</span>{editingReleaseDate ? <span className="mt-1 inline-flex items-center gap-1"><input autoFocus aria-label="Release date" type="date" value={releaseDateDraft} onChange={event => setReleaseDateDraft(event.target.value)} className="w-32 rounded border border-white/15 bg-[#111116] px-1 py-1 text-xs text-white focus:border-[#FACC15]/60 focus:outline-none"/><button type="button" disabled={savingReleaseDate} onClick={() => void saveReleaseDate()} className="rounded bg-[#FACC15] px-2 py-1 text-xs font-semibold text-black disabled:opacity-50">{savingReleaseDate ? "Saving…" : "Save"}</button><button type="button" disabled={savingReleaseDate} onClick={() => setEditingReleaseDate(false)} className="px-1 py-1 text-xs text-white/50 hover:text-white">Cancel</button></span> : <strong className="mt-0.5 text-sm font-extrabold text-[#FACC15]"><button type="button" title="Edit release date" onClick={() => { setReleaseDateDraft(song.release_date || ""); setEditingReleaseDate(true); }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FACC15]">{song.release_date || "Set date"}</button></strong>}</span></div></div>
+        <div className="min-w-0 flex-1"><p className="text-[.62rem] font-bold uppercase tracking-[.18em] text-[#EF43A3]">Song workspace</p><h1 className="mt-1 break-words text-2xl font-black tracking-tight sm:text-3xl">{song.title}</h1><div className="mt-3 flex flex-wrap gap-2.5"><span className={`inline-flex flex-col rounded-lg border px-3 py-2 ${song.is_released ? "border-[#34D399]/30 bg-[#34D399]/[.08]" : "border-[#FF4FA3]/30 bg-[#FF4FA3]/[.08]"}`}><span className={`text-[.58rem] font-extrabold uppercase tracking-[.14em] ${song.is_released ? "text-[#6EE7B7]" : "text-[#FF80B8]"}`}>Release status</span><strong className={`mt-0.5 text-sm font-extrabold ${song.is_released ? "text-[#34D399]" : "text-[#FF4FA3]"}`}>{releaseStatus}</strong></span><span className="inline-flex flex-col rounded-lg border border-[#C084FC]/30 bg-[#C084FC]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#D8B4FE]">Stage</span><strong className="mt-0.5 text-sm font-extrabold text-[#C084FC]"><Lightbulb aria-hidden="true" className="mr-1 inline h-4 w-4"/>{songProductionLabel(song)}</strong></span><span className="inline-flex flex-col rounded-lg border border-[#22D3EE]/30 bg-[#22D3EE]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#67E8F9]">Release Assets</span><strong className="mt-0.5 text-sm font-extrabold text-[#22D3EE]">{workspaceProgress.nextAsset === "Sky" ? <Cloud aria-hidden="true" className="mr-1 inline h-4 w-4"/> : <Clapperboard aria-hidden="true" className="mr-1 inline h-4 w-4"/>}<Link href={`/admin/songs/${song.id}?tab=content`} className="hover:underline">{workspaceProgress.nextAsset || "Open content"}</Link></strong></span><span className="inline-flex flex-col rounded-lg border border-[#FACC15]/30 bg-[#FACC15]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#FDE047]">Release date</span><strong className="mt-0.5 text-sm font-extrabold text-[#FACC15]">{song.release_date || "Not set"}</strong></span></div></div>
       </header>
 
       <nav aria-label="Song workspace" className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-[#111116] p-1">{tabs.map(item => <button key={item} type="button" onClick={() => selectTab(item)} aria-current={tab === item ? "page" : undefined} className={`shrink-0 rounded-lg px-3.5 py-2.5 text-xs font-semibold uppercase transition sm:flex-1 sm:text-sm ${tab === item ? "bg-[#EF43A3]/12 text-white shadow-[inset_0_0_0_1px_rgba(239,67,163,.28)]" : "text-white/45 hover:bg-white/[.04] hover:text-white/80"}`}>{item}</button>)}</nav>
       {error && <p role="alert" className="mb-4 rounded-lg border border-red-300/20 bg-red-300/[.06] px-3 py-2.5 text-sm text-red-200">{error}</p>}
 
       {tab === "Overview" && <div className="space-y-4">
-        <SongWorkspaceOverview song={song} otherReleaseStatus={{ contentReleased: profile.postRelease.contentReleased, playlistPitched: profile.postRelease.playlistPitched, syncPlacement: profile.postRelease.syncPlacement }} onToggleOtherRelease={(key, complete) => void toggleOtherRelease(key, complete)} onOpen={selectTab} onProgress={updateWorkspaceProgress} />
+        <SongWorkspaceOverview song={song} otherReleaseStatus={{ contentReleased: profile.postRelease.contentReleased, playlistPitched: profile.postRelease.playlistPitched, syncPlacement: profile.postRelease.syncPlacement }} onToggleOtherRelease={(key, complete) => void toggleOtherRelease(key, complete)} onOpen={destination => selectTab(destination === "Music Video" ? "Content" : destination)} onProgress={updateWorkspaceProgress} />
 
         <section className="rounded-xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="song-music-video">
           <div className="flex flex-wrap items-start gap-3"><div className="mr-auto"><h2 id="song-music-video" className="text-sm font-bold uppercase tracking-[.08em]">MUSIC VIDEO</h2><p className={`mt-1 text-xs ${profile.postRelease.musicVideo ? "text-emerald-300" : "text-white/45"}`}>{profile.postRelease.musicVideo ? "Completed" : profile.musicVideo ? "Project in progress" : "No project started."}</p></div>{profile.musicVideo && <button type="button" onClick={openMusicVideoProject} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 transition hover:border-[#EF43A3]/40 hover:text-white">Open Project</button>}</div>
@@ -237,17 +203,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
 
         <details className="rounded-xl border border-white/[.08] bg-[#111116]">
           <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 text-sm font-semibold text-white/75 marker:hidden sm:px-5"><span className="mr-auto">Song Details</span><span className="text-[.65rem] font-normal text-white/35">Metadata, release links &amp; promotion</span><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="m5 7.5 5 5 5-5"/></svg></summary>
-          <div className="space-y-5 border-t border-white/[.07] px-4 py-4 sm:px-5">
-            <form onSubmit={saveCatalog} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {([ ["Meaning", "meaning", meaning], ["Category", "category", song.category], ["Genre", "genre", song.genre], ["Sub-genre", "sub_genre", song.sub_genre], ["Sub-genre 2", "sub_genre_2", song.sub_genre_2] ] as const).map(([label, name, value]) => <label key={name} className="text-xs font-medium text-white/45">{label}{name === "meaning" ? <textarea name={name} defaultValue={value || ""} rows={4} className="mt-1.5 w-full resize-y rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /> : <input name={name} defaultValue={value || ""} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" />}</label>)}
-              <label className="text-xs font-medium text-white/45">BPM<input name="bpm" type="number" min="1" max="400" defaultValue={song.bpm ?? ""} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /></label>
-              <label className="text-xs font-medium text-white/45">Release date<input name="release_date" type="date" value={catalogReleaseDate} onChange={event => setCatalogReleaseDate(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /></label>
-              <button type="submit" className="self-end justify-self-start rounded-lg bg-[#EF43A3] px-4 py-2.5 text-xs font-bold text-[#170d14] transition hover:brightness-110">Save song details</button>{saved && <span role="status" className="self-center text-xs text-emerald-300">Saved</span>}
-            </form>
-
-            <div className="border-t border-white/[.07] pt-4"><p className="mb-3 text-xs font-semibold text-white/65">Streaming &amp; associated links</p><div className="grid gap-3 sm:grid-cols-2">{links.map(([label, key]) => <label key={key} className="text-xs font-medium text-white/45">{label}<input type="url" value={linkValues[key] || ""} onChange={event => setLinkValues(current => ({ ...current, [key]: event.target.value }))} placeholder="https://" className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-[#EF43A3]/45" /></label>)}</div><button type="button" onClick={() => void saveLinks()} className="mt-3 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">Save links</button></div>
-
-          </div>
+          <div className="border-t border-white/[.07] px-4 py-4 sm:px-5"><SongDetailsEditor song={song} recordingDetails={profile.recordingDetails || []} compositionDetails={profile.compositionDetails || {}} agreements={profile.requests || []} onSave={saveComprehensiveSongDetails} /></div>
         </details>
       </div>}
 

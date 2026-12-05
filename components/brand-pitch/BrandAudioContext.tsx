@@ -63,9 +63,10 @@ export function BrandAudioProvider({
     audio.preload = "none";
     audio.crossOrigin = "anonymous";
     audioRef.current = audio;
+    setState((s) => ({ ...s }));
 
     const onTime = () => setState((s) => ({ ...s, currentTime: audio.currentTime }));
-    const onDuration = () => setState((s) => ({ ...s, duration: isFinite(audio.duration) ? audio.duration : 0 }));
+    const onDuration = () => setState((s) => ({ ...s, duration: Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0 }));
     const onPlay = () => setState((s) => ({ ...s, playing: true, loading: false, error: null }));
     const onPause = () => setState((s) => ({ ...s, playing: false }));
     const onEnded = () => setState((s) => ({ ...s, playing: false, currentTime: 0 }));
@@ -112,8 +113,14 @@ export function BrandAudioProvider({
       setState((s) => ({ ...s, activeId: id, currentTime: 0, duration: 0, error: null, loading: true }));
     }
 
-    audio.play().catch(() => {
-      setState((s) => ({ ...s, playing: false, loading: false, error: "Playback was blocked — tap play again." }));
+    audio.play().catch((reason: unknown) => {
+      const name = reason instanceof DOMException ? reason.name : "";
+      const message = name === "NotAllowedError"
+        ? "Playback was blocked — tap play again."
+        : name === "NotSupportedError"
+          ? "This audio format isn’t supported by your browser."
+          : "The song couldn’t start. Check your connection and try again.";
+      setState((s) => ({ ...s, playing: false, loading: false, error: message }));
     });
   }, []);
 
@@ -128,6 +135,7 @@ export function BrandAudioProvider({
     activeIdRef.current = id;
     clipNowPlayingRef.current = nowPlaying;
     audio.src = src;
+    audio.preload = "metadata";
     audio.load();
     setState({ activeId: id, playing: false, loading: false, currentTime: 0, duration: 0, error: null });
   }, []);

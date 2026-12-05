@@ -8,6 +8,7 @@ type DirectoryContact = {
   id: string;
   first_name: string | null;
   last_name: string | null;
+  display_name?: string | null;
   email: string | null;
   phone: string | null;
   venue: string | null;
@@ -15,8 +16,12 @@ type DirectoryContact = {
   industry_category: string;
   categories: string[];
   role_title: string | null;
+  contact_type?: string | null;
   website_url: string | null;
   social_profiles: Record<string, string>;
+  source_url?: string | null;
+  verified_at?: string | null;
+  outreach_eligible?: boolean;
   relationship: string | null;
   referred_by: string | null;
   connection_status: string;
@@ -74,6 +79,7 @@ function makeContact(input: Partial<DirectoryContact> & { id: string; name?: str
     id: input.id,
     first_name: firstName,
     last_name: lastName,
+    display_name: input.display_name || null,
     email,
     phone,
     venue: input.venue || input.organization || null,
@@ -81,8 +87,12 @@ function makeContact(input: Partial<DirectoryContact> & { id: string; name?: str
     industry_category: input.industry_category || input.category || "Other",
     categories: input.categories?.length ? input.categories : [input.industry_category || input.category || "Other"],
     role_title: input.role_title || input.relationship || input.role || null,
+    contact_type: input.contact_type || null,
     website_url: input.website_url || null,
     social_profiles: input.social_profiles || {},
+    source_url: input.source_url || null,
+    verified_at: input.verified_at || null,
+    outreach_eligible: input.outreach_eligible !== false,
     relationship: input.relationship || input.role || null,
     referred_by: input.referred_by || null,
     connection_status: input.connection_status || "not_contacted",
@@ -134,8 +144,13 @@ function mergeDuplicates(rows: DirectoryContact[]) {
       industry_category: primary.industry_category || ordered.find(row => row.industry_category)?.industry_category || "Other",
       categories: [...new Set(group.flatMap(row => row.categories || [row.industry_category || "Other"]))],
       role_title: primary.role_title || ordered.find(row => row.role_title)?.role_title || null,
+      contact_type: primary.contact_type || ordered.find(row => row.contact_type)?.contact_type || null,
+      display_name: primary.display_name || ordered.find(row => row.display_name)?.display_name || null,
       website_url: primary.website_url || ordered.find(row => row.website_url)?.website_url || null,
       social_profiles: primary.social_profiles || ordered.find(row => row.social_profiles && Object.keys(row.social_profiles).length)?.social_profiles || {},
+      source_url: primary.source_url || ordered.find(row => row.source_url)?.source_url || null,
+      verified_at: primary.verified_at || ordered.find(row => row.verified_at)?.verified_at || null,
+      outreach_eligible: group.every(row => row.outreach_eligible !== false),
       relationship: primary.relationship || ordered.find(row => row.relationship)?.relationship || null,
       site_profile_status: profileStatus,
       sources: [...new Set(group.flatMap(row => row.sources))],
@@ -152,7 +167,7 @@ export async function GET() {
 
   try {
     const [marketing, outreach, pitchLeads, profiles, guests, gigs, invites, collaborations, phoneSignups] = await Promise.all([
-      readAll("marketing_contacts", "id,first_name,last_name,email,phone,venue,note,industry_category,categories,role_title,website_url,social_profiles,relationship,referred_by,connection_status,last_contacted_at,follow_up_at,site_profile_status", "first_name", "id"),
+      readAll("marketing_contacts", "id,first_name,last_name,display_name,email,phone,venue,note,industry_category,categories,role_title,contact_type,website_url,social_profiles,source_url,verified_at,outreach_eligible,relationship,referred_by,connection_status,last_contacted_at,follow_up_at,site_profile_status", "first_name", "id"),
       readAll("outreach_records", "id,first_name,last_name,email,contact_name,contact_email,organization,playlist_name,category,platform,song_title,status,sent_at,follow_up_at,pitch,notes", "id"),
       readAll("chx_pitch_opportunities", "import_lead_key,organization,category,lead_type,first_name,last_name,job_role,professional_email,submission_route", "import_lead_key"),
       readAll("profiles", "id,name,email,phone,profile_complete,created_at", "name", "id"),
