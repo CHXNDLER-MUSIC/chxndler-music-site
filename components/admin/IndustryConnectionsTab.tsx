@@ -61,9 +61,14 @@ export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportuni
   const categories = useMemo(() => ["All", ...new Set(contacts.map(item => canonicalCategory(item.industry_category || "Other")))].sort(), [contacts]);
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    contacts.forEach(contact => { const value = canonicalCategory(contact.industry_category || "Other"); counts.set(value, (counts.get(value) || 0) + 1); });
+    contacts.forEach(contact => {
+      const value = canonicalCategory(contact.industry_category || "Other");
+      if (value.toLocaleLowerCase() === "guest profile") return;
+      counts.set(value, (counts.get(value) || 0) + 1);
+    });
     return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [contacts]);
+  const contactKpiColor = category === "All" ? "#FD52AF" : categoryTone(category).color;
   const searchTerms = query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const visible = contacts.filter(contact => {
     const contactCategories = (contact.categories?.length ? contact.categories : [contact.industry_category || "Other"]).map(canonicalCategory);
@@ -167,15 +172,15 @@ export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportuni
   }
   return <section>
     <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-stretch">
-      <div className="rounded-xl border border-[#FD52AF]/30 bg-[#FD52AF]/[.06] px-4 py-3 lg:w-56 lg:shrink-0">
-        <p className="text-2xl font-black leading-none text-[#FD52AF]">{loading ? "—" : visible.length.toLocaleString()}</p>
-        <p className="mt-2 text-xs font-bold uppercase tracking-[.14em] text-white/65">Contacts</p>
+      <div className="rounded-xl border px-4 py-3 lg:w-56 lg:shrink-0" style={{ borderColor: `${contactKpiColor}55`, backgroundColor: `${contactKpiColor}10` }}>
+        <p className="text-4xl font-black leading-none" style={{ color: contactKpiColor }}>{loading ? "—" : visible.filter(contact => canonicalCategory(contact.industry_category || "Other").toLocaleLowerCase() !== "guest profile").length.toLocaleString()}</p>
+        <p className="mt-2 text-sm font-bold uppercase tracking-[.14em] text-white/65">Contacts</p>
       </div>
       <section aria-label="Contacts by category" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[.025] px-4 py-3">
-        <h3 className="text-xs font-bold uppercase tracking-[.14em] text-white/55">People by category</h3>
+        <h3 className="text-xs font-bold uppercase tracking-[.14em] text-white/55">Contacts by category</h3>
         {categoryCounts.length ? <div className="mt-3 max-h-36 space-y-2 overflow-y-auto pr-1">
           {categoryCounts.map(({ name, count }) => <button key={name} type="button" aria-pressed={category === name} aria-label={`Filter people by ${name}: ${count}`} onClick={() => setCategory(current => current === name ? "All" : name)} className={`grid w-full grid-cols-[minmax(5rem,9rem)_minmax(4rem,1fr)_2rem] items-center gap-2 rounded text-left text-xs transition hover:bg-white/[.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF] ${category === name ? "bg-white/[.05]" : ""}`}>
-            <span className="truncate text-white/60" title={displayCategory(name)}>{displayCategory(name)}</span>
+            <span className="truncate" style={{ color: categoryTone(name).color }} title={displayCategory(name)}>{displayCategory(name)}</span>
             <span className="h-2 overflow-hidden rounded-full bg-white/[.07]" aria-hidden="true"><span className="block h-full rounded-full bg-[#FD52AF]" style={{ width: `${Math.max(3, (count / Math.max(...categoryCounts.map(item => item.count))) * 100)}%` }} /></span>
             <span className="text-right tabular-nums text-white/45">{count}</span>
           </button>)}
