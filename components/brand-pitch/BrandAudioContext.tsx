@@ -21,6 +21,7 @@ type BrandAudioContextValue = BrandAudioState & {
    * provider's page-level default (the pitch's own song) is used. */
   toggle: (id: string, src: string, nowPlaying?: NowPlaying) => void;
   play: (id: string, src: string, nowPlaying?: NowPlaying) => void;
+  prepare: (id: string, src: string, nowPlaying?: NowPlaying) => void;
   pause: () => void;
   seek: (time: number) => void;
   /** Lazily wires the single shared <audio> element into a Web Audio
@@ -120,6 +121,17 @@ export function BrandAudioProvider({
     audioRef.current?.pause();
   }, []);
 
+  const prepare = useCallback((id: string, src: string, nowPlaying?: NowPlaying) => {
+    const audio = audioRef.current;
+    if (!audio || !src || activeIdRef.current === id) return;
+    audio.pause();
+    activeIdRef.current = id;
+    clipNowPlayingRef.current = nowPlaying;
+    audio.src = src;
+    audio.load();
+    setState({ activeId: id, playing: false, loading: false, currentTime: 0, duration: 0, error: null });
+  }, []);
+
   const toggle = useCallback(
     (id: string, src: string, nowPlaying?: NowPlaying) => {
       const audio = audioRef.current;
@@ -171,8 +183,8 @@ export function BrandAudioProvider({
   }, []);
 
   const value = useMemo<BrandAudioContextValue>(
-    () => ({ ...state, toggle, play, pause, seek, getAnalyser }),
-    [state, toggle, play, pause, seek, getAnalyser]
+    () => ({ ...state, toggle, play, prepare, pause, seek, getAnalyser }),
+    [state, toggle, play, prepare, pause, seek, getAnalyser]
   );
 
   return <BrandAudioContext.Provider value={value}>{children}</BrandAudioContext.Provider>;

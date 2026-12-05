@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { validateCollaborationSubmission } from "@/lib/collaborationRules.mjs";
+import { collaborationSubmissionError } from "@/lib/collaborationRules.mjs";
 import { sendCollaborationEmails } from "@/lib/collaborationEmails";
 import { getCollabInviteSession } from "@/lib/collabAccess";
 
@@ -79,9 +79,8 @@ export async function POST(request: Request) {
     if (!invite && !publicVideoApplication) return NextResponse.json({ error: "Enter with your approved name or open your active personal invitation before submitting a collaboration request." }, { status: 403 });
     const email = submittedEmail || invite?.email || "";
     const artistName = submittedArtistName;
-    if (!validateCollaborationSubmission({ songId, inviteId: invite?.id, allowPublicApplication: publicVideoApplication, allowSonglessIdea, submissionKey, termsVersion, artistName, email, contributionType: contribution })) {
-      return NextResponse.json({ error: "Check the required fields and try again." }, { status: 400 });
-    }
+    const submissionError = collaborationSubmissionError({ songId, inviteId: invite?.id, allowPublicApplication: publicVideoApplication, allowSonglessIdea, submissionKey, termsVersion, artistName, email, contributionType: contribution, acknowledged: body.acknowledged });
+    if (submissionError) return NextResponse.json({ error: submissionError }, { status: 400 });
     const db = getSupabaseAdmin();
     const [{ data: song }, { data: terms }, videoProjectResult] = await Promise.all([
       songId ? db.from("songs").select("id,title,slug,ready_for_collab,is_released,audio_status").eq("id", songId).maybeSingle() : Promise.resolve({ data: null }),

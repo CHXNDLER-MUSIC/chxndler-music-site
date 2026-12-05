@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ArtistReleaseDetail from "@/components/brand-pitch/ArtistReleaseDetail";
 import { BrandAudioProvider, useBrandAudio } from "@/components/brand-pitch/BrandAudioContext";
 import MediaViewerModal from "@/components/brand-pitch/MediaViewerModal";
@@ -35,6 +35,11 @@ function placeholderCover(title: string) {
   const text = title.replace(/[&<>]/g, " ");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#21101f"/><stop offset="1" stop-color="#08080b"/></linearGradient></defs><rect width="1000" height="1000" fill="url(#g)"/><circle cx="500" cy="420" r="270" fill="none" stroke="#ff3ea5" stroke-opacity=".25" stroke-width="2"/><text x="500" y="445" fill="#ff3ea5" font-family="Arial,sans-serif" font-size="54" font-weight="700" letter-spacing="8" text-anchor="middle">CHXNDLER</text><text x="500" y="545" fill="#fff" font-family="Arial,sans-serif" font-size="58" font-weight="800" text-anchor="middle">${text.toUpperCase()}</text><text x="500" y="920" fill="#ffffff80" font-family="Arial,sans-serif" font-size="22" letter-spacing="6" text-anchor="middle">COVER ART COMING SOON</text></svg>`;
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0:00";
+  return `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, "0")}`;
 }
 
 export default function CollabGallery({
@@ -90,6 +95,11 @@ function CollabGalleryContent({
   const [tab, setTab] = useState<Tab>(defaultView);
   const [videoReleaseTab, setVideoReleaseTab] = useState<VideoReleaseTab>("released");
   const [selected, setSelected] = useState<SelectedItem | null>(null);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [galleryMode, setGalleryMode] = useState<"carousel" | "grid">("carousel");
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const pointerStartRef = useRef<number | null>(null);
+  const draggedRef = useRef(false);
   const [requestProject, setRequestProject] = useState<string | null>(null);
   const [showOtherIdeaPicker, setShowOtherIdeaPicker] = useState(false);
   const [otherIdeaType, setOtherIdeaType] = useState<"Songwriting" | "Other" | "">("");
@@ -114,10 +124,21 @@ function CollabGalleryContent({
     return songs.map((release) => ({
       id: `${tab}:${release.slug}`,
       from: tab,
-      audioUrl: release.audioUrl,
+      audioUrl: release.audioAvailable === false ? "" : release.audioUrl || releaseAudioSrc(release.slug),
       release,
     }));
   }, [tab, videoReleaseTab, artistReleases, unreleasedSongs, canViewFeatures, category]);
+  const activeIndex = Math.max(0, items.findIndex(item => item.id === activeItemId));
+  const activeItem = items[activeIndex] || null;
+  const carouselGap = 24;
+  const slideWidth = "min(78vw, 30rem)";
+  useEffect(() => {
+    if (!items.length) {
+      setActiveItemId(null);
+      return;
+    }
+    if (!activeItemId || !items.some(item => item.id === activeItemId)) setActiveItemId(items[0].id);
+  }, [items, activeItemId]);
   const videoSongs = useMemo(() => {
     const catalog = [...artistReleases, ...unreleasedSongs]
       .filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId || other.slug === song.slug) === index)
@@ -142,7 +163,6 @@ function CollabGalleryContent({
     if (!selected) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        audio.pause();
         setSelected(null);
       }
     };
@@ -152,13 +172,30 @@ function CollabGalleryContent({
 
   const openItem = (item: SelectedItem) => {
     playCoverOpenSound();
-    audio.pause();
+    setActiveItemId(item.id);
     setSelected(item);
   };
 
   const closeDetail = () => {
-    audio.pause();
     setSelected(null);
+  };
+
+  const focusItem = (item: SelectedItem) => {
+    if (activeItemId !== item.id && item.audioUrl) {
+      audio.prepare(item.id, item.audioUrl, { title: item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
+    }
+    setActiveItemId(item.id);
+  };
+  const moveCarousel = (direction: -1 | 1) => {
+    const next = items[activeIndex + direction];
+    if (next) focusItem(next);
+  };
+  const toggleMainPlayback = (item: SelectedItem) => {
+    if (!item.audioUrl) return;
+    const acoustic = audio.activeId === `${item.id}:acoustic`;
+    const id = acoustic ? `${item.id}:acoustic` : item.id;
+    const src = acoustic ? `/api/audio?path=${encodeURIComponent(`${item.release.slug}-acoustic.mp3`)}` : item.audioUrl;
+    audio.toggle(id, src, { title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
   };
 
   const modalBackground = selected?.backgroundUrl ? (
@@ -218,46 +255,52 @@ function CollabGalleryContent({
       </section>}
 
       {category === "features" && (items.length ? (
-        <section className="collab-grid" aria-label={TAB_LABELS[tab]}>
-          {items.map((item, index) => (
-            <button
-              className={`collab-cover collab-cover-${index % 7}${item.release.audioAvailable === false ? " collab-cover-unavailable" : ""}`}
-              key={item.id}
-              onClick={() => openItem(item)}
-              aria-label={`Open ${item.release.title}`}
-            >
-              {item.coverUrl === null ? (
-                <span className="collab-cover-placeholder">
-                  <strong>{item.release.title}</strong>
-                  <small>Cover art coming soon</small>
-                </span>
-              ) : (
-                <>
-                  <img
-                    src={item.release.coverArt}
-                    alt={`${item.release.title} cover art`}
-                    onError={(event) => {
-                      const image = event.currentTarget;
-                      if (item.release.cardArt && image.dataset.cardFallback !== "true") {
-                        image.dataset.cardFallback = "true";
-                        image.src = item.release.cardArt;
-                        return;
-                      }
-                      if (image.dataset.genericFallback !== "true") {
-                        image.dataset.genericFallback = "true";
-                        image.src = "/covers/CHXNDLER.webp";
-                        return;
-                      }
-                      image.onerror = null;
-                      image.src = placeholderCover(item.release.title);
-                    }}
-                  />
-                  {item.audioUrl && <span className="collab-cover-mark" aria-hidden="true">▶</span>}
-                </>
-              )}
-              {tab === "video" && videoReleaseTab === "unreleased" && item.release.releaseDate && <span data-release-status="expected" className="collab-release-date">{new Date(`${item.release.releaseDate}T00:00:00`).toLocaleDateString("en-US", { year: "numeric", month: "numeric", day: "numeric" })}</span>}
-            </button>
-          ))}
+        <section className="collab-discovery" aria-label={`${TAB_LABELS[tab]} song collection`}>
+          {galleryMode === "carousel" ? <>
+            <div className="collab-carousel-shell">
+              {activeIndex > 0 && <button type="button" className="collab-arrow collab-arrow-left" onClick={() => moveCarousel(-1)} aria-label="Previous song">‹</button>}
+              <div
+                className="collab-carousel-viewport" ref={carouselRef} tabIndex={0} aria-label="Song carousel. Use left and right arrow keys to change songs."
+                onKeyDown={event => { if (event.key === "ArrowLeft") { event.preventDefault(); moveCarousel(-1); } else if (event.key === "ArrowRight") { event.preventDefault(); moveCarousel(1); } }}
+                onPointerDown={event => { pointerStartRef.current = event.clientX; draggedRef.current = false; }}
+                onPointerUp={event => { if (pointerStartRef.current === null) return; const delta = event.clientX - pointerStartRef.current; pointerStartRef.current = null; if (Math.abs(delta) > 45) { draggedRef.current = true; moveCarousel(delta < 0 ? 1 : -1); window.setTimeout(() => { draggedRef.current = false; }, 0); } }}
+                onPointerCancel={() => { pointerStartRef.current = null; }}
+              >
+                <div className="collab-carousel-track" style={{ gap: `${carouselGap}px`, transform: `translateX(calc(50% - (${slideWidth} / 2) - ${activeIndex} * (${slideWidth} + ${carouselGap}px)))` }}>
+                  {items.map((item, index) => {
+                    const distance = Math.abs(index - activeIndex);
+                    const image = item.release.coverArt || placeholderCover(item.release.title);
+                    const isActiveAudio = audio.activeId === item.id || audio.activeId === `${item.id}:acoustic`;
+                    const acoustic = audio.activeId === `${item.id}:acoustic`;
+                    const time = isActiveAudio ? audio.currentTime : 0;
+                    const duration = isActiveAudio ? audio.duration : 0;
+                    return <article key={item.id} className={`collab-carousel-slide${index === activeIndex ? " is-active" : ""}`} style={{ width: slideWidth, opacity: distance > 2 ? .22 : distance === 2 ? .42 : distance === 1 ? .68 : 1, transform: `scale(${distance === 0 ? 1 : distance === 1 ? .87 : .76})` }}>
+                      <button type="button" className="collab-artwork-open" onClick={() => { if (draggedRef.current) return; if (index !== activeIndex) { focusItem(item); return; } openItem(item); }} aria-label={index === activeIndex ? `Explore ${item.release.title}` : `Show ${item.release.title}`}>
+                        <img src={image} alt={`${item.release.title} cover artwork`} loading={distance <= 1 ? "eager" : "lazy"} fetchPriority={distance === 0 ? "high" : "auto"} />
+                      </button>
+                      {distance === 0 && item.audioUrl && <button type="button" className="collab-artwork-play" aria-label={isActiveAudio && audio.playing ? `Pause ${item.release.title}` : `Play ${item.release.title}`} onClick={() => toggleMainPlayback(item)}>{isActiveAudio && audio.playing ? "Ⅱ" : "▶"}</button>}
+                    </article>;
+                  })}
+                </div>
+              </div>
+              {activeIndex < items.length - 1 && <button type="button" className="collab-arrow collab-arrow-right" onClick={() => moveCarousel(1)} aria-label="Next song">›</button>}
+            </div>
+            {activeItem && <div className="collab-song-info" key={activeItem.id}>
+              <p className="collab-song-artist">{activeItem.release.artist || "CHXNDLER"}</p>
+              <h1>{activeItem.release.title}{audio.activeId === `${activeItem.id}:acoustic` ? " (Acoustic)" : ""}</h1>
+              {activeItem.release.oneLiner && <p className="collab-song-description">{activeItem.release.oneLiner}</p>}
+              {activeItem.audioUrl && <div className="collab-mini-player">
+                <button type="button" onClick={() => toggleMainPlayback(activeItem)} aria-label={audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Pause song" : "Play song"}>{audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Ⅱ" : "▶"}</button>
+                <span>{formatTime(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? audio.currentTime : 0)}</span>
+                <input aria-label="Song playback position" type="range" min="0" max={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.max(1, audio.duration) : 1} value={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.min(audio.currentTime, Math.max(1, audio.duration)) : 0} onChange={event => { if (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) audio.seek(Number(event.target.value)); }} />
+                <span>{formatTime(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? audio.duration : 0)}</span>
+              </div>}
+              <div className="collab-song-actions"><button type="button" className="collab-explore" onClick={() => openItem(activeItem)}>Explore Song</button><span className="collab-song-count">{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</span><button type="button" className="collab-view-toggle" onClick={() => setGalleryMode("grid")} aria-label="Switch to grid view" title="Grid view">▦</button></div>
+            </div>}
+          </> : <>
+            <div className="collab-grid-tools"><span>{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</span><button type="button" onClick={() => setGalleryMode("carousel")} aria-label="Return to carousel">◉</button></div>
+            <div className="collab-grid" aria-label={TAB_LABELS[tab]}>{items.map((item, index) => <button className={`collab-cover collab-cover-${index % 7}`} key={item.id} onClick={() => { focusItem(item); openItem(item); }} aria-label={`Open ${item.release.title}`}><img src={item.release.coverArt || placeholderCover(item.release.title)} alt={`${item.release.title} cover art`} loading="lazy" /></button>)}</div>
+          </>}
         </section>
       ) : (
         <div className="collab-empty">

@@ -316,7 +316,7 @@ export default function ArtistReleaseDetail({
             {privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>
           <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] text-[#ff3ea5] break-words`} style={{ textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
-            {release.title}
+            {release.title}{isAcoustic ? " (Acoustic)" : ""}
           </h3>
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
           {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className={`mx-auto mt-3 max-w-prose text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
@@ -326,7 +326,7 @@ export default function ArtistReleaseDetail({
               const activeStyle = version.key === "acoustic"
                 ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
                 : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
-              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`rounded-full px-4 py-2 text-xs font-extrabold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`rounded-full px-4 py-2 text-xs font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
 

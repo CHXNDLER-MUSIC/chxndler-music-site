@@ -19,11 +19,11 @@ alter table public.outreach_records add constraint outreach_records_status_check
 -- Original sends and messages remain in sent_at, sent_email_* and communications.
 update public.outreach_records
 set status = case
-  when status in ('Sent','Contacted','Follow-up') or sent_at is not null then 'Sent'
-  when status in ('In Discussion','In Conversation','Interested') then 'Replied'
+  when status in ('Declined','Not interested','Closed') then 'Declined'
   when status = 'Accepted' then 'Accepted'
   when status in ('Completed','Won','Placed') then 'Placed'
-  when status in ('Declined','Not interested','Closed') then 'Declined'
+  when status in ('In Discussion','In Conversation','Interested') then 'Replied'
+  when status in ('Sent','Contacted','Follow-up') or sent_at is not null then 'Sent'
   else 'Suggested'
 end,
 updated_at = now()

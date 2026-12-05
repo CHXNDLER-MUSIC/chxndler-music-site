@@ -117,6 +117,7 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
     playCollabClickSound();
     setBusy(true);
     setError("");
+    if (!/^[0-9a-f-]{36}$/i.test(submissionKey.current)) submissionKey.current = crypto.randomUUID();
     const data = new FormData(event.currentTarget);
     try {
       const response = await fetch("/api/collaboration-requests", {
