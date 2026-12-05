@@ -48,6 +48,7 @@ export default function CollabGallery({
   invitedSongSlug = null,
   defaultView = "collabs",
   invitedEmail = "",
+  invitedArtistName = "",
   musicVideos,
   invitedDisplayName = "",
   canViewFeatures = true,
@@ -58,6 +59,7 @@ export default function CollabGallery({
   invitedSongSlug?: string | null;
   defaultView?: "collabs" | "video";
   invitedEmail?: string;
+  invitedArtistName?: string;
   musicVideos: Array<{ id: string; song_id: string; public_concept: string; public_status: string; songs?: { title: string; slug: string } }>;
   invitedDisplayName?: string;
   canViewFeatures?: boolean;
@@ -65,7 +67,7 @@ export default function CollabGallery({
 }) {
   return (
     <BrandAudioProvider>
-      <CollabGalleryContent artistReleases={artistReleases} unreleasedSongs={unreleasedSongs} invitedSongSlug={invitedSongSlug} defaultView={defaultView} invitedEmail={invitedEmail} musicVideos={musicVideos} invitedDisplayName={invitedDisplayName} canViewFeatures={canViewFeatures} showSwitchArtist={showSwitchArtist} />
+      <CollabGalleryContent artistReleases={artistReleases} unreleasedSongs={unreleasedSongs} invitedSongSlug={invitedSongSlug} defaultView={defaultView} invitedEmail={invitedEmail} invitedArtistName={invitedArtistName} musicVideos={musicVideos} invitedDisplayName={invitedDisplayName} canViewFeatures={canViewFeatures} showSwitchArtist={showSwitchArtist} />
     </BrandAudioProvider>
   );
 }
@@ -76,6 +78,7 @@ function CollabGalleryContent({
   invitedSongSlug,
   defaultView,
   invitedEmail,
+  invitedArtistName,
   musicVideos,
   invitedDisplayName,
   canViewFeatures,
@@ -86,6 +89,7 @@ function CollabGalleryContent({
   invitedSongSlug: string | null;
   defaultView: "collabs" | "video";
   invitedEmail: string;
+  invitedArtistName: string;
   musicVideos: Array<{ id: string; song_id: string; public_concept: string; public_status: string; songs?: { title: string; slug: string } }>;
   invitedDisplayName: string;
   canViewFeatures: boolean;
@@ -133,6 +137,11 @@ function CollabGalleryContent({
   }, [tab, videoReleaseTab, artistReleases, unreleasedSongs, canViewFeatures, category]);
   const activeIndex = Math.max(0, items.findIndex(item => item.id === activeItemId));
   const activeItem = items[activeIndex] || null;
+  const collaborationLabel = tab === "collabs"
+    ? `CHXNDLER × ${invitedArtistName.trim().toUpperCase() || "YOU"}`
+    : activeItem?.release.artist?.trim() && activeItem.release.artist.trim().toUpperCase() !== "CHXNDLER"
+      ? activeItem.release.artist.trim().toUpperCase()
+      : "";
   const slideWidth = Math.min(viewportWidth * 0.78, 480);
   const carouselStep = slideWidth * 0.62;
   const carouselTrackPosition = items.length > 1 ? carouselPosition ?? items.length + activeIndex : 0;
@@ -290,7 +299,8 @@ function CollabGalleryContent({
                 onPointerUp={event => { if (pointerStartRef.current === null) return; const delta = event.clientX - pointerStartRef.current; pointerStartRef.current = null; if (Math.abs(delta) > 45) { draggedRef.current = true; moveCarousel(delta < 0 ? 1 : -1); window.setTimeout(() => { draggedRef.current = false; }, 0); } }}
                 onPointerCancel={() => { pointerStartRef.current = null; }}
               >
-                <div className="collab-carousel-track" onTransitionEnd={() => {
+                <div className="collab-carousel-track" onTransitionEnd={event => {
+                  if (event.target !== event.currentTarget) return;
                   if (items.length < 2) return;
                   if (carouselPosition === null || items.length < 2) return;
                   if (carouselTrackPosition >= items.length * 2) setCarouselPosition(position => position === null ? null : position - items.length);
@@ -300,30 +310,27 @@ function CollabGalleryContent({
                     const isActive = virtualIndex === carouselTrackPosition;
                     const distance = Math.abs(virtualIndex - carouselTrackPosition);
                     const image = item.release.coverArt || placeholderCover(item.release.title);
-                    const isActiveAudio = audio.activeId === item.id || audio.activeId === `${item.id}:acoustic`;
-                    return <article key={`${virtualIndex}-${item.id}`} className={`collab-carousel-slide${isActive ? " is-active" : ""}`} style={{ width: `${slideWidth}px`, marginRight: `${-slideWidth * .38}px`, zIndex: 20 - distance, opacity: 1, transform: `scale(${distance === 0 ? 1 : distance === 1 ? .87 : .76})` }}>
+                    return <article key={`${virtualIndex}-${item.id}`} className={`collab-carousel-slide${isActive ? " is-active" : ""}`} style={{ width: `${slideWidth}px`, marginRight: `${-slideWidth * .38}px`, zIndex: 20 - distance, opacity: 1, filter: `brightness(${distance === 0 ? 1 : distance === 1 ? .76 : .62})`, transform: `scale(${distance === 0 ? 1 : distance === 1 ? .87 : .76})` }}>
                       <button type="button" className="collab-artwork-open" onClick={() => { if (draggedRef.current) return; if (!isActive) { focusItem(item); return; } openItem(item); }} aria-label={isActive ? `Explore ${item.release.title}` : `Show ${item.release.title}`}>
                         <img src={image} alt={`${item.release.title} cover artwork`} loading={distance <= 1 ? "eager" : "lazy"} fetchPriority={distance === 0 ? "high" : "auto"} onError={event => { const img = event.currentTarget; if (item.release.cardArt && img.dataset.cardFallback !== "true") { img.dataset.cardFallback = "true"; img.src = item.release.cardArt; } else if (img.dataset.genericFallback !== "true") { img.dataset.genericFallback = "true"; img.src = "/covers/CHXNDLER.webp"; } else { img.onerror = null; img.src = placeholderCover(item.release.title); } }} />
                       </button>
-                      {isActive && item.audioUrl && <button type="button" className="collab-artwork-play" aria-label={isActiveAudio && audio.playing ? `Pause ${item.release.title}` : `Play ${item.release.title}`} onClick={() => toggleMainPlayback(item)}>{isActiveAudio && audio.playing ? "Ⅱ" : "▶"}</button>}
                     </article>;
-                  }) : items.map((item, index) => <article key={item.id} className={`collab-carousel-slide${index === activeIndex ? " is-active" : ""}`} style={{ width: `${slideWidth}px`, marginRight: `${-slideWidth * .38}px`, opacity: 1, transform: `scale(${index === activeIndex ? 1 : .87})` }}><button type="button" className="collab-artwork-open" onClick={() => openItem(item)} aria-label={`Explore ${item.release.title}`}><img src={item.release.coverArt || placeholderCover(item.release.title)} alt={`${item.release.title} cover artwork`} /></button>{item.audioUrl && <button type="button" className="collab-artwork-play" onClick={() => toggleMainPlayback(item)} aria-label="Play song">▶</button>}</article>)}
+                  }) : items.map((item, index) => <article key={item.id} className={`collab-carousel-slide${index === activeIndex ? " is-active" : ""}`} style={{ width: `${slideWidth}px`, marginRight: `${-slideWidth * .38}px`, filter: index === activeIndex ? "brightness(1)" : "brightness(.76)", opacity: 1, transform: `scale(${index === activeIndex ? 1 : .87})` }}><button type="button" className="collab-artwork-open" onClick={() => openItem(item)} aria-label={`Explore ${item.release.title}`}><img src={item.release.coverArt || placeholderCover(item.release.title)} alt={`${item.release.title} cover artwork`} /></button></article>)}
                 </div>
               </div>
               {items.length > 1 && <button type="button" className="collab-arrow collab-arrow-right" onClick={() => moveCarousel(1)} aria-label="Next song">›</button>}
             </div>
             <p className="collab-carousel-count">{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</p>
             {activeItem && <div className="collab-song-info" key={activeItem.id}>
-              <p className="collab-song-artist">{activeItem.release.artist || "CHXNDLER"}</p>
+              {collaborationLabel && <p className="collab-song-artist">{collaborationLabel}</p>}
               <h1>{activeItem.release.title}{audio.activeId === `${activeItem.id}:acoustic` ? " (ACOUSTIC)" : ""}</h1>
               {activeItem.release.oneLiner && <p className="collab-song-description">{activeItem.release.oneLiner}</p>}
               {activeItem.audioUrl && <div className="collab-mini-player">
                 <button type="button" onClick={() => toggleMainPlayback(activeItem)} aria-label={audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Pause song" : "Play song"}>{audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Ⅱ" : "▶"}</button>
                 <span>{formatTime(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? audio.currentTime : 0)}</span>
-                <input aria-label="Song playback position" type="range" min="0" max={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.max(1, audio.duration) : 1} value={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.min(audio.currentTime, Math.max(1, audio.duration)) : 0} onChange={event => { if (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) audio.seek(Number(event.target.value)); }} />
+                <input aria-label="Song playback position" type="range" min="0" max={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.max(1, audio.duration) : 1} value={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.min(audio.currentTime, Math.max(1, audio.duration)) : 0} onChange={event => { if (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) audio.seek(Number(event.target.value)); }} style={{ background: `linear-gradient(to right,#ff3ea5 ${audio.duration > 0 && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? (audio.currentTime / audio.duration) * 100 : 0}%,rgba(255,255,255,.28) 0)`, backgroundSize: "100% 5px", backgroundRepeat: "no-repeat", backgroundPosition: "center" }} />
                 <span>{formatTime(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? audio.duration : 0)}</span>
               </div>}
-              <div className="collab-song-actions"><button type="button" className="collab-explore" style={{ backgroundColor: tab === "collabs" ? "#fcd34d" : "#ff3ea5" }} onClick={() => openItem(activeItem)}>Explore Song</button></div>
             </div>}
           </> : <>
             <div className="collab-grid-tools"><span>{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</span><button type="button" onClick={() => setGalleryMode("carousel")} aria-label="Return to carousel">◉</button></div>
@@ -337,10 +344,10 @@ function CollabGalleryContent({
         </div>
       ))}
 
-      {category === "features" && tab === "collabs" && !invitedSongSlug && <div className="collab-extra-cta"><button type="button" onClick={() => { playCollabClickSound(); setOtherIdeaType(""); setShowOtherIdeaPicker(true); }}>Have something else in mind? <span aria-hidden="true">↗</span></button></div>}
+      {category === "features" && tab === "collabs" && <div className="collab-extra-cta"><button type="button" onClick={() => { playCollabClickSound(); setOtherIdeaType(""); setShowOtherIdeaPicker(true); }}>Have something else in mind? <span aria-hidden="true">↗</span></button></div>}
 
       {showOtherIdeaPicker && <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setShowOtherIdeaPicker(false); setOtherIdeaType(""); } }}><section role="dialog" aria-modal="true" aria-labelledby="other-idea-title" className="max-h-[92dvh] w-full max-w-[48rem] overflow-y-auto rounded-t-3xl border border-white/[.12] bg-[#101014] px-5 pb-6 pt-6 text-white shadow-2xl sm:rounded-3xl sm:px-9 sm:pb-8 sm:pt-8"><header className="mb-6 text-center sm:mb-7"><img src="/elements/logo.webp" alt="CHXNDLER" className="mx-auto mb-4 h-14 w-52 object-contain"/><h2 id="other-idea-title" className="text-2xl font-black leading-tight tracking-tight sm:text-3xl"><span className="block">COLLABORATE ON</span><span className="mt-1 block text-[#ff3ea5]">SOMETHING ELSE</span></h2><p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-white/60">Choose how you&apos;d like to collaborate. You don&apos;t need to choose an existing song.</p></header><div className="grid gap-3 sm:grid-cols-2"><button type="button" aria-pressed={otherIdeaType === "Songwriting"} onClick={() => setOtherIdeaType("Songwriting")} className={otherIdeaType === "Songwriting" ? "rounded-xl border border-[#ff3ea5] bg-[#ff3ea5]/10 p-4 text-left" : "rounded-xl border border-white/10 bg-white/[.03] p-4 text-left hover:border-white/25"}><span aria-hidden="true" className="mb-3 inline-grid h-10 w-10 place-items-center rounded-xl bg-[#ff3ea5]/10 text-[#ff3ea5]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span className="block font-bold text-white">Write a song from scratch</span><span className="mt-1 block text-xs leading-5 text-white/55">Share a songwriting idea for something new.</span></button><button type="button" aria-pressed={otherIdeaType === "Other"} onClick={() => setOtherIdeaType("Other")} className={otherIdeaType === "Other" ? "rounded-xl border border-[#ff3ea5] bg-[#ff3ea5]/10 p-4 text-left" : "rounded-xl border border-white/10 bg-white/[.03] p-4 text-left hover:border-white/25"}><span aria-hidden="true" className="mb-3 inline-grid h-10 w-10 place-items-center rounded-xl bg-[#ff3ea5]/10 text-[#ff3ea5]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 18h6m-5 4h4m-2-20a7 7 0 0 0-4 12.75c.8.55 1 1.15 1 1.75h6c0-.6.2-1.2 1-1.75A7 7 0 0 0 12 2Z"/></svg></span><span className="block font-bold text-white">Explain a concept</span><span className="mt-1 block text-xs leading-5 text-white/55">Describe your idea, story, or creative direction.</span></button></div><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => { setShowOtherIdeaPicker(false); setOtherIdeaType(""); }} className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/70">Cancel</button><button type="button" disabled={!otherIdeaType} onClick={() => setShowOtherIdeaPicker(false)} className="rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-black disabled:opacity-40">Continue →</button></div></section></div>}
-      {!showOtherIdeaPicker && otherIdeaType && <CollabRequestForm songId="" title={otherIdeaType === "Songwriting" ? "A NEW SONG" : "YOUR CONCEPT"} artwork="" invitedName={invitedDisplayName} invitedEmail={invitedEmail} initialContributionType={otherIdeaType} initialMessage={otherIdeaType === "Songwriting" ? "I’d like to write a song from scratch. Here’s my idea: " : "I’d like to explain a concept: "} close={() => setOtherIdeaType("")} />}
+      {!showOtherIdeaPicker && otherIdeaType && <CollabRequestForm songId="" title={otherIdeaType === "Songwriting" ? "A NEW SONG" : "YOUR CONCEPT"} artwork="" invitedName={invitedArtistName || invitedDisplayName} invitedEmail={invitedEmail} initialContributionType={otherIdeaType} initialMessage={otherIdeaType === "Songwriting" ? "I’d like to write a song from scratch. Here’s my idea: " : "I’d like to explain a concept: "} close={() => setOtherIdeaType("")} />}
 
       {selected && (
         <MediaViewerModal
@@ -370,12 +377,12 @@ function CollabGalleryContent({
             showLyricsSection={false}
             showInstrumentalControl={false}
             meaningUrlOverride={null}
-            showCollabRequest
+            showCollabRequest={selected.from === "collabs"}
             showStreamingLinks={selected.release.isReleased === true}
             showSubjectToChangeNote={selected.from === "collabs"}
             acousticAudioSrc={ACOUSTIC_SONG_SLUGS.has(selected.release.slug) ? `/api/audio?path=${encodeURIComponent(`${selected.release.slug}-acoustic.mp3`)}` : null}
             acousticCoverSrc={ACOUSTIC_SONG_SLUGS.has(selected.release.slug) ? songCoverPath(`${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
-            invitedName={invitedDisplayName}
+            invitedName={invitedArtistName || invitedDisplayName}
             invitedEmail={invitedEmail}
           />
         </MediaViewerModal>
@@ -384,15 +391,15 @@ function CollabGalleryContent({
       {requestProject && (() => {
         const project = musicVideos.find(item => item.id === requestProject);
         const song = project && [...artistReleases, ...unreleasedSongs].find(item => item.databaseId === project.song_id);
-        return project && song ? <CollabRequestForm songId={project.song_id} title={song.title} artwork={song.coverArt} invitedName={invitedDisplayName} invitedEmail={invitedEmail} initialContributionType="Music Video" videoProjectId={project.id} close={() => setRequestProject(null)} /> : null;
+        return project && song ? <CollabRequestForm songId={project.song_id} title={song.title} artwork={song.coverArt} invitedName={invitedArtistName || invitedDisplayName} invitedEmail={invitedEmail} initialContributionType="Music Video" videoProjectId={project.id} close={() => setRequestProject(null)} /> : null;
       })()}
 
       <style jsx>{`
-        .collab-page{min-height:100vh;background:#08080b;color:#fff;padding:clamp(1rem,3vw,3rem);}
+        .collab-page{min-height:100vh;overflow-x:clip;background:#08080b;color:#fff;padding:clamp(1rem,3vw,3rem);}
         .collab-heading{display:flex;justify-content:center;align-items:center;margin:0 auto 1.1rem;max-width:1600px;color:#ff3ea5;font-size:.7rem;font-weight:800;letter-spacing:.28em}
-        .collab-extra-cta{max-width:1600px;margin:1.5rem auto 0;display:flex;justify-content:center}
-        .collab-extra-cta a,.collab-extra-cta button{display:inline-flex;align-items:center;gap:.4rem;border:1px solid #ff3ea5;border-radius:999px;padding:.45rem 1rem;background:#ff3ea5;color:#100910;text-decoration:none;font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;transition:background .2s,border-color .2s,transform .2s;box-shadow:0 0 20px rgba(255,62,165,.2)}
-        .collab-extra-cta a:hover,.collab-extra-cta button:hover{background:#ff66b8;border-color:#ff66b8;transform:translateY(-1px)}
+        .collab-extra-cta{max-width:1600px;margin:2.5rem auto 0;display:flex;justify-content:center}
+        .collab-extra-cta a,.collab-extra-cta button{display:inline-flex;align-items:center;gap:.4rem;border:0;border-radius:0;padding:.3rem;background:transparent;color:#ff77bb;text-decoration:none;font-size:.82rem;font-weight:600;letter-spacing:.025em;text-transform:none;transition:color .2s,transform .2s;box-shadow:none;cursor:pointer}
+        .collab-extra-cta a:hover,.collab-extra-cta button:hover{color:#fff;background:transparent;border-color:transparent;transform:translateX(2px);box-shadow:none}
         .collab-extra-cta a:focus-visible,.collab-extra-cta button:focus-visible{outline:2px solid #ff3ea5;outline-offset:3px}
         .collab-wordmark{color:#ff3ea5;text-decoration:none;font-size:1rem;letter-spacing:.18em}
         .collab-category-tabs{display:flex;gap:.5rem;max-width:900px;margin:0 auto 1rem;padding:.25rem;border:1px solid rgba(255,255,255,.09);border-radius:999px;background:rgba(255,255,255,.035)}
@@ -415,7 +422,20 @@ function CollabGalleryContent({
         .collab-tabs button:focus-visible,.collab-back:focus-visible{outline:2px solid #ff3ea5;outline-offset:2px}
         .collab-grid{max-width:1600px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.55rem,1vw,1rem)}
         .collab-discovery{max-width:1600px;margin:0 auto}.collab-carousel-shell{position:relative;margin:0 auto;max-width:1100px;padding:0 1rem}.collab-carousel-viewport{position:relative;overflow:hidden;width:100%;outline:none;touch-action:pan-y;user-select:none}.collab-carousel-viewport:focus-visible{outline:1px solid rgba(255,62,165,.45);outline-offset:5px}.collab-carousel-track{display:flex;align-items:center;transition:transform .48s cubic-bezier(.22,.7,.2,1);will-change:transform;padding:1.25rem 0}.collab-carousel-slide{position:relative;flex:0 0 auto;aspect-ratio:1;transition:transform .48s cubic-bezier(.22,.7,.2,1),opacity .35s ease}.collab-carousel-slide.is-active{z-index:2}.collab-artwork-open{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;border:0;border-radius:3px;background:#111;cursor:pointer}.collab-artwork-open img{display:block;width:100%;height:100%;object-fit:contain}.collab-artwork-play{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:3.3rem;height:3.3rem;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.42);border-radius:50%;background:rgba(8,8,11,.58);color:white;font-size:1.1rem;backdrop-filter:blur(8px);cursor:pointer;opacity:.86;transition:opacity .2s,background .2s}.collab-artwork-play:hover{opacity:1;background:rgba(8,8,11,.8)}.collab-arrow{position:absolute;z-index:4;top:50%;display:grid;place-items:center;width:2.7rem;height:2.7rem;transform:translateY(-50%);border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(8,8,11,.75);color:white;font-size:2rem;line-height:1;cursor:pointer}.collab-arrow-left{left:-.2rem}.collab-arrow-right{right:-.2rem}.collab-carousel-count{margin:.25rem auto 0;text-align:center;color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-song-info{max-width:42rem;margin:.15rem auto 0;padding:0 1rem;text-align:center}.collab-song-artist{margin:0 0 .35rem;color:#ff77bb;font-size:.68rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase}.collab-song-info h1{margin:0;font-size:clamp(1.55rem,4vw,2.5rem);font-weight:900;letter-spacing:-.035em;line-height:1.1}.collab-song-description{max-width:34rem;margin:.55rem auto 0;color:rgba(255,255,255,.64);font-size:.9rem;line-height:1.5}.collab-mini-player{display:flex;align-items:center;gap:.65rem;max-width:29rem;margin:1rem auto 0;color:rgba(255,255,255,.65);font-size:.7rem;font-variant-numeric:tabular-nums}.collab-mini-player>button{display:grid;place-items:center;width:2.25rem;height:2.25rem;flex:0 0 auto;border:0;border-radius:50%;background:#ff3ea5;color:#09090c;font-size:.9rem;font-weight:900;cursor:pointer}.collab-mini-player input{flex:1;min-width:0;height:3px;accent-color:#ff3ea5;cursor:pointer}.collab-song-actions{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem}.collab-explore{border:0;border-radius:999px;background:#ff3ea5;padding:.75rem 1.2rem;color:#09090c;font-size:.72rem;font-weight:900;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}.collab-song-count{color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-view-toggle,.collab-grid-tools button{display:grid;place-items:center;width:2rem;height:2rem;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:transparent;color:rgba(255,255,255,.65);font-size:1rem;cursor:pointer}.collab-grid-tools{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;max-width:1600px;margin:0 auto .65rem;color:rgba(255,255,255,.45);font-size:.65rem;font-variant-numeric:tabular-nums}.collab-grid .collab-cover img{height:100%;object-fit:contain}.collab-grid .collab-cover{aspect-ratio:1}
-        .collab-song-actions .collab-explore{min-width:14rem;padding:.95rem 1.8rem;font-size:.84rem;letter-spacing:.1em}
+        .collab-carousel-shell{width:min(100%,1100px)}
+        .collab-carousel-slide{transition:transform .48s cubic-bezier(.22,.7,.2,1),filter .25s ease}
+        .collab-carousel-slide:hover{z-index:30!important;filter:brightness(1.08)!important;transform:translateY(-4px) scale(1.02)!important}
+        .collab-artwork-open{transition:box-shadow .25s ease,filter .25s ease}
+        .collab-artwork-open:hover{box-shadow:0 0 2rem rgba(255,62,165,.24);filter:brightness(1.06)}
+        .collab-artwork-open:focus-visible{outline:2px solid #ff77bb;outline-offset:3px}
+        .collab-arrow{border-color:rgba(255,255,255,.3);background:rgba(8,8,11,.9);box-shadow:0 2px 14px rgba(0,0,0,.35);transition:border-color .2s,color .2s,background .2s,transform .2s}
+        .collab-arrow:hover{border-color:rgba(255,119,187,.7);background:rgba(24,12,22,.96);color:#ff9bcc}
+        .collab-mini-player input{height:28px;touch-action:pan-x;cursor:pointer;accent-color:#ff3ea5}
+        .collab-mini-player input:focus-visible{outline:2px solid #ff77bb;outline-offset:2px;border-radius:999px}
+        .collab-mini-player input::-webkit-slider-runnable-track{height:5px;border-radius:999px;background:transparent}
+        .collab-mini-player input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-4.5px;border:2px solid #ffb3d7;border-radius:50%;background:#ff3ea5}
+        .collab-mini-player input::-moz-range-track{height:5px;border-radius:999px;background:transparent}
+        .collab-mini-player input::-moz-range-thumb{width:12px;height:12px;border:2px solid #ffb3d7;border-radius:50%;background:#ff3ea5}
         .collab-cover{position:relative;display:block;width:100%;margin:0;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:3px;overflow:hidden;background:#121216;cursor:pointer;text-align:left}
         .collab-release-date{position:absolute;right:.6rem;bottom:.6rem;padding:.3rem .5rem;border:1px solid #69e0c0;border-radius:999px;background:#69e0c0;color:#111116;font-size:.56rem;font-weight:800;letter-spacing:.025em;text-transform:uppercase;backdrop-filter:blur(6px)}
         .collab-release-date[data-release-status="released"]{border-color:rgba(105,224,192,.48);color:#69e0c0}
@@ -441,7 +461,7 @@ function CollabGalleryContent({
         @media(min-width:700px){.collab-tabs button{font-size:1.35rem}}
         @media(min-width:760px){.collab-video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:520px){.collab-tabs button{font-size:1rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}}
-        @media(max-width:600px){.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.6rem 0}.collab-arrow{display:none}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{margin-top:.75rem}.collab-song-actions{margin-top:.75rem}}
+        @media(max-width:600px){.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.6rem 0}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{margin-top:.75rem}.collab-extra-cta{margin-top:2rem}}
         @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}}
       `}</style>
     </main>

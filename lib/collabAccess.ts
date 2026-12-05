@@ -42,13 +42,53 @@ export async function getCollabInviteSession() {
   if (!session) return null;
   if (session.personId) {
     const { data, error } = await getSupabaseAdmin().from("collab_authorized_people")
-      .select("id,full_name").eq("id", session.personId).maybeSingle();
-    return error || !data ? null : { id: data.id, display_name: data.full_name, email: "", song_id: null, agreement_type: null, scope: "catalog" as const, source: "authorized_person" as const };
+      .select("id,full_name,artist_name").eq("id", session.personId).maybeSingle();
+    return error || !data ? null : { id: data.id, display_name: data.full_name, artist_name: data.artist_name || "", email: "", song_id: null, agreement_type: null, scope: "catalog" as const, source: "authorized_person" as const };
   }
   if (!session.inviteId) return null;
-  const { data, error } = await getSupabaseAdmin().from("collaboration_invites")
-    .select("id,display_name,song_id,invite_scope,invitee_email,agreement_type,revoked_at,expires_at")
+  const db = getSupabaseAdmin();
+  let result = await db.from("collaboration_invites")
+    .select("id,display_name,artist_name,first_name,last_name,song_id,invite_scope,invitee_email,agreement_type,revoked_at,expires_at")
     .eq("id", session.inviteId).is("revoked_at", null)
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).maybeSingle();
-  return error || !data ? null : { ...data, scope: data.invite_scope || (data.song_id ? "song" : "catalog"), email: data.invitee_email || "", source: "invite" as const };
+  if (result.error?.code === "42703" && /artist_name/i.test(result.error.message)) {
+    result = await db.from("collaboration_invites")
+      .select("id,display_name,first_name,last_name,song_id,invite_scope,invitee_email,agreement_type,revoked_at,expires_at")
+      .eq("id", session.inviteId).is("revoked_at", null)
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).maybeSingle();
+  }
+  if (result.error?.code === "42703" && /first_name|last_name/i.test(result.error.message)) {
+    result = await db.from("collaboration_invites")
+      .select("id,display_name,song_id,invite_scope,invitee_email,agreement_type,revoked_at,expires_at")
+      .eq("id", session.inviteId).is("revoked_at", null)
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).maybeSingle();
+  }
+  if (result.error || !result.data) return null;
+  const invite = result.data as Record<string, any>;
+  const email = typeof invite.invitee_email === "string" ? invite.invitee_email.trim().toLowerCase() : "";
+  let artistName = typeof invite.artist_name === "string" ? invite.artist_name.trim() : "";
+  if (!artistName && email) {
+    const profile = await db.from("collaborator_artist_profiles").select("artist_name").eq("email_key", email).maybeSingle();
+    if (!profile.error && typeof profile.data?.artist_name === "string") artistName = profile.data.artist_name.trim();
+  }
+  if (!artistName && !email) {
+    const inviteContact = await db.from("collaboration_invites").select("contact_id").eq("id", session.inviteId).maybeSingle();
+    const contact = inviteContact.data?.contact_id
+      ? await db.from("marketing_contacts").select("email").eq("id", inviteContact.data.contact_id).maybeSingle()
+      : { data: null };
+    const contactEmail = typeof contact.data?.email === "string" ? contact.data.email.trim().toLowerCase() : "";
+    if (contactEmail) {
+      const profile = await db.from("collaborator_artist_profiles").select("artist_name").eq("email_key", contactEmail).maybeSingle();
+      if (!profile.error && typeof profile.data?.artist_name === "string") artistName = profile.data.artist_name.trim();
+    }
+  }
+  if (!artistName) {
+    const candidate = typeof invite.display_name === "string" ? invite.display_name.trim() : "";
+    const normalizedCandidate = candidate.toLocaleLowerCase("en-US").replace(/\s+/g, " ");
+    const legalNames = [invite.first_name, invite.last_name, [invite.first_name, invite.last_name].filter(Boolean).join(" ")]
+      .filter((value): value is string => typeof value === "string" && Boolean(value.trim()))
+      .map(value => value.trim().toLocaleLowerCase("en-US").replace(/\s+/g, " "));
+    if (candidate && !candidate.includes("@") && !/creative|legacy/i.test(candidate) && !legalNames.includes(normalizedCandidate)) artistName = candidate;
+  }
+  return { ...invite, artist_name: artistName, scope: invite.invite_scope || (invite.song_id ? "song" : "catalog"), email, source: "invite" as const };
 }

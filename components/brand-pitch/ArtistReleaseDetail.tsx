@@ -62,6 +62,8 @@ export default function ArtistReleaseDetail({
   privateInvitation = false,
   invitationContent,
   onlyAvailableTabs = false,
+  listeningRoom = false,
+  artistLine,
 }: {
   release: ArtistRelease;
   audioSrcOverride?: string;
@@ -81,13 +83,15 @@ export default function ArtistReleaseDetail({
   privateInvitation?: boolean;
   invitationContent?: React.ReactNode;
   onlyAvailableTabs?: boolean;
+  listeningRoom?: boolean;
+  artistLine?: string;
 }) {
   const { activeId, playing, loading, error, currentTime, duration, toggle, play, pause, seek } = useBrandAudio();
   const { playHover, playClick } = useInteractionSound();
   const [lyrics, setLyrics] = useState<LyricsState>({ status: "loading" });
   const [meaning, setMeaning] = useState<string | null>(null);
   const [meaningOpen, setMeaningOpen] = useState(false);
-  const [detailTab, setDetailTab] = useState<"lyrics" | "collectible" | "video" | null>(onlyAvailableTabs ? null : "lyrics");
+  const [detailTab, setDetailTab] = useState<"lyrics" | "collectible" | "video" | null>(onlyAvailableTabs && !listeningRoom ? null : "lyrics");
   const detailTabs = ([
     ["lyrics", "Lyrics", showLyricsSection || lyrics.status !== "missing"],
     ["collectible", "Collectible", !!release.cardArt],
@@ -228,17 +232,17 @@ export default function ArtistReleaseDetail({
   }, [meaningUrlOverride]);
 
   return (
-    <div ref={rootRef} className={onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : undefined}>
+    <div ref={rootRef} className={`${onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : ""} ${listeningRoom ? "listening-room" : ""}`}>
       {/* Cover + title / player / streaming links */}
-      <div className="grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center">
+      <div className={`grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center ${listeningRoom ? "listening-hero" : ""}`}>
         {/* The cover doubles as a play/pause button. */}
-        {onlyAvailableTabs ? <div
+        {onlyAvailableTabs || listeningRoom ? <div
           role="img"
           aria-label={`${release.title} cover artwork`}
-          className="relative mx-auto w-full max-w-[20.5rem] overflow-hidden rounded-xl border border-white/10 bg-black/40"
-          style={{ aspectRatio: "1 / 1", boxShadow: `0 0 2.5rem -1rem ${PINK}88` }}
+          className={`relative mx-auto w-full max-w-[20.5rem] overflow-hidden rounded-xl border border-white/10 bg-black/40 ${listeningRoom ? "listening-cover listening-artwork" : ""}`}
+          style={{ aspectRatio: "1 / 1", boxShadow: listeningRoom ? "0 1.5rem 3rem rgba(0,0,0,.35)" : `0 0 2.5rem -1rem ${PINK}88` }}
         >
-          <img src={displayCover} alt={`${release.title} cover artwork`} className="absolute inset-0 h-full w-full object-cover" data-no-lazy="" />
+          <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" />
         </div> : <button
           type="button"
           disabled={!audioSrc}
@@ -280,22 +284,22 @@ export default function ArtistReleaseDetail({
           </span>}
         </button>}
 
-        {showSubjectToChangeNote && <p className="-mt-3 -mb-1 text-center text-xs font-semibold text-[#ff3ea5]">Lyrics and artwork are subject to change.</p>}
+        {showSubjectToChangeNote && <p className={`-mt-3 -mb-1 text-center text-xs font-semibold ${listeningRoom ? "listening-note text-white/45" : "text-[#ff3ea5]"}`}>Lyrics and artwork are subject to change.</p>}
 
         {showCollabRequest && <button
           type="button"
           onClick={() => { setCollabChoiceNotice(""); setCollabChoicesOpen(true); }}
           onMouseEnter={playHover}
-          className="mx-auto -mt-[0.5rem] flex min-h-12 w-full max-w-[22rem] items-center justify-center rounded-full bg-[#ff3ea5] px-6 py-3 text-xs font-black uppercase tracking-[0.12em] text-black shadow-[0_0_24px_#ff3ea555] transition hover:bg-[#ff66b4] hover:shadow-[0_0_30px_#ff3ea577] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className={`mx-auto -mt-[0.5rem] flex min-h-12 w-full max-w-[22rem] items-center justify-center rounded-full bg-[#ff3ea5] px-6 py-3 text-xs font-black uppercase tracking-[0.12em] text-black transition hover:bg-[#ff66b4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${listeningRoom ? "listening-collab shadow-[0_6px_22px_rgba(255,62,165,.14)]" : "shadow-[0_0_24px_#ff3ea555] hover:shadow-[0_0_30px_#ff3ea577]"}`}
         >Collaborate</button>}
 
-        {showStreamingLinks && <div className="mx-auto -mt-1 flex w-full max-w-[22rem] justify-center gap-2" aria-label="Listen on streaming services">
+        {showStreamingLinks && !listeningRoom && <div className="mx-auto -mt-1 flex w-full max-w-[22rem] justify-center gap-2" aria-label="Listen on streaming services">
           <a aria-label="Listen on Spotify" title="Spotify" href={release.spotifyUrl || CHXNDLER_SPOTIFY_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-spotify"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-8 w-8" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M6.2 9.2c4.3-1.2 8.6-.8 12 1.2M7.2 12.1c3.5-.9 6.8-.5 9.6 1M8.1 14.8c2.5-.6 4.9-.3 7 .7" fill="none" stroke="#09090c" strokeWidth="1.5" strokeLinecap="round"/></svg><span className="sr-only">Spotify</span></a>
           <a aria-label="Listen on Apple Music" title="Apple Music" href={release.appleMusicUrl || CHXNDLER_APPLE_MUSIC_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-apple"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-8 w-8" fill="currentColor"><path d="M19 3v12.2a3.8 3.8 0 1 1-2-3.35V7.1l-7 1.55v9.05a3.8 3.8 0 1 1-2-3.35V6.95L19 3Z"/></svg><span className="sr-only">Apple Music</span></a>
         </div>}
 
         {(instrumentalSrcOverride || showInstrumentalControl) && (
-          <div className="mx-auto -mt-[0.5rem] w-full max-w-[22rem]">
+          <div className={`mx-auto -mt-[0.5rem] w-full max-w-[22rem] ${listeningRoom ? "listening-instrumental" : ""}`}>
             <button
               type="button"
               disabled={!instrumentalSrcOverride}
@@ -315,15 +319,15 @@ export default function ArtistReleaseDetail({
           </div>
         )}
 
-        <div className={`min-w-0 w-full mx-auto ${onlyAvailableTabs ? "max-w-[40rem] text-center" : "max-w-[42rem]"}`}>
-          <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white/85">
-            {privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
+        <div className={`min-w-0 w-full mx-auto ${onlyAvailableTabs ? "max-w-[40rem] text-center" : "max-w-[42rem]"} ${listeningRoom ? "listening-info" : ""}`}>
+          {(artistLine !== undefined || !listeningRoom) && <p className={`text-[0.6875rem] font-bold tracking-[0.2em] uppercase ${listeningRoom ? "text-[#ff69b4]" : "text-white/85"}`}>
+            {artistLine !== undefined ? artistLine : privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>
-          <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] text-[#ff3ea5] break-words`} style={{ textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
+          <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words ${listeningRoom ? "text-white" : "text-[#ff3ea5]"}`} style={listeningRoom ? undefined : { textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
             {release.title}{isAcoustic ? " (ACOUSTIC)" : ""}
           </h3>
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
-          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className={`mx-auto mt-3 max-w-prose text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
+          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className={`mx-auto mt-3 max-w-prose text-sm leading-6 text-white/75 ${onlyAvailableTabs || listeningRoom ? "text-center" : ""}`}>{release.oneLiner}</p>}
           {availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = (version.key === "acoustic") === isAcoustic;
