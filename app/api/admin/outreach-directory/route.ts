@@ -29,17 +29,19 @@ export async function GET() {
     db.from("chx_pitch_matches").select("import_match_key,import_song_key,import_lead_key,thematic_score,match_label,why,rights_note,suggested_next_step,source_url,match_review_status").limit(10000),
     db.from("chx_pitch_opportunities").select("import_lead_key,organization,category,lead_type,submission_route,submission_url,source_url,researched_submission_status,cost_note,priority,risk_note,description,deadline,focus_tags,verification_status").limit(10000),
   ]);
-  let [targetingProfiles, compositionProfiles] = await Promise.all([
+  const [targetingProfilesResult, compositionProfilesResult] = await Promise.all([
     db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile,song_details").limit(5000),
     db.from("song_composition_details").select("song_id,details").limit(5000),
   ]);
+  let targetingProfiles: { data: Row[] | null; error: { message: string; code?: string } | null } = targetingProfilesResult;
+  let compositionProfiles: { data: Row[] | null; error: { message: string; code?: string } | null } = compositionProfilesResult;
   // The metadata migration is additive. Keep existing outreach usable on a
   // deployment that has the app update before the database migration.
   if (targetingProfiles.error && /song_details/i.test(targetingProfiles.error.message)) {
     targetingProfiles = await db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile").limit(5000);
   }
   if (compositionProfiles.error && /does not exist|could not find the table/i.test(compositionProfiles.error.message)) {
-    compositionProfiles = { data: [], error: null } as typeof compositionProfiles;
+    compositionProfiles = { data: [], error: null };
   }
   // Some deployed databases may not have received the additive migration yet.
   // Keep the worklist usable while that migration rolls out; last_contacted_at

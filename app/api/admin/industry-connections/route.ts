@@ -4,8 +4,11 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
 const allowedStatuses = ["not_contacted", "connected", "follow_up", "active", "do_not_contact"];
-const allowedFields = ["first_name", "last_name", "display_name", "email", "phone", "venue", "note", "industry_category", "categories", "role_title", "contact_type", "website_url", "social_profiles", "relationship", "referred_by", "source_url", "verified_at", "outreach_eligible", "connection_status", "last_contacted_at", "follow_up_at", "site_profile_status"] as const;
+const allowedFields = ["first_name", "last_name", "display_name", "email", "phone", "venue", "note", "industry_category", "categories", "role_title", "contact_type", "website_url", "social_profiles", "relationship", "referred_by", "source_url", "verified_at", "outreach_eligible", "connection_status", "last_contacted_at", "follow_up_at", "site_profile_status", "profile_image_url", "biography", "department", "location", "territory", "additional_emails", "preferred_contact_method", "submission_url", "responsibilities", "specializations", "genres_of_interest", "musical_preferences", "artists_supported", "companies_represented", "projects", "submission_requirements", "professional_affiliations", "career_history", "research_notes", "research_status", "research_confidence", "missing_information", "next_research_action", "company_id"] as const;
 const clean = (value: unknown, limit = 300) => typeof value === "string" ? value.trim().slice(0, limit) || null : null;
+const arrayFields = new Set(["categories", "additional_emails", "responsibilities", "specializations", "genres_of_interest", "musical_preferences", "artists_supported", "companies_represented", "projects", "professional_affiliations", "career_history", "missing_information"]);
+const researchStatuses = ["verified", "partially_verified", "needs_research", "unverified", "outdated"];
+const validUrl = (value: unknown) => typeof value === "string" && /^https?:\/\//i.test(value);
 
 async function authorize() {
   const auth = await getApiUser();
@@ -49,9 +52,25 @@ export async function POST(request: Request) {
     relationship: clean(body.relationship, 500), referred_by: clean(body.referred_by, 300),
     connection_status: allowedStatuses.includes(body.connection_status) ? body.connection_status : "not_contacted",
     follow_up_at: followUp,
+    outreach_eligible: body.outreach_eligible === true && Boolean(body.verified_at && (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(body.email || "")) || validUrl(body.submission_url))),
+    profile_image_url: clean(body.profile_image_url, 1000), biography: clean(body.biography, 6000), department: clean(body.department, 240),
+    location: clean(body.location, 240), territory: clean(body.territory, 240),
+    additional_emails: Array.isArray(body.additional_emails) ? [...new Set(body.additional_emails.filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim().toLowerCase()).filter((value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)))] : [],
+    preferred_contact_method: clean(body.preferred_contact_method, 100), submission_url: clean(body.submission_url, 1000),
+    responsibilities: Array.isArray(body.responsibilities) ? body.responsibilities : [], specializations: Array.isArray(body.specializations) ? body.specializations : [],
+    genres_of_interest: Array.isArray(body.genres_of_interest) ? body.genres_of_interest : [], musical_preferences: Array.isArray(body.musical_preferences) ? body.musical_preferences : [],
+    artists_supported: Array.isArray(body.artists_supported) ? body.artists_supported : [], companies_represented: Array.isArray(body.companies_represented) ? body.companies_represented : [], projects: Array.isArray(body.projects) ? body.projects : [],
+    submission_requirements: clean(body.submission_requirements, 3000), professional_affiliations: Array.isArray(body.professional_affiliations) ? body.professional_affiliations : [],
+    career_history: Array.isArray(body.career_history) ? body.career_history : [], research_notes: clean(body.research_notes, 5000),
+    research_status: researchStatuses.includes(body.research_status) ? body.research_status : "needs_research",
+    research_confidence: body.research_confidence == null || body.research_confidence === "" ? null : Number(body.research_confidence),
+    missing_information: Array.isArray(body.missing_information) ? body.missing_information : [], next_research_action: clean(body.next_research_action, 1000),
+    company_id: typeof body.company_id === "string" && /^[0-9a-f-]{36}$/i.test(body.company_id) ? body.company_id : null,
   };
   if (typeof row.email === "string" && row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   if (typeof row.email === "string") row.email = row.email.toLowerCase();
+  if (row.submission_url && !validUrl(row.submission_url)) return NextResponse.json({ error: "Enter a complete http:// or https:// submission URL." }, { status: 400 });
+  if (typeof row.research_confidence === "number" && (!Number.isFinite(row.research_confidence) || row.research_confidence < 0 || row.research_confidence > 1)) return NextResponse.json({ error: "Research confidence must be between 0 and 1." }, { status: 400 });
   if (!row.first_name && !row.last_name && !row.email && !row.phone) return NextResponse.json({ error: "Enter a name, email, or phone number." }, { status: 400 });
   const db = getSupabaseAdmin();
   if (typeof row.email === "string" && row.email) {
@@ -75,9 +94,11 @@ export async function PATCH(request: Request) {
     if (field === "connection_status") {
       if (!allowedStatuses.includes(body[field])) return NextResponse.json({ error: "Invalid connection status." }, { status: 400 });
       update[field] = body[field];
-    } else if (field === "categories") {
-      if (!Array.isArray(body.categories)) return NextResponse.json({ error: "Contact categories must be a list." }, { status: 400 });
-      update.categories = [...new Set(body.categories.filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim()).filter(Boolean))].slice(0, 30);
+    } else if (arrayFields.has(field)) {
+      if (!Array.isArray(body[field])) return NextResponse.json({ error: `${field.replaceAll("_", " ")} must be a list.` }, { status: 400 });
+      const cleaned = [...new Set(body[field].filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim()).filter(Boolean))].slice(0, field === "categories" ? 30 : 100);
+      if (field === "additional_emails" && cleaned.some((value: string) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) return NextResponse.json({ error: "Additional emails must be valid addresses." }, { status: 400 });
+      update[field] = field === "additional_emails" ? cleaned.map((value: string) => value.toLowerCase()) : cleaned;
     } else if (field === "social_profiles") {
       if (!body.social_profiles || typeof body.social_profiles !== "object" || Array.isArray(body.social_profiles)) return NextResponse.json({ error: "Social profiles must be an object." }, { status: 400 });
       update.social_profiles = body.social_profiles;
@@ -87,6 +108,15 @@ export async function PATCH(request: Request) {
     } else if (field === "outreach_eligible") {
       if (typeof body[field] !== "boolean") return NextResponse.json({ error: "Outreach eligibility must be true or false." }, { status: 400 });
       update[field] = body[field];
+    } else if (field === "research_status") {
+      if (!researchStatuses.includes(body[field])) return NextResponse.json({ error: "Invalid research status." }, { status: 400 });
+      update[field] = body[field];
+    } else if (field === "research_confidence") {
+      if (body[field] !== null && (!Number.isFinite(Number(body[field])) || Number(body[field]) < 0 || Number(body[field]) > 1)) return NextResponse.json({ error: "Research confidence must be between 0 and 1." }, { status: 400 });
+      update[field] = body[field] === null || body[field] === "" ? null : Number(body[field]);
+    } else if (field === "company_id") {
+      if (body[field] !== null && (typeof body[field] !== "string" || !/^[0-9a-f-]{36}$/i.test(body[field]))) return NextResponse.json({ error: "Invalid company." }, { status: 400 });
+      update[field] = body[field];
     } else if (field === "verified_at") {
       const value = body[field];
       if (value !== null && value !== "" && (typeof value !== "string" || Number.isNaN(Date.parse(value)))) return NextResponse.json({ error: "Invalid verification date." }, { status: 400 });
@@ -95,7 +125,16 @@ export async function PATCH(request: Request) {
       const value = body[field];
       if (value !== null && value !== "" && (typeof value !== "string" || Number.isNaN(Date.parse(value)))) return NextResponse.json({ error: "Invalid date." }, { status: 400 });
       update[field] = value ? new Date(value).toISOString() : null;
-    } else update[field] = clean(body[field], field === "note" ? 5000 : field === "venue" ? 500 : 500);
+    } else {
+      update[field] = clean(body[field], ["note", "research_notes", "biography"].includes(field) ? 6000 : ["venue", "submission_url", "website_url", "profile_image_url", "source_url"].includes(field) ? 1000 : 500);
+      if (["submission_url", "website_url", "source_url", "profile_image_url"].includes(field) && update[field] && !validUrl(update[field])) return NextResponse.json({ error: `${field.replaceAll("_", " ")} must be an http:// or https:// URL.` }, { status: 400 });
+    }
+  }
+  if (update.outreach_eligible === true) {
+    const current = await getSupabaseAdmin().from("marketing_contacts").select("email,verified_at,submission_url").eq("id", id).maybeSingle();
+    if (current.error || !current.data) return NextResponse.json({ error: "Contact could not be verified." }, { status: 404 });
+    const candidate = { ...current.data, ...update };
+    if (!candidate.verified_at || !(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate.email || "") || validUrl(candidate.submission_url))) return NextResponse.json({ error: "Verify a professional email or submission URL before enabling outreach." }, { status: 409 });
   }
   const { error } = await getSupabaseAdmin().from("marketing_contacts").update(update).eq("id", id);
   if (error) return NextResponse.json({ error: "Unable to update this contact." }, { status: 500 });

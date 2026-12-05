@@ -31,6 +31,8 @@ type DirectoryContact = {
   sources: string[];
   editable: boolean;
   identityKeys: string[];
+  playlist_count?: number;
+  verified_playlist_count?: number;
 };
 
 const nameParts = (value: string | null | undefined) => {
@@ -167,8 +169,8 @@ export async function GET() {
 
   try {
     const [marketing, outreach, pitchLeads, profiles, guests, gigs, invites, collaborations, phoneSignups] = await Promise.all([
-      readAll("marketing_contacts", "id,first_name,last_name,display_name,email,phone,venue,note,industry_category,categories,role_title,contact_type,website_url,social_profiles,source_url,verified_at,outreach_eligible,relationship,referred_by,connection_status,last_contacted_at,follow_up_at,site_profile_status", "first_name", "id"),
-      readAll("outreach_records", "id,first_name,last_name,email,contact_name,contact_email,organization,playlist_name,category,platform,song_title,status,sent_at,follow_up_at,pitch,notes", "id"),
+      readAll("marketing_contacts", "*", "first_name", "id"),
+      readAll("outreach_records", "id,record_type,contact_id,first_name,last_name,email,contact_name,contact_email,organization,playlist_name,category,platform,song_title,status,sent_at,follow_up_at,pitch,notes", "id"),
       readAll("chx_pitch_opportunities", "import_lead_key,organization,category,lead_type,first_name,last_name,job_role,professional_email,submission_route", "import_lead_key"),
       readAll("profiles", "id,name,email,phone,profile_complete,created_at", "name", "id"),
       readAll("guest_profiles", "guest_id,username,created_at", "username", "guest_id"),
@@ -181,9 +183,10 @@ export async function GET() {
     const rows: DirectoryContact[] = [];
     for (const row of marketing) rows.push(makeContact({ ...row, id: row.id, source: "Personal contacts", editable: true }));
     for (const row of outreach) {
-      const name = row.contact_name || [row.first_name, row.last_name].filter(Boolean).join(" ") || row.playlist_name || row.organization;
-      if (!name && !row.email && !row.contact_email) continue;
-      rows.push(makeContact({ id: `outreach:${row.id}`, name, email: row.contact_email || row.email, venue: row.organization || row.platform, note: row.pitch || row.notes, category: row.category || "Playlist / sync", role: row.platform, source: "Playlist / sync outreach" }));
+      const email = row.contact_email || row.email;
+      const name = row.contact_name || [row.first_name, row.last_name].filter(Boolean).join(" ");
+      if (row.contact_id || row.record_type === "prospect" || !name || !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(email || ""))) continue;
+      rows.push(makeContact({ id: `outreach:${row.id}`, name, email, venue: row.organization, note: row.notes, category: row.category || "Other", source: "Playlist / sync outreach" }));
     }
     for (const row of pitchLeads) {
       if (!row.first_name && !row.last_name && !row.professional_email) continue;
@@ -203,7 +206,18 @@ export async function GET() {
       rows.push(makeContact({ id: `phone-signup:${row.id}`, name: "Phone signup", phone, category: "Phone signup", role: row.source || "Website signup", source: "Phone signups" }));
     }
 
-    return NextResponse.json({ contacts: mergeDuplicates(rows) });
+    const contacts = mergeDuplicates(rows);
+    const contactIds = contacts.filter(contact => /^[0-9a-f-]{36}$/i.test(contact.id)).map(contact => contact.id);
+    const links = contactIds.length ? await getSupabaseAdmin().from("playlist_contacts").select("contact_id,verification_source,last_verified_at").in("contact_id", contactIds) : { data: [], error: null };
+    if (links.error) throw new Error(`playlist_contacts: ${links.error.message}`);
+    const counts = new Map<string, { total: number; verified: number }>();
+    for (const link of links.data || []) {
+      const count = counts.get(link.contact_id) || { total: 0, verified: 0 };
+      count.total++;
+      if (link.verification_source || link.last_verified_at) count.verified++;
+      counts.set(link.contact_id, count);
+    }
+    return NextResponse.json({ contacts: contacts.map(contact => ({ ...contact, playlist_count: counts.get(contact.id)?.total || 0, verified_playlist_count: counts.get(contact.id)?.verified || 0 })) });
   } catch (error) {
     console.error("Contact directory load failed:", error);
     return NextResponse.json({ error: "Unable to load the contact directory." }, { status: 500 });

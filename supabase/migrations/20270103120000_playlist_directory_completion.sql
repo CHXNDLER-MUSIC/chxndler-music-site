@@ -41,6 +41,13 @@ alter table public.playlist_contacts
 
 alter table public.outreach_records add column if not exists match_reason text;
 
+-- Preserve legacy workflow labels already in use while allowing the playlist
+-- lifecycle requested by the directory and outreach UI.
+alter table public.outreach_records drop constraint if exists outreach_records_status_check;
+alter table public.outreach_records add constraint outreach_records_status_check
+  check (status is null or status in ('Suggested','Sent','Replied','Accepted','Placed','Declined',
+    'Planned','Contacted','In Discussion','In Conversation','Completed','Closed','Interested','Won','Not interested','Follow-up'));
+
 comment on column public.playlists.accepts_unsolicited is 'yes, no, or unknown; unknown is the default and should not be inferred.';
 comment on column public.playlists.availability_status is 'Research status for submissions: active, paused, closed, or unknown.';
 comment on column public.playlist_contacts.verification_source is 'Evidence that this contact is associated with this playlist.';
