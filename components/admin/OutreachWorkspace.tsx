@@ -18,7 +18,9 @@ export default function OutreachWorkspace({ initialSection = "collabs", onSectio
   const [section, setSection] = useState<Section>(initialSection);
   const [launchContactId, setLaunchContactId] = useState("");
   const [launchOpportunityId, setLaunchOpportunityId] = useState("");
-  const visibleSections = initialSongId ? sections.filter(([id]) => id !== "gigs") : sections;
+  const visibleSections = initialSongId
+    ? (["pitches", "sync", "collabs"] as Section[]).map(id => sections.find(([sectionId]) => sectionId === id)!).filter(Boolean)
+    : sections;
   useEffect(() => setSection(initialSection), [initialSection]);
   function changeSection(value: Section) { setSection(value); onSectionChange?.(value); }
   return <section>

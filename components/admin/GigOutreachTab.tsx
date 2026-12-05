@@ -33,6 +33,7 @@ export default function GigOutreachTab() {
   const [draft, setDraft] = useState<Omit<Venue, "id">>(blank);
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [columnFilters, setColumnFilters] = useState<{ performed: boolean | null; video_created: boolean | null }>({ performed: null, video_created: null });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -86,7 +87,8 @@ export default function GigOutreachTab() {
     }
   };
 
-  const visible = records.filter(row => Object.values(row).some(value => String(value ?? "").toLowerCase().includes(query.trim().toLowerCase())));
+  const visible = records.filter(row => Object.values(row).some(value => String(value ?? "").toLowerCase().includes(query.trim().toLowerCase())) && (columnFilters.performed === null || row.performed === columnFilters.performed) && (columnFilters.video_created === null || row.video_created === columnFilters.video_created));
+  const toggleColumnFilter = (key: "performed" | "video_created") => setColumnFilters(current => ({ ...current, [key]: current[key] === null ? true : current[key] === true ? false : null }));
   const editor = (value: Omit<Venue, "id">, change: (next: Omit<Venue, "id">) => void, id?: string) => (
     <form onSubmit={event => void save(event, id)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-xs font-semibold text-white/55">Shared contact<select value={value.contact_id || ""} onChange={event => { const contact=contacts.find(item=>item.id===event.target.value); change({ ...value, contact_id:event.target.value||null, first_name:contact?.first_name||value.first_name, last_name:contact?.last_name||value.last_name, contact_email:contact?.email||value.contact_email }); }} className={inputClass}><option value="">No linked contact</option>{contacts.map(contact=><option key={contact.id} value={contact.id}>{[contact.first_name,contact.last_name].filter(Boolean).join(" ")}{contact.venue?` · ${contact.venue}`:""}</option>)}</select></label>
@@ -113,7 +115,7 @@ export default function GigOutreachTab() {
     <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search venues, neighborhoods, contacts, notes…" className={`${inputClass} mb-4`} />
     {loading ? <p className="p-8 text-center text-sm text-white/45">Loading venues…</p> : <div className="overflow-x-auto rounded-xl border border-white/10">
       <table className="w-full min-w-[780px] border-collapse text-left text-sm">
-        <thead className="bg-white/[.06] text-[.65rem] uppercase tracking-[.12em] text-white/55"><tr>{["Venue", "Neighborhood", "Contact", "Date sent", "Performed", "Video created", "Details"].map(label => <th key={label} className="px-4 py-3">{label}</th>)}</tr></thead>
+        <thead className="bg-white/[.06] text-[.65rem] uppercase tracking-[.12em] text-white/55"><tr>{[["Venue", null], ["Neighborhood", null], ["Contact", null], ["Date sent", null], ["Performed", "performed"], ["Video created", "video_created"], ["Details", null]].map(([label, key]) => <th key={label} className="px-4 py-3">{key ? <button type="button" aria-label={`Filter by ${label}: ${columnFilters[key as "performed" | "video_created"] === null ? "all" : columnFilters[key as "performed" | "video_created"] ? "yes" : "no"}`} aria-pressed={columnFilters[key as "performed" | "video_created"] !== null} onClick={() => toggleColumnFilter(key as "performed" | "video_created")} className={`whitespace-nowrap transition hover:text-white ${columnFilters[key as "performed" | "video_created"] !== null ? "text-[#ff78ba]" : ""}`}>{label}{columnFilters[key as "performed" | "video_created"] !== null ? <span className="ml-1 normal-case tracking-normal">· {columnFilters[key as "performed" | "video_created"] ? "Yes" : "No"}</span> : null}</button> : label}</th>)}</tr></thead>
         <tbody>{visible.map((row, index) => <Fragment key={row.id}>
           <tr className={index % 2 ? "bg-white/[.015]" : ""}>
             <td className="border-t border-white/[.07] px-4 py-3 font-bold text-white">{row.venue}</td><td className="border-t border-white/[.07] px-4 py-3 text-white/65">{row.neighborhood || "—"}</td>

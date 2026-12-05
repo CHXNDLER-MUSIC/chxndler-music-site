@@ -7,158 +7,288 @@ import { songCoverPath } from "@/lib/songCover";
 type Row = Record<string, any>;
 type Directory = { contacts: Row[]; playlists: Row[]; songs: Row[]; ideas: Row[]; opportunities: Row[]; playlistContacts: Row[]; communications: Row[]; engagement: Row[]; researchMatches: Row[] };
 const empty: Directory = { contacts: [], playlists: [], songs: [], ideas: [], opportunities: [], playlistContacts: [], communications: [], engagement: [], researchMatches: [] };
-const statusOptions = ["Planned", "Sent", "In Discussion", "Accepted", "Completed", "Declined", "Closed"];
-const placementTypes = ["Film / TV", "Commercial / Brand", "Video Game", "Trailer", "Sync Agency", "Music Library", "Other"];
+const statuses = ["Suggested", "Sent", "Replied", "Accepted", "Placed", "Declined"];
 const input = "w-full rounded-lg border border-white/10 bg-[#111116] px-3 py-2.5 text-sm text-white outline-none focus:border-[#FD52AF]/60";
-const nameOf = (contact?: Row) => contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email || "Contact" : "No contact linked";
-const csv = (values: unknown) => Array.isArray(values) ? values.join(", ") : "";
+const statusTone: Record<string, string> = {
+  Suggested: "text-white/70",
+  Sent: "text-sky-200",
+  Replied: "text-violet-200",
+  Accepted: "text-emerald-200",
+  Placed: "text-emerald-300",
+  Declined: "text-white/40",
+};
+const nameOf = (contact?: Row) => contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email || "Contact" : "Contact not linked";
+const isPlaylistContact = (contact: Row) => [...(Array.isArray(contact.categories) ? contact.categories : []), contact.industry_category || ""].some(value => String(value).trim().toLowerCase() === "playlist");
+const statusOf = (row: Row) => {
+  if (statuses.includes(row.status)) return row.status;
+  if (["Contacted", "Follow-up", "Planned", "Draft Ready"].includes(row.status)) return row.sent_at ? "Sent" : "Suggested";
+  if (["In Discussion", "In Conversation", "Interested"].includes(row.status)) return "Replied";
+  if (["Completed", "Won"].includes(row.status)) return "Placed";
+  if (["Closed", "Not interested"].includes(row.status)) return "Declined";
+  return "Suggested";
+};
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 export default function PlaylistSyncWorkspace({ category, songId = "", contactId = "", launchOpportunityId = "", launchContactId = "", onLaunchConsumed }: { category: "Playlists" | "Sync"; songId?: string; contactId?: string; launchOpportunityId?: string; launchContactId?: string; onLaunchConsumed?: () => void }) {
-  const [data, setData] = useState<Directory>(empty), [busy, setBusy] = useState(true), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  const [data, setData] = useState<Directory>(empty);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
-  const [playlist, setPlaylist] = useState<Row | null>(null), [playlistDraft, setPlaylistDraft] = useState<Row | null>(null), [editingPlaylist, setEditingPlaylist] = useState(false), [newPlaylist, setNewPlaylist] = useState(false);
-  const [idea, setIdea] = useState<Row | null>(null), [ideaDraft, setIdeaDraft] = useState<Row | null>(null), [newIdea, setNewIdea] = useState(false);
-  const [opportunity, setOpportunity] = useState<Row | null>(null), [draft, setDraft] = useState<Row>({}), [invite, setInvite] = useState(""), [sending, setSending] = useState(false), [saving, setSaving] = useState(false), [preview, setPreview] = useState("");
-  const [newPitch, setNewPitch] = useState(false), [pitchDraft, setPitchDraft] = useState<Row>({ song_id: songId, playlist_id: "", contact_id: contactId, category, target_name: "", placementType: "Other", sync_idea_id: "" });
-  const [contactToLink, setContactToLink] = useState("");
-  const [activityChannel, setActivityChannel] = useState("email"), [activitySummary, setActivitySummary] = useState(""), [activityDate, setActivityDate] = useState(new Date().toISOString().slice(0, 10));
+  const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [songFilter, setSongFilter] = useState("");
+  const [selected, setSelected] = useState<Row | null>(null);
+  const [draft, setDraft] = useState<Row>({});
+  const [invite, setInvite] = useState("");
+  const [history, setHistory] = useState<Row[]>([]);
+  const [preview, setPreview] = useState("");
+  const [sendingId, setSendingId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [followUpMode, setFollowUpMode] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addSongId, setAddSongId] = useState(songId);
+  const [addContactId, setAddContactId] = useState(contactId || launchContactId);
+  const [addContactSearch, setAddContactSearch] = useState("");
+  const [addPlaylistId, setAddPlaylistId] = useState("");
+  const [addTargetName, setAddTargetName] = useState("");
+  const [addTargetUrl, setAddTargetUrl] = useState("");
 
   async function load() {
-    setBusy(true); setError("");
-    try { const response = await fetch("/api/admin/outreach-directory", { cache: "no-store" }), result = await response.json(); if (!response.ok) throw new Error(result.error || "Outreach directory could not load."); setData(result); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Outreach directory could not load."); }
-    finally { setBusy(false); }
-  }
-  useEffect(() => { void load(); }, []);
-  useEffect(() => {
-    if (busy) return;
-    if (launchOpportunityId) { void openOpportunity(launchOpportunityId); onLaunchConsumed?.(); }
-    else if (launchContactId) { startPitch(undefined, launchContactId); onLaunchConsumed?.(); }
-  }, [busy, launchOpportunityId, launchContactId]);
-
-  const contactsForPlaylist = (id: string): Row[] => data.playlistContacts.filter(item => item.playlist_id === id).map(item => ({ ...item, contact: data.contacts.find(c => c.id === item.contact_id) } as Row)).filter(item => item.contact);
-  const opportunities = useMemo(() => data.opportunities.filter(row => row.category === category && (!songId || row.song_id === songId) && (!contactId || row.contact_id === contactId) && (!query.trim() || `${row.song_title} ${row.target_name || row.playlist_name} ${row.contact_name} ${row.organization} ${row.status}`.toLowerCase().includes(query.trim().toLowerCase()))), [data.opportunities, category, songId, contactId, query]);
-  const currentSong = data.songs.find(row => row.id === draft.song_id);
-  const currentContact = data.contacts.find(row => row.id === draft.contact_id);
-  const currentPlaylist = data.playlists.find(row => row.id === draft.playlist_id);
-  const recipientWarning = draft.contact_id ? data.opportunities.find(row => row.contact_id === draft.contact_id && row.id !== opportunity?.id && row.sent_at && Date.now() - new Date(row.sent_at).getTime() < 7 * 86400000) : null;
-
-  async function post(action: string, payload: Row) {
-    const response = await fetch("/api/admin/outreach-directory", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, ...payload }) }), result = await response.json();
-    if (!response.ok) throw Object.assign(new Error(result.error || "Unable to save."), { status: response.status, existing: result.existing });
-    return result;
-  }
-  async function savePlaylist() {
-    if (!playlistDraft) return;
-    try { const result = await post("save-playlist", playlistDraft); setPlaylist({ ...playlistDraft, id: result.id }); setEditingPlaylist(false); setNewPlaylist(false); setNotice("Playlist saved."); await load(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Playlist could not be saved."); }
-  }
-  async function linkContact(primary = false) {
-    if (!playlist || !contactToLink) return;
-    try { await post("link-playlist-contact", { playlistId: playlist.id, contactId: contactToLink, primary }); setContactToLink(""); await load(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Contact could not be linked."); }
-  }
-  async function setPrimaryContact(id: string) {
-    if (!playlist) return;
-    try { await post("link-playlist-contact", { playlistId: playlist.id, contactId: id, primary: true }); await load(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Primary contact could not be changed."); }
-  }
-  function startPitch(forPlaylist?: Row, forContactId = "", forSongId = "") {
-    const linked = forPlaylist ? contactsForPlaylist(forPlaylist.id) : [];
-    const contact = forContactId || (linked.length === 1 ? linked[0].contact_id : "");
-    setPitchDraft({ song_id: forSongId || songId || "", playlist_id: forPlaylist?.id || "", contact_id: contact, category, target_name: "", placementType: "Other", sync_idea_id: idea?.id || "" });
-    setError(""); setNewPitch(true);
-  }
-  async function createPitch() {
+    setBusy(true);
     setError("");
     try {
-      const result = await post("create-opportunity", { category, songId: pitchDraft.song_id, contactId: pitchDraft.contact_id || null, playlistId: pitchDraft.playlist_id || null, targetName: category === "Sync" ? pitchDraft.target_name : "", placementType: pitchDraft.placementType, targetUrl: pitchDraft.opportunity_url || "", syncIdeaId: pitchDraft.sync_idea_id || null });
-      setNewPitch(false); await load(); await openOpportunity(result.id);
-    } catch (cause: any) {
-      if (cause?.status === 409 && cause.existing?.id) { setNotice("That pitch already exists. Opening the existing opportunity."); setNewPitch(false); await load(); await openOpportunity(cause.existing.id); }
-      else setError(cause instanceof Error ? cause.message : "Pitch could not be created.");
+      const response = await fetch("/api/admin/outreach-directory", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Outreach targets could not load.");
+      setData(result);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Outreach targets could not load.");
+    } finally {
+      setBusy(false);
     }
   }
-  async function openOpportunity(id: string) {
-    const row = data.opportunities.find(item => item.id === id); if (!row) return;
-    setOpportunity(row); setDraft({ ...row, pitch: row.pitch || "", email_subject: row.email_subject || "", status: row.status || "Planned", follow_up_at: row.follow_up_at || "", notes: row.notes || "" });
-    setInvite("");
-    const [workspaceResponse, communicationsResponse] = await Promise.all([fetch("/api/admin/outreach-workspace", { cache: "no-store" }), fetch(`/api/admin/outreach-communications?opportunity=${encodeURIComponent(id)}`, { cache: "no-store" })]);
-    const workspaceData = await workspaceResponse.json(), workspaceRow = (workspaceData.records || []).find((item: Row) => item.id === id);
-    setInvite(workspaceRow?.invitation_link || "");
-    setOpportunity({ ...row, invitation_link: workspaceRow?.invitation_link || null, communications: (await communicationsResponse.json()).communications || [] });
+  useEffect(() => { void load(); }, []);
+
+  const categoryRecords = useMemo(() => data.opportunities.filter(row => category === "Playlists" ? ["Playlists", "PLAYLIST", "PLAYLISTS"].includes(row.category) : row.category === "Sync"), [data.opportunities, category]);
+  const visible = useMemo(() => categoryRecords.filter(row => {
+    if ((songId && row.song_id !== songId) || (!songId && songFilter && row.song_id !== songFilter)) return false;
+    if (contactId && row.contact_id !== contactId) return false;
+    const status = statusOf(row);
+    if (statusFilter !== "All statuses" && status !== statusFilter) return false;
+    const contact = data.contacts.find(item => item.id === row.contact_id);
+    const playlist = data.playlists.find(item => item.id === row.playlist_id);
+    const haystack = `${row.song_title || ""} ${row.target_name || ""} ${playlist?.playlist_name || row.playlist_name || ""} ${nameOf(contact)} ${contact?.email || row.contact_email || ""} ${contact?.venue || row.organization || ""} ${status} ${row.pitch || ""}`.toLowerCase();
+    return !query.trim() || haystack.includes(query.trim().toLowerCase());
+  }).sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "")), [categoryRecords, songId, songFilter, contactId, statusFilter, query, data.contacts, data.playlists]);
+
+  function playlistsForContact(id: string) {
+    const ids = new Set(data.playlistContacts.filter(link => link.contact_id === id).map(link => link.playlist_id));
+    return data.playlists.filter(playlist => ids.has(playlist.id)).sort((a, b) => a.playlist_name.localeCompare(b.playlist_name));
   }
-  async function saveOpportunity(): Promise<boolean> {
-    if (!opportunity) return false;
-    setSaving(true); setError("");
-    try {
-      const response = await fetch("/api/admin/outreach-directory", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: opportunity.id, song_id: draft.song_id, contact_id: draft.contact_id || null, playlist_id: category === "Playlists" ? draft.playlist_id : null, sync_idea_id: category === "Sync" ? draft.sync_idea_id || null : null, target_name: category === "Sync" ? draft.target_name : null, project_type: category === "Sync" ? draft.project_type : null, opportunity_url: category === "Sync" ? draft.opportunity_url : null, email_subject: draft.email_subject, pitch: draft.pitch, status: draft.status, follow_up_at: draft.follow_up_at || null, notes: draft.notes }) }), result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Pitch could not be saved.");
-      setOpportunity({ ...opportunity, ...draft }); await load(); return true;
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pitch could not be saved."); return false; }
-    finally { setSaving(false); }
+  function readiness(row: Row) {
+    const contact = data.contacts.find(item => item.id === row.contact_id);
+    const song = data.songs.find(item => item.id === row.song_id);
+    if (!song) return "Assign a song";
+    if (!contact) return "Link a contact";
+    if (category === "Playlists" && !isPlaylistContact(contact)) return "Contact needs Playlist tag";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email || "")) return "Add contact email";
+    if (contact.connection_status === "do_not_contact") return "Do not contact";
+    if (category === "Playlists" && row.playlist_id && !data.playlistContacts.some(link => link.playlist_id === row.playlist_id && link.contact_id === contact.id)) return "Link playlist to contact";
+    if (category === "Sync" && !row.pitch?.trim()) return "Add personalized sync pitch";
+    return "";
   }
-  async function makeInvitation() {
-    if (!opportunity) return;
-    const response = await fetch("/api/admin/outreach-workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create-invitation", id: opportunity.id }) }), result = await response.json();
-    if (!response.ok) { setError(result.error || "Invitation could not be created."); return; }
-    setInvite(result.link); setNotice("Private invitation is ready.");
+  function engagementFor(id: string) {
+    const events = data.engagement.filter(event => event.outreach_record_id === id);
+    return {
+      viewed: events.filter(event => event.event_type === "invitation_viewed").length,
+      played: events.filter(event => ["playback_started", "playback_activity"].includes(event.event_type)).length,
+      replied: events.some(event => event.event_type === "recipient_response" || event.event_type === "manual_response"),
+    };
   }
-  async function logActivity() {
-    if (!opportunity || !activitySummary.trim()) return;
-    const response = await fetch("/api/admin/outreach-communications", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ opportunityId: opportunity.id, channel: activityChannel, summary: activitySummary, occurredAt: `${activityDate}T12:00:00.000Z` }) }), result = await response.json();
-    if (!response.ok) { setError(result.error || "Activity could not be saved."); return; }
-    setActivitySummary(""); await openOpportunity(opportunity.id); await load();
-  }
-  async function send() {
-    if (!opportunity) return;
-    setSending(true); setError("");
-    try {
-      if (!await saveOpportunity()) return;
-      const response = await fetch("/api/admin/outreach-workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: opportunity.sent_at ? "send-follow-up" : "send-pitch", id: opportunity.id, idempotencyKey: crypto.randomUUID(), ...draft, contact_email: currentContact?.email || draft.contact_email, contact_name: nameOf(currentContact), playlist_name: currentPlaylist?.playlist_name || draft.playlist_name, organization: currentContact?.venue || draft.organization }) }), result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Pitch email could not be sent.");
-      setInvite(result.invitationLink || invite); setDraft((current:Row)=>({...current,sent_at:result.sentAt||current.sent_at,status:result.status||current.status,follow_up_at:result.followUpAt||current.follow_up_at})); setOpportunity((current:Row|null)=>current?({...current,sent_at:result.sentAt||current.sent_at,status:result.status||current.status,follow_up_at:result.followUpAt||current.follow_up_at}):current); await load(); setNotice(opportunity.sent_at ? "Follow-up sent." : "Pitch sent.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pitch email could not be sent."); }
-    finally { setSending(false); }
-  }
-  function emailPreview() {
-    if (!invite) { setError("Create or open the private invitation before previewing the email."); return; }
-    const first = nameOf(currentContact).split(/\s+/)[0] || "there", song = currentSong;
-    const msg = composeOutreachMessage(draft.pitch || "", first, song?.title || "my song", song?.is_released !== false, song?.release_date);
-    setPreview(renderOutreachEmailHtml({ recipientName: nameOf(currentContact), recipientFirstName: first, songTitle: song?.title || "A song from CHXNDLER", coverUrl: song?.slug ? resolvePublicAsset(songCoverPath(song.slug, song.title)) : "", invitationUrl: invite, message: msg, subject: draft.email_subject || `A song for ${draft.target_name || currentPlaylist?.playlist_name || "you"}` }));
-  }
-  async function saveIdea() {
-    if (!ideaDraft) return;
-    try {
-      const response = await fetch("/api/admin/sync-workspace", { method: newIdea ? "POST" : "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(newIdea ? { kind: "idea", ...ideaDraft } : { kind: "idea", id: ideaDraft.id, ...ideaDraft }) }), result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Sync idea could not be saved.");
-      setIdea(null); setIdeaDraft(null); setNewIdea(false); await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Sync idea could not be saved."); }
+  function contactFor(row: Row) { return data.contacts.find(item => item.id === row.contact_id); }
+  function playlistFor(row: Row) { return data.playlists.find(item => item.id === row.playlist_id); }
+  function displayTarget(row: Row) {
+    const playlist = playlistFor(row);
+    if (category === "Playlists") return playlist?.playlist_name || "General curator / submission target";
+    return row.target_name || row.organization || "Sync submission target";
   }
 
-  const filteredPlaylists = data.playlists.filter(row => `${row.playlist_name} ${row.platform} ${csv(row.genres)} ${csv(row.moods)} ${contactsForPlaylist(row.id).map(item => nameOf(item.contact)).join(" ")}`.toLowerCase().includes(query.toLowerCase()));
-  const filteredResearchMatches = data.researchMatches.filter(row => (!songId || row.song_id === songId) && (!query.trim() || `${row.song_title} ${row.organization} ${row.category} ${row.lead_type} ${row.match_label} ${row.why}`.toLowerCase().includes(query.trim().toLowerCase())));
-  const filteredIdeas = data.ideas.filter(row => (!songId || row.song_id === songId) && `${row.song_title} ${row.big_category} ${row.core_emotion} ${row.movies} ${row.tv_cartoons} ${row.anime} ${row.reference_title} ${row.reference_type}`.toLowerCase().includes(query.toLowerCase()));
-  const field = (label: string, key: string, type = "text") => <label className="block text-xs text-white/55">{label}<input type={type} value={draft[key] || ""} onChange={event => setDraft((current: Row) => ({ ...current, [key]: event.target.value }))} className={`${input} mt-1`}/></label>;
+  async function openTarget(row: Row, followUp = false) {
+    setError("");
+    setNotice("");
+    setSelected(row);
+    setFollowUpMode(followUp);
+    setDraft({ ...row, status: statusOf(row), email_subject: row.email_subject || "", pitch: row.pitch || "", follow_up_at: row.follow_up_at || "", notes: row.notes || "", placement_type: row.placement_type || "" });
+    setInvite("");
+    setHistory([]);
+    const [workspaceResponse, historyResponse] = await Promise.all([
+      fetch("/api/admin/outreach-workspace", { cache: "no-store" }),
+      fetch(`/api/admin/outreach-communications?opportunity=${encodeURIComponent(row.id)}`, { cache: "no-store" }),
+    ]);
+    const [workspaceData, historyData] = await Promise.all([workspaceResponse.json(), historyResponse.json()]);
+    const current = (workspaceData.records || []).find((item: Row) => item.id === row.id);
+    if (current?.invitation_link) setInvite(current.invitation_link);
+    setHistory(historyData.communications || []);
+    if (current) setSelected((value: Row | null) => value ? { ...value, ...current } : value);
+  }
+
+  async function createTarget() {
+    setError("");
+    setNotice("");
+    const chosenSong = songId || addSongId;
+    if (!chosenSong) { setError("Choose a song for this target."); return; }
+    if (category === "Playlists" && !addContactId) { setError("Choose an existing Playlist contact."); return; }
+    if (category === "Sync" && !addTargetName.trim()) { setError("Enter the licensing target or project name."); return; }
+    try {
+      const response = await fetch("/api/admin/outreach-directory", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create-opportunity", category, songId: chosenSong, contactId: addContactId, playlistId: category === "Playlists" ? addPlaylistId || null : null, targetName: category === "Sync" ? addTargetName : "", targetUrl: addTargetUrl }) });
+      const result = await response.json();
+      if (!response.ok) {
+        if (response.status === 409 && result.existing?.id) {
+          setNotice("This song and target are already on the worklist.");
+          setAdding(false);
+          await load();
+          return;
+        }
+        throw new Error(result.error || "Target could not be added.");
+      }
+      setAdding(false);
+      setAddContactId(""); setAddContactSearch(""); setAddPlaylistId(""); setAddTargetName(""); setAddTargetUrl("");
+      if (!songId) setAddSongId("");
+      setNotice("Target added to the outreach worklist.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Target could not be added.");
+    }
+  }
+
+  async function sendTarget(row: Row, followUp = false) {
+    if (sendingId) return;
+    setSendingId(row.id);
+    setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/outreach-workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: followUp ? "send-follow-up" : "send-pitch", id: row.id, idempotencyKey: crypto.randomUUID(), pitch: row.pitch || "", email_subject: row.email_subject || "", follow_up_subject: row.follow_up_subject || "", follow_up_message: row.follow_up_message || "" }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Email could not be sent.");
+      setNotice(followUp ? "Follow-up sent." : "Pitch sent.");
+      await load();
+      if (selected?.id === row.id) await openTarget({ ...row, sent_at: result.sentAt, status: result.status, follow_up_at: result.followUpAt }, followUp);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Email could not be sent. Retry is available.");
+    } finally {
+      setSendingId("");
+    }
+  }
+
+  async function saveTarget() {
+    if (!selected) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/admin/outreach-directory", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: selected.id, song_id: draft.song_id, contact_id: draft.contact_id || null, playlist_id: category === "Playlists" ? draft.playlist_id || null : null, target_name: category === "Sync" ? draft.target_name : null, project_type: category === "Sync" ? draft.project_type : null, opportunity_url: category === "Sync" ? draft.opportunity_url : null, email_subject: draft.email_subject, pitch: draft.pitch, status: draft.status, follow_up_at: draft.follow_up_at || null, notes: draft.notes, placement_type: draft.placement_type || null }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Target could not be saved.");
+      setNotice("Outreach target saved.");
+      await load();
+      setSelected((current: Row | null) => current ? { ...current, ...draft } : current);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Target could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function makeInvitation() {
+    if (!selected) return;
+    setError("");
+    const response = await fetch("/api/admin/outreach-workspace", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create-invitation", id: selected.id }) });
+    const result = await response.json();
+    if (!response.ok) { setError(result.error || "Private listening invitation could not be created."); return; }
+    setInvite(result.link || "");
+    setNotice("Private listening invitation is ready.");
+  }
+
+  function previewEmail() {
+    if (!selected) return;
+    const contact = data.contacts.find(item => item.id === draft.contact_id);
+    const song = data.songs.find(item => item.id === draft.song_id);
+    const playlist = data.playlists.find(item => item.id === draft.playlist_id);
+    if (!invite) { setError("Create or open the private invitation before previewing the email."); return; }
+    const first = (nameOf(contact).split(/\s+/)[0] || "there");
+    const pitch = draft.pitch || `Hey ${first},\n\nI'm CHXNDLER, an independent alternative pop artist based in Brooklyn.\n\nI thought ${song?.title || "this song"} could be a good fit for ${playlist?.playlist_name || "your curation"} and wanted to share it with you.\n\nI've put together a private listening experience for you to explore the song and the world behind it.`;
+    const message = composeOutreachMessage(pitch, first, song?.title || "my song", song?.is_released !== false, song?.release_date);
+    setPreview(renderOutreachEmailHtml({ recipientName: nameOf(contact), recipientFirstName: first, songTitle: song?.title || "A song from CHXNDLER", coverUrl: song?.slug ? resolvePublicAsset(songCoverPath(song.slug, song.title)) : "", invitationUrl: invite, message, subject: draft.email_subject || `A song for ${playlist?.playlist_name || draft.target_name || "you"}`, ctaText: "Open Your Private Invitation →" }));
+  }
+
+  const selectedContact = data.contacts.find(item => item.id === draft.contact_id);
+  const selectedPlaylists = playlistsForContact(draft.contact_id || "");
+  const filteredAddContacts = data.contacts.filter(contact => (category !== "Playlists" || isPlaylistContact(contact)) && `${nameOf(contact)} ${contact.email || ""} ${contact.venue || ""} ${contact.role_title || ""}`.toLowerCase().includes(addContactSearch.toLowerCase()));
+  const addContactPlaylists = playlistsForContact(addContactId);
+  const scopedSong = data.songs.find(song => song.id === songId);
+  const tableColumns = songId ? "minmax(16rem,2fr) 8rem 10rem 8rem 7rem" : "7rem minmax(16rem,2fr) 8rem 10rem 8rem 7rem";
 
   return <section>
-    <div className="mb-4 flex flex-wrap items-center gap-3">{category === "Playlists" ? <><button type="button" onClick={() => { setPlaylistDraft({ playlist_name: "", platform: "Spotify", playlist_url: "", playlist_artwork_url: "", follower_count: "", genres: [], moods: [], playlist_categories: [], submission_method: "", submission_instructions: "", notes: "" }); setNewPlaylist(true); setEditingPlaylist(true); }} className="rounded-lg border border-white/15 px-4 py-2.5 text-sm font-bold text-white">+ Add Playlist</button><button type="button" onClick={() => startPitch()} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black">+ Pitch Song</button></> : <><button type="button" onClick={() => { setIdeaDraft({ song_id: songId || "", song_title: "", reference_title: "", reference_type: "Film", big_category: "", core_emotion: "", text_hooks: "", scenes_to_search: "", notes: "" }); setNewIdea(true); }} className="rounded-lg border border-white/15 px-4 py-2.5 text-sm font-bold text-white">+ Sync Idea</button><button type="button" onClick={() => startPitch()} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black">+ Sync Pitch</button></>}</div>
-    {error && <p role="alert" className="mb-3 rounded-lg border border-red-300/20 bg-red-300/[.06] p-3 text-sm text-red-100">{error}</p>}{notice && <p role="status" className="mb-3 text-sm text-emerald-200">{notice}</p>}
-    <div className="mb-3"><input value={query} onChange={event => setQuery(event.target.value)} placeholder={category === "Playlists" ? "Search playlists, pitches, songs, contacts…" : "Search sync ideas, songs, targets, contacts…"} className={`${input} w-full`}/></div>
-    {busy ? <p className="p-8 text-center text-sm text-white/45">Loading outreach records…</p> : category === "Playlists" ? <div className="space-y-7">
-      <section><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wide text-white/70">Playlist directory</h2><span className="text-xs text-white/40">{filteredPlaylists.length} playlists</span></div><div className="overflow-hidden rounded-xl border border-white/10"><div className="hidden grid-cols-[minmax(0,2fr)_1fr_1.2fr_1fr_.6fr] gap-3 bg-white/[.035] px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-white/40 md:grid"><span>Playlist</span><span>Platform</span><span>Genre / mood</span><span>Contact</span><span>Pitches</span></div>{filteredPlaylists.map(row => { const linked = contactsForPlaylist(row.id), count = data.opportunities.filter(item => item.playlist_id === row.id).length; return <button key={row.id} onClick={() => { setPlaylist(row); setPlaylistDraft({ ...row }); setEditingPlaylist(false); }} className="grid w-full grid-cols-2 gap-2 border-t border-white/[.07] px-4 py-3 text-left hover:bg-white/[.03] md:grid-cols-[minmax(0,2fr)_1fr_1.2fr_1fr_.6fr] md:items-center"><span className="flex min-w-0 items-center gap-3">{row.playlist_artwork_url && <img src={row.playlist_artwork_url} alt="" className="h-9 w-9 rounded object-cover"/>}<strong className="truncate text-sm">{row.playlist_name}</strong></span><span className="text-xs text-white/60">{row.platform || "—"}</span><span className="truncate text-xs text-white/55">{[...new Set([...(row.genres || []), ...(row.moods || [])])].join(" · ") || "—"}</span><span className="truncate text-xs text-white/60">{linked.map(item => nameOf(item.contact)).join(", ") || "No linked contact"}</span><span className="text-xs text-white/60">{count}</span></button>; })}{!filteredPlaylists.length && <p className="p-8 text-center text-sm text-white/40">No playlists found.</p>}</div></section>
-      <section><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wide text-white/70">Song pitches</h2><span className="text-xs text-white/40">{opportunities.length} pitches</span></div><div className="mb-2 hidden grid-cols-[1.3fr_1.2fr_1fr_.8fr_.7fr_.7fr_.7fr_.7fr_.8fr] gap-2 px-3 text-[10px] font-bold uppercase tracking-wide text-white/40 md:grid"><span>Song</span><span>Playlist</span><span>Contact</span><span>Status</span><span>Sent</span><span>Viewed</span><span>Played</span><span>Replied</span><span>Follow-up</span></div><div className="divide-y divide-white/[.07] rounded-xl border border-white/10">{opportunities.map(row => { const events = data.engagement.filter(item => item.outreach_record_id === row.id); const replied = events.filter(item => item.event_type === "recipient_response").length; const viewed = events.filter(item => item.event_type === "invitation_viewed").length; const played = events.filter(item => item.event_type === "playback_started").length; return <button key={row.id} onClick={() => void openOpportunity(row.id)} className="grid w-full grid-cols-2 gap-2 px-4 py-3 text-left hover:bg-white/[.03] md:grid-cols-[1.3fr_1.2fr_1fr_.8fr_.7fr_.7fr_.7fr_.7fr_.8fr] md:items-center"><span className="text-sm font-semibold">{row.song_title}</span><span className="truncate text-xs text-white/70">{row.playlist_name || row.target_name}</span><span className="truncate text-xs text-white/60">{nameOf(data.contacts.find(item => item.id === row.contact_id))}</span><span className="text-xs text-white/65">{row.status || "Planned"}</span><span className="text-xs text-white/55">{row.sent_at || "—"}</span><span className="text-xs text-white/55">{viewed}</span><span className="text-xs text-white/55">{played}</span><span className="text-xs text-white/55">{replied}</span><span className="text-xs text-white/55">{row.follow_up_at || "—"}</span></button>; })}{!opportunities.length && <p className="p-8 text-center text-sm text-white/40">No pitches yet.</p>}</div></section>
-      <section><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wide text-white/70">Playlist research matches</h2><span className="text-xs text-white/40">{filteredResearchMatches.length} matches</span></div><div className="divide-y divide-white/[.07] rounded-xl border border-white/10">{filteredResearchMatches.map(row => <article key={row.import_match_key} className="grid gap-2 px-4 py-3 md:grid-cols-[1fr_1.4fr_1fr_1fr]"><div><strong className="text-sm">{row.organization}</strong><p className="mt-1 text-xs text-white/50">{row.song_title}</p></div><div><p className="text-xs font-semibold text-[#ff83c0]">{row.category}{row.lead_type ? ` · ${row.lead_type}` : ""}</p><p className="mt-1 text-xs leading-5 text-white/55">{row.why || row.match_label || "Research match"}</p></div><div className="text-xs text-white/55">{row.submission_route || "Submission route not listed"}{row.cost_note ? ` · ${row.cost_note}` : ""}</div><div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full bg-white/[.06] px-2 py-1 text-white/60">{row.match_review_status || "Unreviewed"}</span>{row.source_url && <a href={row.source_url} target="_blank" rel="noreferrer" className="text-sky-300">Source ↗</a>}</div></article>)}{!filteredResearchMatches.length && <p className="p-8 text-center text-sm text-white/40">No playlist research matches found.</p>}</div></section>
-    </div> : <div className="space-y-7"><section><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wide text-white/70">Sync ideas</h2><span className="text-xs text-white/40">{filteredIdeas.length} ideas</span></div><div className="overflow-hidden rounded-xl border border-white/10"><div className="hidden grid-cols-[2rem_1.3fr_1fr_1fr_1fr_.7fr] gap-3 bg-white/[.035] px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-white/40 md:grid"><span>★</span><span>Reference</span><span>Type</span><span>Song</span><span>Theme / emotion</span><span>Pitches</span></div>{filteredIdeas.map(row => <button key={row.id} onClick={() => { setIdea(row); setIdeaDraft({ ...row, reference_title: row.reference_title || row.movies || "" }); }} className="grid w-full grid-cols-[2rem_1fr] gap-2 border-t border-white/[.07] px-4 py-3 text-left hover:bg-white/[.03] md:grid-cols-[2rem_1.3fr_1fr_1fr_1fr_.7fr] md:items-center"><span className="text-yellow-200">{row.is_favorite ? "★" : "☆"}</span><span className="truncate text-sm font-semibold">{row.reference_title || row.movies || row.tv_cartoons || row.anime || "Creative direction"}</span><span className="text-xs text-white/55">{row.reference_type || "Film / TV"}</span><span className="text-xs text-white/65">{row.song_title}</span><span className="truncate text-xs text-white/55">{[row.big_category, row.core_emotion].filter(Boolean).join(" · ")}</span><span className="text-xs text-white/55">{data.opportunities.filter(item => item.sync_idea_id === row.id).length}</span></button>)}{!filteredIdeas.length && <p className="p-8 text-center text-sm text-white/40">No sync ideas found.</p>}</div></section><section><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wide text-white/70">Sync pitches</h2><span className="text-xs text-white/40">{opportunities.length} pitches</span></div><div className="mb-2 hidden grid-cols-[1.3fr_1.2fr_1fr_.8fr_.7fr_.7fr_.7fr_.7fr_.8fr] gap-2 px-3 text-[10px] font-bold uppercase tracking-wide text-white/40 md:grid"><span>Song</span><span>Target</span><span>Contact</span><span>Status</span><span>Sent</span><span>Viewed</span><span>Played</span><span>Replied</span><span>Follow-up</span></div><div className="divide-y divide-white/[.07] rounded-xl border border-white/10">{opportunities.map(row => { const events = data.engagement.filter(item => item.outreach_record_id === row.id); const replied = events.filter(item => item.event_type === "recipient_response").length; const viewed = events.filter(item => item.event_type === "invitation_viewed").length; const played = events.filter(item => item.event_type === "playback_started").length; return <button key={row.id} onClick={() => void openOpportunity(row.id)} className="grid w-full grid-cols-2 gap-2 px-4 py-3 text-left hover:bg-white/[.03] md:grid-cols-[1.3fr_1.2fr_1fr_.8fr_.7fr_.7fr_.7fr_.7fr_.8fr] md:items-center"><span className="text-sm font-semibold">{row.song_title}</span><span className="truncate text-xs text-white/70">{row.target_name || row.playlist_name}</span><span className="truncate text-xs text-white/60">{nameOf(data.contacts.find(item => item.id === row.contact_id))}</span><span className="text-xs text-white/65">{row.status || "Planned"}</span><span className="text-xs text-white/55">{row.sent_at || "—"}</span><span className="text-xs text-white/55">{viewed}</span><span className="text-xs text-white/55">{played}</span><span className="text-xs text-white/55">{replied}</span><span className="text-xs text-white/55">{row.follow_up_at || "—"}</span></button>; })}{!opportunities.length && <p className="p-8 text-center text-sm text-white/40">No pitches yet.</p>}</div></section></div>}
+    <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{songId ? scopedSong?.title || "Song outreach" : "All songs"}</p><h2 className="mt-1 text-lg font-bold">{category === "Playlists" ? "Playlist Outreach" : "Sync Outreach"}</h2></div>
+      <button type="button" onClick={() => { setAdding(true); setError(""); setAddSongId(songId); setAddContactId(contactId || launchContactId || ""); }} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black transition hover:bg-[#ff7fbe]">+ Add Target</button>
+    </header>
 
-    {playlist && <div className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-3" onMouseDown={event => event.target === event.currentTarget && setPlaylist(null)}><section className="max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d12] p-5"><header className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-widest text-[#FD52AF]">Playlist details</p><h2 className="mt-1 text-xl font-bold">{playlist.playlist_name}</h2></div><button onClick={() => setPlaylist(null)} className="text-white/60">Close</button></header>{editingPlaylist ? <div className="mt-5 grid gap-3 md:grid-cols-2">{([["playlist_name","Name"],["platform","Platform"],["playlist_url","Playlist URL"],["playlist_artwork_url","Artwork URL"],["follower_count","Follower count"],["submission_method","Submission method"]] as const).map(([key,label]) => <label key={key} className="text-xs text-white/55">{label}<input type={key === "follower_count" ? "number" : "text"} value={playlistDraft?.[key] || ""} onChange={event => setPlaylistDraft((current: Row) => ({ ...current, [key]: event.target.value }))} className={`${input} mt-1`}/></label>)}{([["genres","Genres (comma separated)"],["moods","Moods (comma separated)"],["playlist_categories","Categories (comma separated)"]] as const).map(([key,label]) => <label key={key} className="text-xs text-white/55">{label}<input value={csv(playlistDraft?.[key])} onChange={event => setPlaylistDraft((current: Row) => ({ ...current, [key]: event.target.value.split(",").map((v:string)=>v.trim()).filter(Boolean) }))} className={`${input} mt-1`}/></label>)}<label className="text-xs text-white/55 md:col-span-2">Submission instructions<textarea value={playlistDraft?.submission_instructions || ""} onChange={event => setPlaylistDraft((current: Row) => ({ ...current, submission_instructions: event.target.value }))} className={`${input} mt-1`} rows={3}/></label><label className="text-xs text-white/55 md:col-span-2">Notes<textarea value={playlistDraft?.notes || ""} onChange={event => setPlaylistDraft((current: Row) => ({ ...current, notes: event.target.value }))} className={`${input} mt-1`} rows={3}/></label><button onClick={() => void savePlaylist()} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black">Save playlist</button></div> : <><div className="mt-4 flex justify-between"><div className="text-sm text-white/60">{playlist.platform || "Platform not set"} · {playlist.follower_count?.toLocaleString?.() || "Followers unknown"}<p className="mt-1">{[...(playlist.genres || []), ...(playlist.moods || [])].join(" · ")}</p></div><button onClick={() => { setPlaylistDraft({ ...playlist }); setEditingPlaylist(true); }} className="text-sm text-[#ff83c0]">Edit details</button></div>{playlist.playlist_url && <a href={playlist.playlist_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm text-sky-300">Open playlist ↗</a>}<section className="mt-6"><h3 className="text-sm font-bold">Contacts</h3><div className="mt-2 flex flex-wrap gap-2">{contactsForPlaylist(playlist.id).map(item => <div key={item.contact_id} className="flex items-center gap-2 rounded-lg bg-white/[.05] px-3 py-2 text-xs"><span>{nameOf(item.contact)}{item.contact.email ? ` · ${item.contact.email}` : ""}{item.is_primary ? " · Primary" : ""}</span>{!item.is_primary && <button onClick={() => void setPrimaryContact(item.contact_id)} className="text-[#ff83c0]">Set primary</button>}</div>)}<select value={contactToLink} onChange={event => setContactToLink(event.target.value)} className={`${input} max-w-sm`}><option value="">Link existing contact…</option>{data.contacts.map(row => <option key={row.id} value={row.id}>{nameOf(row)} · {row.email || "no email"}</option>)}</select><button onClick={() => void linkContact(contactsForPlaylist(playlist.id).length === 0)} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Link contact</button></div></section><section className="mt-6"><div className="flex items-center justify-between"><h3 className="text-sm font-bold">Song pitches</h3><button onClick={() => startPitch(playlist)} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-xs font-bold text-black">+ Pitch Song</button></div><div className="mt-2 divide-y divide-white/10">{data.opportunities.filter(row => row.playlist_id === playlist.id).map(row => <button key={row.id} onClick={() => void openOpportunity(row.id)} className="grid w-full grid-cols-2 gap-2 py-3 text-left"><span>{row.song_title}</span><span>{row.status}</span><span className="text-xs text-white/50">{row.contact_name || "Contact not set"}</span><span className="text-xs text-white/50">{row.sent_at || "Not sent"} · Follow-up {row.follow_up_at || "—"}</span></button>)}</div></section></>}</section></div>}
-    {(newPitch || opportunity) && <div className="fixed inset-0 z-[120] grid place-items-center bg-black/80 p-2 sm:p-5" onMouseDown={event => event.target === event.currentTarget && (setNewPitch(false), setOpportunity(null))}><section className="flex max-h-[94dvh] min-h-0 w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d12]"><header className="flex items-center justify-between border-b border-white/10 px-5 py-4"><div><p className="text-[10px] font-bold uppercase tracking-widest text-[#FD52AF]">{category} · Opportunity</p><h2 className="text-lg font-bold">{opportunity ? (draft.target_name || draft.playlist_name || currentPlaylist?.playlist_name) : "Create pitch"}</h2></div><button onClick={() => { setNewPitch(false); setOpportunity(null); }} className="text-white/60">Close</button></header><div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-      <section><h3 className="mb-3 text-xs font-bold uppercase tracking-wide text-white/70">01 · Opportunity details</h3><div className="grid gap-3 md:grid-cols-2">{!opportunity && <label className="text-xs text-white/55">Song<select value={pitchDraft.song_id} onChange={event => setPitchDraft((current:Row)=>({...current,song_id:event.target.value}))} className={`${input} mt-1`}><option value="">Choose song</option>{data.songs.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></label>}{category === "Playlists" ? <><label className="text-xs text-white/55">Playlist<select value={opportunity ? draft.playlist_id : pitchDraft.playlist_id} onChange={event => { const playlistId = event.target.value; if (opportunity) setDraft((c:Row)=>({...c,playlist_id:playlistId})); else { const linked = contactsForPlaylist(playlistId); setPitchDraft((c:Row)=>({...c,playlist_id:playlistId,contact_id:linked.length===1?linked[0].contact_id:""})); } }} className={`${input} mt-1`}><option value="">Choose playlist</option>{data.playlists.map(row=><option key={row.id} value={row.id}>{row.playlist_name}</option>)}</select></label><p className="text-xs text-white/50">{currentPlaylist?.platform || "Platform not set"}{currentPlaylist?.playlist_url ? <> · <a className="text-sky-300" href={currentPlaylist.playlist_url} target="_blank" rel="noreferrer">Open playlist ↗</a></> : ""}</p></> : <><label className="text-xs text-white/55">Licensing target / project<input value={opportunity ? draft.target_name || "" : pitchDraft.target_name} onChange={event => opportunity ? setDraft((c:Row)=>({...c,target_name:event.target.value})) : setPitchDraft((c:Row)=>({...c,target_name:event.target.value}))} className={`${input} mt-1`}/></label><label className="text-xs text-white/55">Placement type<select value={opportunity ? draft.project_type || "Other" : pitchDraft.placementType} onChange={event => opportunity ? setDraft((c:Row)=>({...c,project_type:event.target.value})) : setPitchDraft((c:Row)=>({...c,placementType:event.target.value}))} className={`${input} mt-1`}>{placementTypes.map(value=><option key={value}>{value}</option>)}</select></label><label className="text-xs text-white/55">Creative sync idea<select value={opportunity ? draft.sync_idea_id || "" : pitchDraft.sync_idea_id} onChange={event => opportunity ? setDraft((c:Row)=>({...c,sync_idea_id:event.target.value})) : setPitchDraft((c:Row)=>({...c,sync_idea_id:event.target.value}))} className={`${input} mt-1`}><option value="">No linked idea</option>{data.ideas.filter(row=>!row.song_id || row.song_id===(opportunity?draft.song_id:pitchDraft.song_id)).map(row=><option key={row.id} value={row.id}>{row.song_title} · {row.movies || row.reference_title || row.big_category}</option>)}</select></label></>}
-      <label className="text-xs text-white/55">Contact<select value={opportunity ? draft.contact_id || "" : pitchDraft.contact_id} onChange={event => { const contact = event.target.value; if (opportunity) setDraft((c:Row)=>({...c,contact_id:contact})); else setPitchDraft((c:Row)=>({...c,contact_id:contact})); }} className={`${input} mt-1`}><option value="">Choose contact</option>{data.contacts.map(row=><option key={row.id} value={row.id}>{nameOf(row)}{row.email ? ` · ${row.email}` : ""}</option>)}</select></label>{opportunity && <label className="text-xs text-white/55">Status<select value={draft.status || "Planned"} onChange={event=>setDraft((c:Row)=>({...c,status:event.target.value}))} className={`${input} mt-1`}>{statusOptions.map(value=><option key={value}>{value}</option>)}</select></label>}</div>{recipientWarning && <p className="mt-3 rounded-lg border border-amber-200/20 bg-amber-200/[.06] p-3 text-xs text-amber-100">This contact received another pitch recently ({recipientWarning.sent_at}). You can continue if this timing is intentional.</p>}</section>
-      {opportunity && <><section className="border-t border-white/10 pt-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-wide text-white/70">02 · Pitch &amp; private invitation</h3><div className="grid gap-3"><label className="text-xs text-white/55">Email subject<input value={draft.email_subject || ""} onChange={event=>setDraft((c:Row)=>({...c,email_subject:event.target.value}))} className={`${input} mt-1`}/></label><label className="text-xs text-white/55">Personalized email message<textarea rows={6} value={draft.pitch || ""} onChange={event=>setDraft((c:Row)=>({...c,pitch:event.target.value}))} className={`${input} mt-1`} /></label><div className="rounded-xl bg-white/[.04] p-4"><div className="flex flex-wrap gap-2"><button onClick={()=>void makeInvitation()} className="rounded-lg border border-white/15 px-3 py-2 text-xs">{invite ? "Invitation Ready" : "Create Private Invitation"}</button><button disabled={!invite} onClick={()=>window.open(`${invite}${invite.includes("?")?"&":"?"}preview=admin`,"_blank","noopener,noreferrer")} className="rounded-lg border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Preview Invitation</button><button disabled={!invite} onClick={()=>void navigator.clipboard.writeText(invite)} className="rounded-lg border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Copy Link</button><button disabled={!draft.pitch} onClick={()=>void navigator.clipboard.writeText(draft.pitch)} className="rounded-lg border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Copy Pitch</button><button disabled={!invite} onClick={emailPreview} className="rounded-lg border border-[#FD52AF]/35 px-3 py-2 text-xs disabled:opacity-40">Preview Email</button></div>{invite ? <p className="mt-2 text-xs text-emerald-200">Private invitation ready. The URL stays hidden.</p> : <p className="mt-2 text-xs text-white/40">Create a link when you are ready to preview or send.</p>}</div></div></section><section className="border-t border-white/10 pt-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-wide text-white/70">03 · Activity &amp; follow-up</h3><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{["pitch_sent","invitation_viewed","playback_started","recipient_response"].map((type,index)=><div key={type} className="rounded-lg bg-white/[.04] p-3"><strong className="text-lg">{index===0?(draft.sent_at?"1":"0"):data.engagement.filter(row=>row.outreach_record_id===opportunity.id&&row.event_type===type).length}</strong><p className="text-[11px] text-white/45">{["Sent","Viewed","Played","Replied"][index]}</p></div>)}</div><div className="mt-3 grid gap-3 md:grid-cols-2">{field("Last contacted", "sent_at", "date")}{field("Next follow-up", "follow_up_at", "date")}</div><div className="mt-3 grid gap-2 md:grid-cols-[8rem_9rem_minmax(0,1fr)_auto]"><select value={activityChannel} onChange={event=>setActivityChannel(event.target.value)} className={input}>{[["email","Email"],["dm","DM"],["call","Call"],["meeting","Meeting"],["note","Note"],["response","Response"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><input type="date" value={activityDate} onChange={event=>setActivityDate(event.target.value)} className={input}/><input value={activitySummary} onChange={event=>setActivitySummary(event.target.value)} placeholder="Log a communication or next step" className={input}/><button onClick={()=>void logActivity()} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Log Activity</button></div><div className="mt-3 max-h-36 overflow-y-auto text-xs text-white/50">{(opportunity.communications || []).map((row:Row)=><p key={row.id} className="border-t border-white/5 py-2">{row.channel} · {new Date(row.occurred_at).toLocaleString()} · {row.summary}</p>)}</div></section><section className="border-t border-white/10 pt-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-wide text-white/70">04 · Internal notes</h3><textarea rows={3} value={draft.notes || ""} onChange={event=>setDraft((c:Row)=>({...c,notes:event.target.value}))} className={input}/></section></>}
-      </div><footer className="flex shrink-0 justify-between border-t border-white/10 bg-[#0d0d12] p-4"><button onClick={()=>{setNewPitch(false);setOpportunity(null);}} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Close</button><div className="flex gap-2">{opportunity ? <><button disabled={saving||sending} onClick={()=>void saveOpportunity()} className="rounded-lg border border-white/15 px-4 py-2 text-sm">{saving?"Saving…":"Save Changes"}</button><button disabled={saving||sending||!draft.contact_id} onClick={()=>void send()} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black">{sending?"Sending…":draft.sent_at?"Send Follow-up":"Send Pitch"}</button></> : <button onClick={()=>void createPitch()} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black">Create Pitch</button>}</div></footer></section></div>}
-    {(editingPlaylist || newPlaylist) && !playlist && <div className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-4"><section className="w-full max-w-3xl rounded-2xl border border-white/10 bg-[#0d0d12] p-5"><h2 className="text-lg font-bold">Add playlist</h2>{playlistDraft && <><div className="mt-4 grid gap-3 md:grid-cols-2">{([["playlist_name","Name"],["platform","Platform"],["playlist_url","Playlist URL"],["playlist_artwork_url","Artwork URL"],["follower_count","Follower count"],["submission_method","Submission method"]] as const).map(([key,label])=><label key={key} className="text-xs text-white/55">{label}<input value={playlistDraft[key]||""} onChange={event=>setPlaylistDraft((c:Row)=>({...c,[key]:event.target.value}))} className={`${input} mt-1`}/></label>)}</div><div className="mt-4 flex justify-end gap-2"><button onClick={()=>{setEditingPlaylist(false);setNewPlaylist(false);}} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Cancel</button><button onClick={()=>void savePlaylist()} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black">Save Playlist</button></div></>}</section></div>}
-    {(idea || newIdea) && ideaDraft && <div className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-4"><section className="max-h-[90dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d12] p-5"><h2 className="text-lg font-bold">{newIdea?"New sync idea":"Creative sync idea"}</h2><h3 className="mt-5 text-xs font-bold uppercase tracking-wide text-[#FD52AF]">01 · Creative direction</h3><div className="mt-3 grid gap-3 md:grid-cols-2"><label className="text-xs text-white/55">Song<select value={ideaDraft.song_id||""} onChange={event=>setIdeaDraft((c:Row)=>({...c,song_id:event.target.value,song_title:data.songs.find(s=>s.id===event.target.value)?.title||""}))} className={`${input} mt-1`}><option value="">Choose song</option>{data.songs.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></label><label className="text-xs text-white/55">Reference title<input value={ideaDraft.reference_title||ideaDraft.movies||""} onChange={event=>setIdeaDraft((c:Row)=>({...c,reference_title:event.target.value,movies:event.target.value}))} className={`${input} mt-1`}/></label><label className="text-xs text-white/55">Reference type<select value={ideaDraft.reference_type||"Film"} onChange={event=>setIdeaDraft((c:Row)=>({...c,reference_type:event.target.value}))} className={`${input} mt-1`}>{["Film","TV","Anime","Commercial","Video Game","Trailer","Other"].map(row=><option key={row}>{row}</option>)}</select></label><label className="text-xs text-white/55">Theme<input value={ideaDraft.big_category||""} onChange={event=>setIdeaDraft((c:Row)=>({...c,big_category:event.target.value}))} className={`${input} mt-1`}/></label><label className="text-xs text-white/55">Core emotion<input value={ideaDraft.core_emotion||""} onChange={event=>setIdeaDraft((c:Row)=>({...c,core_emotion:event.target.value}))} className={`${input} mt-1`}/></label><label className="text-xs text-white/55">Creative hook<textarea value={ideaDraft.text_hooks||""} onChange={event=>setIdeaDraft((c:Row)=>({...c,text_hooks:event.target.value}))} className={`${input} mt-1`} rows={2}/></label><label className="text-xs text-white/55 md:col-span-2">Ideal scene / placement<textarea value={ideaDraft.scenes_to_search||""} onChange={event=>setIdeaDraft((c:Row)=>({...c,scenes_to_search:event.target.value}))} className={`${input} mt-1`} rows={2}/></label><label className="text-xs text-white/55 md:col-span-2">Notes<textarea value={ideaDraft.notes||""} onChange={event=>setIdeaDraft((c:Row)=>({...c,notes:event.target.value}))} className={`${input} mt-1`} rows={3}/></label></div><h3 className="mt-5 text-xs font-bold uppercase tracking-wide text-[#FD52AF]">02 · Linked pitches</h3><div className="mt-2">{data.opportunities.filter(row=>row.sync_idea_id===ideaDraft.id).map(row=><button key={row.id} onClick={()=>{setIdea(null);void openOpportunity(row.id)}} className="block w-full border-t border-white/10 py-2 text-left text-sm">{row.target_name} · {row.contact_name} · {row.status}</button>)}</div><div className="mt-4 flex justify-between"><button onClick={()=>startPitch(undefined,"",ideaDraft.song_id)} className="rounded-lg border border-[#FD52AF]/40 px-4 py-2 text-sm">+ Create Pitch</button><div className="flex gap-2"><button onClick={()=>{setIdea(null);setNewIdea(false);}} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Close</button><button onClick={()=>void saveIdea()} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black">Save Idea</button></div></div></section></div>}
-    {preview && <div className="fixed inset-0 z-[150] grid place-items-center bg-black/80 p-4" onMouseDown={event=>event.target===event.currentTarget&&setPreview("")}><section className="h-[90dvh] w-full max-w-3xl overflow-hidden rounded-xl bg-white"><header className="flex justify-between bg-[#0d0d12] p-3 text-sm"><span>Recipient email preview</span><button onClick={()=>setPreview("")}>Close</button></header><iframe title="Branded email preview" srcDoc={preview} sandbox="" className="h-full w-full"/></section></div>}
+    <div className="mb-3 flex flex-wrap gap-2">
+      <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Search outreach targets" placeholder="Search playlist, curator, song…" className={`${input} min-w-52 flex-1`}/>
+      {!songId && <select value={songFilter} onChange={event => setSongFilter(event.target.value)} aria-label="Filter by song" className={`${input} sm:max-w-56`}><option value="">All songs</option>{data.songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select>}
+      <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Filter by status" className={`${input} sm:max-w-48`}><option>All statuses</option>{statuses.map(status => <option key={status}>{status}</option>)}</select>
+    </div>
+
+    {error && <p role="alert" className="mb-3 rounded-lg border border-red-400/25 bg-red-400/[.08] px-3 py-2 text-sm text-red-200">{error}</p>}
+    {notice && <p role="status" className="mb-3 rounded-lg border border-emerald-400/20 bg-emerald-400/[.06] px-3 py-2 text-sm text-emerald-100">{notice}</p>}
+
+    <div className="overflow-x-auto rounded-xl border border-white/10">
+      <div className="grid min-w-[850px] items-center gap-3 bg-white/[.035] px-4 py-3 text-[.62rem] font-bold uppercase tracking-wider text-white/40" style={{ gridTemplateColumns: tableColumns }}>
+        {!songId && <span>Song</span>}<span>{category === "Playlists" ? "Playlist / Contact" : "Target / Contact"}</span><span>Status</span><span>Activity</span><span>Follow-up</span><span>Action</span>
+      </div>
+      {busy ? <p className="p-8 text-center text-sm text-white/45">Loading outreach targets…</p> : visible.length ? <div className="divide-y divide-white/[.07]">
+        {visible.map(row => {
+          const contact = contactFor(row), playlist = playlistFor(row), status = statusOf(row), need = readiness(row), activity = engagementFor(row.id);
+          const followUpDue = Boolean(row.follow_up_at && row.follow_up_at <= today() && status === "Sent");
+          const url = playlist?.playlist_url || row.link;
+          return <div key={row.id} role="button" tabIndex={0} onClick={event => { if ((event.target as HTMLElement).closest("a,button,input,select")) return; void openTarget(row); }} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); void openTarget(row); } }} className="grid min-w-[850px] items-center gap-3 px-4 py-3.5 transition hover:bg-white/[.035] focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#FD52AF]" style={{ gridTemplateColumns: tableColumns }}>
+            {!songId && <span className="truncate text-xs font-semibold text-white/65">{row.song_title || data.songs.find(song => song.id === row.song_id)?.title || "Song not linked"}</span>}
+            <span className="min-w-0">{url ? <a href={url} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()} className="block truncate text-sm font-bold text-white hover:text-[#ff8bc4]">{displayTarget(row)} ↗</a> : <strong className="block truncate text-sm font-bold text-white">{displayTarget(row)}</strong>}<span className="mt-1 block truncate text-xs text-white/45">{nameOf(contact)}{contact?.email ? ` · ${contact.email}` : ""}</span>{need && <span className="mt-1 block text-[.62rem] font-semibold text-amber-200/80">Needs Info · {need}</span>}</span>
+            <span className={`text-xs font-semibold ${statusTone[status] || "text-white/60"}`}>{status}</span>
+            <span className="flex flex-wrap gap-x-2 text-xs text-white/55" aria-label={`${activity.viewed} views, ${activity.played} plays${activity.replied ? ", replied" : ""}`}>{activity.viewed > 0 && <span title={`${activity.viewed} private link view${activity.viewed === 1 ? "" : "s"}`}>◉ Viewed</span>}{activity.played > 0 && <span title={`${activity.played} song play event${activity.played === 1 ? "" : "s"}`}>▶ Played</span>}{activity.replied && <span title="Recipient response">↩ Replied</span>}{!activity.viewed && !activity.played && !activity.replied && <span>—</span>}</span>
+            <span className={`text-xs ${followUpDue ? "font-semibold text-amber-200" : "text-white/55"}`}>{row.follow_up_at || "—"}{followUpDue ? " · Due" : ""}</span>
+            <span>{row.sent_at ? <button type="button" onClick={() => void openTarget(row, followUpDue)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-white/80 hover:border-[#FD52AF]/45 hover:text-white">{followUpDue ? "Follow Up" : "View"}</button> : <button type="button" disabled={Boolean(need) || sendingId === row.id} title={need || "Send playlist pitch"} onClick={() => void sendTarget(row)} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-xs font-bold text-black hover:bg-[#ff7fbe] disabled:cursor-not-allowed disabled:opacity-40">{sendingId === row.id ? "Sending…" : "Send"}</button>}</span>
+          </div>;
+        })}
+      </div> : <p className="p-10 text-center text-sm text-white/45">{categoryRecords.length ? "No targets match these filters." : songId ? "No targets assigned to this song yet. Add a target or assign one through SQL." : "No outreach targets yet. Add a target to begin."}</p>}
+    </div>
+
+    {adding && <div className="fixed inset-0 z-[120] grid place-items-center bg-black/80 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAdding(false); }}><section role="dialog" aria-modal="true" aria-labelledby="add-target-title" className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d12] p-5 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><p className="text-[.62rem] font-bold uppercase tracking-widest text-[#FD52AF]">{category} outreach</p><h3 id="add-target-title" className="mt-1 text-xl font-bold">Add target</h3></div><button type="button" onClick={() => setAdding(false)} className="text-sm text-white/55">Close</button></div>
+      <div className="mt-5 grid gap-3">
+        {!songId && <label className="text-xs text-white/55">Song<select value={addSongId} onChange={event => setAddSongId(event.target.value)} className={`${input} mt-1`}><option value="">Choose a song</option>{data.songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label>}
+        <label className="text-xs text-white/55">Search existing {category === "Playlists" ? "Playlist contacts" : "contacts"}<input value={addContactSearch} onChange={event => setAddContactSearch(event.target.value)} placeholder="Name, email, organization…" className={`${input} mt-1`}/></label>
+        <label className="text-xs text-white/55">Contact<select value={addContactId} onChange={event => { setAddContactId(event.target.value); setAddPlaylistId(""); }} className={`${input} mt-1`}><option value="">Choose a contact</option>{filteredAddContacts.map(contact => <option key={contact.id} value={contact.id}>{nameOf(contact)}{contact.email ? ` · ${contact.email}` : " · no email"}{contact.venue ? ` · ${contact.venue}` : ""}</option>)}</select></label>
+        {category === "Playlists" ? <label className="text-xs text-white/55">Target playlist<select value={addPlaylistId} onChange={event => setAddPlaylistId(event.target.value)} disabled={!addContactId} className={`${input} mt-1 disabled:opacity-45`}><option value="">General curator / submission target</option>{addContactPlaylists.map(playlist => <option key={playlist.id} value={playlist.id}>{playlist.playlist_name}{playlist.platform ? ` · ${playlist.platform}` : ""}</option>)}</select><span className="mt-1 block text-[.68rem] text-white/35">Only playlists already linked to this contact are selectable.</span></label> : <><label className="text-xs text-white/55">Sync target / project<input value={addTargetName} onChange={event => setAddTargetName(event.target.value)} placeholder="Film, series, brand, game, or agency" className={`${input} mt-1`}/></label><label className="text-xs text-white/55">Opportunity URL (optional)<input value={addTargetUrl} onChange={event => setAddTargetUrl(event.target.value)} placeholder="https://…" className={`${input} mt-1`}/></label></>}
+      </div>
+      <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setAdding(false)} className="rounded-lg border border-white/15 px-4 py-2.5 text-sm">Cancel</button><button type="button" onClick={() => void createTarget()} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black">Add Target</button></div>
+    </section></div>}
+
+    {selected && <div className="fixed inset-0 z-[130] flex justify-end bg-black/75 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}><aside role="dialog" aria-modal="true" aria-labelledby="outreach-detail-title" className="flex h-full w-full max-w-2xl flex-col border-l border-white/10 bg-[#0d0d12] shadow-2xl">
+      <header className="flex items-start justify-between gap-4 border-b border-white/10 p-5"><div className="min-w-0"><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{category} target · {statusOf(draft)}</p><h3 id="outreach-detail-title" className="mt-1 truncate text-xl font-bold">{displayTarget({ ...selected, ...draft })}</h3><p className="mt-1 text-xs text-white/45">{data.songs.find(song => song.id === draft.song_id)?.title || selected.song_title || "Song not linked"}</p></div><button type="button" aria-label="Close details" onClick={() => setSelected(null)} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-white/65">Close</button></header>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+        {error && <p role="alert" className="rounded-lg border border-red-400/25 bg-red-400/[.08] p-3 text-sm text-red-200">{error}</p>}{notice && <p role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-400/[.06] p-3 text-sm text-emerald-100">{notice}</p>}
+        <section className="grid gap-3 sm:grid-cols-2">
+          {!songId && <label className="text-xs text-white/55">Song<select value={draft.song_id || ""} onChange={event => setDraft((current: Row) => ({ ...current, song_id: event.target.value }))} className={`${input} mt-1`}>{data.songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label>}
+          <label className="text-xs text-white/55">Contact<select value={draft.contact_id || ""} onChange={event => setDraft((current: Row) => ({ ...current, contact_id: event.target.value, playlist_id: playlistsForContact(event.target.value).some(item => item.id === current.playlist_id) ? current.playlist_id : "" }))} className={`${input} mt-1`}>{data.contacts.filter(contact => category !== "Playlists" || isPlaylistContact(contact)).map(contact => <option key={contact.id} value={contact.id}>{nameOf(contact)}{contact.email ? ` · ${contact.email}` : " · no email"}</option>)}</select></label>
+          {category === "Playlists" ? <label className="text-xs text-white/55 sm:col-span-2">Target playlist<select value={draft.playlist_id || ""} onChange={event => setDraft((current: Row) => ({ ...current, playlist_id: event.target.value }))} className={`${input} mt-1`}><option value="">General curator / submission target</option>{selectedPlaylists.map(playlist => <option key={playlist.id} value={playlist.id}>{playlist.playlist_name}</option>)}</select></label> : <><label className="text-xs text-white/55">Sync target / project<input value={draft.target_name || ""} onChange={event => setDraft((current: Row) => ({ ...current, target_name: event.target.value }))} className={`${input} mt-1`}/></label><label className="text-xs text-white/55">Opportunity URL<input value={draft.opportunity_url || ""} onChange={event => setDraft((current: Row) => ({ ...current, opportunity_url: event.target.value }))} className={`${input} mt-1`}/></label><label className="text-xs text-white/55">Sync idea<select value={draft.sync_idea_id || ""} onChange={event => setDraft((current: Row) => ({ ...current, sync_idea_id: event.target.value }))} className={`${input} mt-1`}><option value="">No linked idea</option>{data.ideas.filter(idea => !idea.song_id || idea.song_id === draft.song_id).map(idea => <option key={idea.id} value={idea.id}>{idea.song_title} · {idea.reference_title || idea.movies || idea.big_category || "Idea"}</option>)}</select></label></>}
+          <label className="text-xs text-white/55">Status<select value={draft.status || "Suggested"} onChange={event => setDraft((current: Row) => ({ ...current, status: event.target.value }))} className={`${input} mt-1`}>{statuses.map(status => <option key={status}>{status}</option>)}</select></label>
+          <label className="text-xs text-white/55">Follow-up date<input type="date" value={draft.follow_up_at || ""} onChange={event => setDraft((current: Row) => ({ ...current, follow_up_at: event.target.value }))} className={`${input} mt-1`}/></label>
+        </section>
+        <section className="space-y-3 border-t border-white/10 pt-4"><h4 className="text-xs font-bold uppercase tracking-wide text-white/65">Personalized pitch</h4><label className="block text-xs text-white/55">Email subject<input value={draft.email_subject || ""} onChange={event => setDraft((current: Row) => ({ ...current, email_subject: event.target.value }))} placeholder={category === "Playlists" ? "Uses the saved personalized playlist template if blank" : "A song for this sync target"} className={`${input} mt-1`}/></label><label className="block text-xs text-white/55">Personalized email message<textarea rows={7} value={draft.pitch || ""} onChange={event => setDraft((current: Row) => ({ ...current, pitch: event.target.value }))} placeholder={category === "Playlists" ? "Leave blank to use the existing personalized playlist pitch template." : "Add a personalized sync pitch before sending."} className={`${input} mt-1 leading-6`}/></label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => void previewEmail()} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Email preview</button><button type="button" onClick={() => void makeInvitation()} className="rounded-lg border border-white/15 px-3 py-2 text-xs">{invite ? "Refresh private link" : "Create private link"}</button>{invite && <button type="button" onClick={() => window.open(`${invite}${invite.includes("?") ? "&" : "?"}preview=admin`, "_blank", "noopener,noreferrer")} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Preview listening page ↗</button>}</div>{invite && <p className="break-all text-[.68rem] text-emerald-200/75">Private listening link ready · {invite}</p>}</section>
+        <section className="space-y-3 border-t border-white/10 pt-4"><h4 className="text-xs font-bold uppercase tracking-wide text-white/65">Notes &amp; placement</h4><label className="block text-xs text-white/55">Placement information<input value={draft.placement_type || ""} onChange={event => setDraft((current: Row) => ({ ...current, placement_type: event.target.value }))} placeholder="Playlist placement, scene, use, fee…" className={`${input} mt-1`}/></label><label className="block text-xs text-white/55">Internal notes<textarea rows={3} value={draft.notes || ""} onChange={event => setDraft((current: Row) => ({ ...current, notes: event.target.value }))} className={`${input} mt-1`}/></label></section>
+        {selected.sent_at && <section className="space-y-3 border-t border-white/10 pt-4"><h4 className="text-xs font-bold uppercase tracking-wide text-white/65">Sent &amp; engagement</h4><p className="text-sm text-white/65">Sent {selected.sent_at}{selected.sent_recipient_email ? ` to ${selected.sent_recipient_email}` : ""}</p><div className="flex flex-wrap gap-4 text-xs text-white/60">{engagementFor(selected.id).viewed > 0 && <span>◉ {engagementFor(selected.id).viewed} views</span>}{engagementFor(selected.id).played > 0 && <span>▶ {engagementFor(selected.id).played} plays</span>}{engagementFor(selected.id).replied && <span>↩ Replied</span>}{!engagementFor(selected.id).viewed && !engagementFor(selected.id).played && !engagementFor(selected.id).replied && <span>No tracked activity yet</span>}</div><div className="max-h-56 divide-y divide-white/[.07] overflow-y-auto">{history.map(item => <article key={item.id} className="py-2.5"><p className="text-xs font-semibold text-white/70">{item.summary || item.event_type || item.channel}</p><p className="mt-1 text-[.65rem] text-white/35">{item.occurred_at ? new Date(item.occurred_at).toLocaleString() : ""}{item.subject ? ` · ${item.subject}` : ""}</p>{item.message && <p className="mt-1 whitespace-pre-wrap text-xs text-white/50">{item.message}</p>}</article>)}{!history.length && <p className="py-3 text-xs text-white/40">No activity history yet.</p>}</div></section>}
+      </div>
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0d0d12] p-4"><button type="button" onClick={() => setSelected(null)} className="rounded-lg border border-white/15 px-4 py-2.5 text-sm">Close</button><div className="flex flex-wrap gap-2"><button type="button" disabled={saving || Boolean(sendingId)} onClick={() => void saveTarget()} className="rounded-lg border border-white/15 px-4 py-2.5 text-sm disabled:opacity-40">{saving ? "Saving…" : "Save"}</button>{selected.sent_at ? <button type="button" disabled={Boolean(sendingId)} onClick={() => void sendTarget({ ...selected, ...draft }, true)} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black disabled:opacity-45">{sendingId === selected.id ? "Sending…" : "Send Follow-up"}</button> : <button type="button" disabled={Boolean(readiness({ ...selected, ...draft })) || Boolean(sendingId)} onClick={() => void sendTarget({ ...selected, ...draft })} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black disabled:opacity-45">{sendingId === selected.id ? "Sending…" : "Send"}</button>}</div></footer>
+    </aside></div>}
+
+    {preview && <div className="fixed inset-0 z-[150] grid place-items-center bg-black/80 p-4" onMouseDown={event => event.target === event.currentTarget && setPreview("")}><section className="h-[90dvh] w-full max-w-3xl overflow-hidden rounded-xl bg-white"><header className="flex justify-between bg-[#0d0d12] p-3 text-sm text-white"><span>Recipient email preview</span><button type="button" onClick={() => setPreview("")}>Close</button></header><iframe title="Personalized playlist pitch email preview" srcDoc={preview} sandbox="" className="h-full w-full"/></section></div>}
   </section>;
 }

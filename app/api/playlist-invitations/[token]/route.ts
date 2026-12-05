@@ -124,8 +124,8 @@ export async function POST(request: Request, { params }: Context) {
     await db.from("playlist_opportunities").update({ status, updated_at: new Date().toISOString() }).eq("id", invite.opportunity_id);
   }
   if (invite.outreach_record_id) {
-    const status = ["Not the right fit", "Not a fit"].includes(body.response) ? "Declined" : "In Conversation";
-    await db.from("outreach_records").update({ status: status === "Declined" ? "Declined" : "In Discussion", updated_at: new Date().toISOString() }).eq("id", invite.outreach_record_id).in("status", ["Sent", "Contacted"]);
+    const status = ["Not the right fit", "Not a fit"].includes(body.response) ? "Declined" : "Replied";
+    await db.from("outreach_records").update({ status, updated_at: new Date().toISOString() }).eq("id", invite.outreach_record_id).in("status", ["Sent", "Contacted"]);
   }
   await db.from("playlist_outreach_activity").insert({ opportunity_id: invite.opportunity_id, outreach_record_id: invite.outreach_record_id, invitation_id: invite.id, event_type: "recipient_response", details: { response: body.response, message: typeof body.message === "string" ? body.message.trim().slice(0, 3000) : "" } });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });

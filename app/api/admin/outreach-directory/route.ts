@@ -7,6 +7,7 @@ type Row = Record<string, any>;
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const uuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
 const text = (value: unknown, limit = 1000) => typeof value === "string" ? value.trim().slice(0, limit) : "";
+const isPlaylistContact = (contact: Row) => [...(Array.isArray(contact.categories) ? contact.categories : []), contact.industry_category || ""].some(value => String(value).trim().toLowerCase() === "playlist");
 async function gate() {
   const auth = await getApiUser();
   if (!auth) return unauthorized();
@@ -19,10 +20,10 @@ export async function GET() {
   const db = getSupabaseAdmin();
   const [contacts, playlists, songs, ideas, opportunities, links, pitchCatalog, pitchMatches, pitchTargets] = await Promise.all([
     db.from("marketing_contacts").select("id,first_name,last_name,email,phone,venue,role_title,industry_category,categories,relationship,note,website_url,social_profiles,last_contacted_at").order("first_name").limit(5000),
-    db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_artwork_url,follower_count,genres,moods,playlist_categories,submission_method,notes,curator_id").order("playlist_name").limit(5000),
+    db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_artwork_url,follower_count,genres,moods,playlist_categories,submission_method,submission_instructions,notes,curator_id").order("playlist_name").limit(5000),
     db.from("songs").select("id,title,slug,is_released,release_date,meaning,genre,bpm").order("title").limit(2000),
     db.from("sync_ideas").select("id,song_id,song_title,big_category,core_emotion,movies,tv_cartoons,anime,playlists,text_hooks,scenes_to_search,notes,is_favorite").order("song_title").limit(3000),
-    db.from("outreach_records").select("id,category,song_id,song_title,contact_id,playlist_id,sync_idea_id,target_name,playlist_name,platform,link,project_type,opportunity_url,contact_name,organization,contact_email,email_subject,pitch,status,sent_at,follow_up_at,notes,created_at,updated_at,legacy_playlist_item_id,legacy_sync_opportunity_id").eq("record_type", "opportunity").order("updated_at", { ascending: false }).limit(10000),
+    db.from("outreach_records").select("id,category,song_id,song_title,contact_id,playlist_id,sync_idea_id,target_name,playlist_name,platform,link,project_type,placement_type,opportunity_url,contact_name,organization,contact_email,email_subject,pitch,status,sent_at,sent_recipient_email,sent_email_subject,sent_email_body,sent_provider_message_id,last_contacted_at,follow_up_at,notes,created_at,updated_at,legacy_playlist_item_id,legacy_sync_opportunity_id").eq("record_type", "opportunity").order("updated_at", { ascending: false }).limit(10000),
     db.from("playlist_contacts").select("playlist_id,contact_id,is_primary").limit(10000),
     db.from("chx_pitch_catalog").select("import_song_key,title,song_uuid").limit(5000),
     db.from("chx_pitch_matches").select("import_match_key,import_song_key,import_lead_key,thematic_score,match_label,why,rights_note,suggested_next_step,source_url,match_review_status").limit(10000),
@@ -86,34 +87,39 @@ export async function POST(request: Request) {
   if (body.action === "create-opportunity") {
     const category = body.category === "Sync" ? "Sync" : "Playlists";
     const songId = body.songId, contactId = body.contactId || null, playlistId = body.playlistId || null, ideaId = body.syncIdeaId || null;
-    if (!uuid(songId) || (contactId && !uuid(contactId))) return fail("Choose a valid song and contact.");
-    if (category === "Playlists" && !uuid(playlistId)) return fail("Choose a playlist for this pitch.");
+    if (!uuid(songId) || (category === "Playlists" && !uuid(contactId)) || (contactId && !uuid(contactId))) return fail("Choose a song and an existing contact.");
+    if (playlistId && !uuid(playlistId)) return fail("Choose a valid playlist.");
     if (category === "Sync" && ideaId && !uuid(ideaId)) return fail("Choose a valid creative sync idea.");
     const [song, contact, playlist, idea] = await Promise.all([
       db.from("songs").select("id,title").eq("id", songId).maybeSingle(),
-      contactId ? db.from("marketing_contacts").select("id,first_name,last_name,email,venue,relationship").eq("id", contactId).maybeSingle() : Promise.resolve({ data: null }),
+      contactId ? db.from("marketing_contacts").select("id,first_name,last_name,email,venue,relationship,role_title,industry_category,categories").eq("id", contactId).maybeSingle() : Promise.resolve({ data: null }),
       playlistId ? db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_categories").eq("id", playlistId).maybeSingle() : Promise.resolve({ data: null }),
       ideaId ? db.from("sync_ideas").select("id,song_id,song_title,big_category,core_emotion,scenes_to_search").eq("id", ideaId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     if (!song.data) return fail("Song not found.", 404);
     if (contactId && !contact.data) return fail("Contact not found.", 404);
-    if (category === "Playlists" && !playlist.data) return fail("Playlist not found.", 404);
-    const target = category === "Playlists" ? playlist.data!.playlist_name : text(body.targetName, 240);
-    if (!target) return fail("Enter the licensing target or project name.");
+    if (category === "Playlists" && contact.data && !isPlaylistContact(contact.data)) return fail("Choose a contact tagged Playlist.");
+    if (playlistId && !playlist.data) return fail("Playlist not found.", 404);
+    if (category === "Playlists" && playlistId) {
+      const linked = await db.from("playlist_contacts").select("playlist_id").eq("playlist_id", playlistId).eq("contact_id", contactId).maybeSingle();
+      if (!linked.data) return fail("Link this playlist to the selected contact in Contacts before adding it.");
+    }
+    const target = category === "Playlists" ? text(body.targetName, 240) : text(body.targetName, 240);
     if (idea.data?.song_id && idea.data.song_id !== songId) return fail("The selected sync idea belongs to a different song.");
+    if (category === "Sync" && !target) return fail("Enter the licensing target or project name.");
     let duplicate = db.from("outreach_records").select("id,status,sent_at").eq("category", category).eq("song_id", songId).eq("record_type", "opportunity");
-    duplicate = category === "Playlists" ? duplicate.eq("playlist_id", playlistId) : duplicate.eq("contact_id", contactId || "00000000-0000-0000-0000-000000000000").eq("target_name", target);
+    duplicate = category === "Playlists" ? (playlistId ? duplicate.eq("playlist_id", playlistId) : duplicate.eq("contact_id", contactId).is("playlist_id", null)) : (contactId ? duplicate.eq("contact_id", contactId).eq("target_name", target) : duplicate.is("contact_id", null).eq("target_name", target));
     const existing = await duplicate.limit(1).maybeSingle();
     if (existing.data) return NextResponse.json({ existing: existing.data }, { status: 409 });
     const contactName = contact.data ? [contact.data.first_name, contact.data.last_name].filter(Boolean).join(" ") : "";
     const row: Row = {
       category, record_type: "opportunity", song_id: songId, song_title: song.data.title,
       contact_id: contactId, contact_name: contactName, contact_email: contact.data?.email || "",
-      organization: contact.data?.venue || "", status: "Planned", follow_up_at: null,
+      organization: contact.data?.venue || "", status: "Suggested", follow_up_at: null,
       playlist_id: category === "Playlists" ? playlistId : null,
-      playlist_name: category === "Playlists" ? playlist.data!.playlist_name : null,
-      platform: category === "Playlists" ? playlist.data!.platform : null,
-      link: category === "Playlists" ? playlist.data!.playlist_url : null,
+      playlist_name: category === "Playlists" && playlist.data ? playlist.data.playlist_name : null,
+      platform: category === "Playlists" && playlist.data ? playlist.data.platform : null,
+      link: category === "Playlists" && playlist.data ? playlist.data.playlist_url : null,
       sync_idea_id: category === "Sync" ? ideaId : null,
       target_name: category === "Sync" ? target : null,
       project_type: category === "Sync" ? text(body.placementType, 100) || "Other" : null,
@@ -125,7 +131,7 @@ export async function POST(request: Request) {
     if (created.error) {
       if (created.error.code === "23505") {
         let retry = db.from("outreach_records").select("id,status,sent_at").eq("category", category).eq("song_id", songId);
-        retry = category === "Playlists" ? retry.eq("playlist_id", playlistId) : retry.eq("contact_id", contactId || "00000000-0000-0000-0000-000000000000").eq("target_name", target);
+        retry = category === "Playlists" ? (playlistId ? retry.eq("playlist_id", playlistId) : retry.eq("contact_id", contactId).is("playlist_id", null)) : (contactId ? retry.eq("contact_id", contactId).eq("target_name", target) : retry.is("contact_id", null).eq("target_name", target));
         const row = await retry.limit(1).maybeSingle();
         if (row.data) return NextResponse.json({ existing: row.data }, { status: 409 });
       }
@@ -140,12 +146,34 @@ export async function PATCH(request: Request) {
   const denied = await gate(); if (denied) return denied;
   let body: Row; try { body = await request.json(); } catch { return fail("Invalid opportunity update."); }
   if (!uuid(body.id)) return fail("Choose a valid opportunity.");
-  const allowed = ["song_id", "contact_id", "playlist_id", "sync_idea_id", "target_name", "project_type", "opportunity_url", "email_subject", "pitch", "status", "follow_up_at", "notes"];
+  const allowed = ["song_id", "contact_id", "playlist_id", "sync_idea_id", "target_name", "project_type", "placement_type", "opportunity_url", "email_subject", "pitch", "status", "follow_up_at", "notes"];
   const update: Row = { updated_at: new Date().toISOString() };
   for (const field of allowed) if (field in body) update[field] = body[field] === "" ? null : body[field];
-  if (update.status && !["Planned", "Sent", "In Discussion", "Accepted", "Completed", "Declined", "Closed", "Contacted", "In Conversation"].includes(update.status)) return fail("Choose a valid outreach status.");
-  if (["Completed", "Declined", "Closed"].includes(String(update.status || ""))) update.follow_up_at = null;
-  const result = await getSupabaseAdmin().from("outreach_records").update(update).eq("id", body.id).select("id").maybeSingle();
+  if (update.status && !["Suggested", "Sent", "Replied", "Accepted", "Placed", "Declined", "Planned", "Contacted", "In Discussion", "Completed", "Closed", "In Conversation"].includes(update.status)) return fail("Choose a valid outreach status.");
+  if (["Placed", "Declined", "Completed", "Closed"].includes(String(update.status || ""))) update.follow_up_at = null;
+  const db = getSupabaseAdmin();
+  const current = await db.from("outreach_records").select("status,contact_id,playlist_id,category,song_id").eq("id", body.id).maybeSingle();
+  if (current.error || !current.data) return fail("Outreach target not found.", 404);
+  if (update.contact_id && String(update.contact_id) !== current.data.contact_id) {
+    const { data: contact } = await db.from("marketing_contacts").select("id,first_name,last_name,email,venue,industry_category,categories").eq("id", String(update.contact_id)).maybeSingle();
+    if (!contact) return fail("Contact not found.", 404);
+    if (current.data.category === "Playlists" && !isPlaylistContact(contact)) return fail("Choose a contact tagged Playlist.");
+    update.contact_name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
+    update.contact_email = contact.email || "";
+    update.organization = contact.venue || "";
+  }
+  if ("playlist_id" in update && update.playlist_id) {
+    const linked = await db.from("playlist_contacts").select("playlist_id").eq("playlist_id", update.playlist_id).eq("contact_id", update.contact_id || current.data.contact_id).maybeSingle();
+    if (!linked.data) return fail("Link this playlist to the selected contact in Contacts first.");
+    const { data: playlist } = await db.from("playlists").select("playlist_name,platform,playlist_url,playlist_categories").eq("id", update.playlist_id).maybeSingle();
+    if (!playlist) return fail("Playlist not found.", 404);
+    update.playlist_name = playlist.playlist_name; update.platform = playlist.platform; update.link = playlist.playlist_url;
+    update.playlist_genre = (playlist.playlist_categories || []).join(", "); update.target_name = null;
+  } else if ("playlist_id" in update && !update.playlist_id) {
+    update.playlist_name = null; update.platform = null; update.link = null; update.playlist_genre = null;
+  }
+  const result = await db.from("outreach_records").update(update).eq("id", body.id).select("id,status").maybeSingle();
   if (result.error || !result.data) return fail("Unable to update this opportunity.", result.error ? 500 : 404);
+  if (update.status && update.status !== current.data.status) await db.from("playlist_outreach_activity").insert({ opportunity_id: null, outreach_record_id: body.id, event_type: "status_changed", details: { from: current.data.status, to: update.status } });
   return NextResponse.json({ ok: true });
 }
