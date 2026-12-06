@@ -13,6 +13,7 @@ create table if not exists public.sync_productions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.sync_productions add column if not exists soundtrack_references jsonb;
 create unique index if not exists sync_productions_source_identity_idx
   on public.sync_productions (source_url) where source_url is not null and source_url <> '';
 create unique index if not exists sync_productions_external_identity_idx

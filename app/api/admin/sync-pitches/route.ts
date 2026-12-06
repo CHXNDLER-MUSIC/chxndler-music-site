@@ -14,19 +14,25 @@ export async function GET() {
   const denied = await gate(); if (denied) return denied;
   const db = getSupabaseAdmin();
   const [contacts, songs] = await Promise.all([
-    db.from("marketing_contacts").select("id,first_name,last_name,email,venue,industry_category,connection_status").order("first_name").limit(5000),
+    db.from("marketing_contacts").select("id,first_name,last_name,display_name,email,phone,venue,industry_category,categories,role_title,relationship,connection_status,last_contacted_at,follow_up_at,website_url,source_url,verified_at,outreach_eligible,company_id,sync_organization,sync_research,musical_preferences,genres_of_interest,biography").or("industry_category.eq.Sync,categories.cs.{Sync},sync_organization.not.is.null,sync_research.not.is.null").order("first_name").limit(5000),
     db.from("songs").select("id,title,slug,genre,meaning,is_released,release_date,spotify_url,apple_music_url,bpm").order("title").limit(2000),
   ]);
   if (contacts.error || songs.error) return NextResponse.json({ error: "Contacts and songs could not be loaded." }, { status: 500 });
-  const [productions, links, pitches, catalog] = await Promise.all([
+  const [productions, links, pitches, catalog, syncOpportunities, legacyOutreach, placements, companies] = await Promise.all([
     db.from("sync_productions").select("*").order("title").limit(5000),
     db.from("sync_production_contacts").select("*"),
     db.from("sync_pitches").select("id,pitch_type,contact_id,production_id,title,message,status,sent_at,reply,follow_up_at,private_token,updated_at,sync_productions(title,production_type),marketing_contacts(first_name,last_name,email,venue),sync_pitch_songs(song_id,songs(id,title,slug,genre)),sync_pitch_responses(id,song_id,sender_name,sender_email,message,created_at)").order("updated_at", { ascending: false }).limit(1000),
     db.from("sync_catalog_songs").select("song_id,display_order,note,songs(id,title,slug,genre,meaning,is_released)").order("display_order"),
+    db.from("sync_opportunities").select("id,contact_id,project_name,organization,contact_name,contact_email,media_type,status,submitted_at,follow_up_at,opportunity_url,notes,song_id,potential_fee,created_at,updated_at").order("updated_at", { ascending: false }).limit(2000),
+    db.from("outreach_records").select("id,contact_id,song_id,song_title,contact_name,contact_email,organization,target_name,project_type,opportunity_url,category,status,sent_at,last_contacted_at,follow_up_at,pitch,email_subject,result,notes,updated_at").eq("record_type", "opportunity").ilike("category", "%sync%").order("updated_at", { ascending: false }).limit(5000),
+    db.from("sync_placements").select("id,song_id,project_name,media_type,usage_details,territory,term,agreement_reference,placement_date,created_at").order("placement_date", { ascending: false, nullsFirst: false }).limit(2000),
+    db.from("industry_companies").select("id,name,website_url,linkedin_url,industry,description,source_url,verification_status,verified_at").limit(5000),
   ]);
-  const result = [contacts, songs, productions, links, pitches, catalog].find(item => item.error);
+  const result = [contacts, songs, productions, links, pitches, catalog, syncOpportunities, legacyOutreach, placements, companies].find(item => item.error);
   const schemaReady = !result;
-  return NextResponse.json({ contacts: contacts.data || [], songs: songs.data || [], productions: productions.data || [], productionContacts: links.data || [], pitches: pitches.data || [], catalog: catalog.data || [], schemaReady }, { headers: { "Cache-Control": "no-store" } });
+  const companyById = new Map((companies.data || []).map(company => [company.id, company]));
+  const contactRows = (contacts.data || []).map(contact => ({ ...contact, company: contact.company_id ? companyById.get(contact.company_id) || null : null }));
+  return NextResponse.json({ contacts: contactRows, songs: songs.data || [], productions: productions.data || [], productionContacts: links.data || [], pitches: pitches.data || [], catalog: catalog.data || [], syncOpportunities: syncOpportunities.data || [], legacyOutreach: legacyOutreach.data || [], placements: placements.data || [], schemaReady }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {

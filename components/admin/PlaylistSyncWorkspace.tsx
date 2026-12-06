@@ -356,11 +356,11 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
     else setNotice("Outreach draft saved. It will remain unsubmitted until you confirm completion.");
   }
 
+  if (category === "Sync") return <SyncPitchStudio initialContactId={contactId || launchContactId} initialType={initialPitchType} />;
+
   return <section>
-    {category === "Sync" && <SyncPitchStudio initialContactId={contactId || launchContactId} initialType={initialPitchType} />}
     <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{songId ? scopedSong?.title || "Song outreach" : "All songs"}</p><h2 className="mt-1 text-lg font-bold">{String(category) === "Playlists" ? "Playlists" : "Sync Outreach"}</h2></div>
-      {category === "Sync" && <div className="flex gap-2"><button type="button" onClick={() => { if (!songId && !addSongId) { setError("Choose a song first to find sync matches."); return; } setSuggestedMatches(matchingSyncTargets(songId || addSongId)); }} className="rounded-lg border border-[#FD52AF]/40 px-4 py-2.5 text-sm font-semibold text-[#ff9dcd]">Find Cleared Sync Matches</button><button type="button" onClick={() => { setAdding(true); setError(""); setAddSongId(songId || songFilter); setAddContactId(contactId || launchContactId || ""); setAddPlaylistId(""); }} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black transition hover:bg-[#ff7fbe]">+ Add Target</button></div>}
     </header>
 
     {String(category) === "Playlists" ? <>{error && <p role="alert" className="mb-3 rounded-lg border border-red-400/25 bg-red-400/[.08] px-3 py-2 text-sm text-red-200">Playlist data could not load: {error}</p>}<PlaylistDirectory data={data} loading={busy} fixedSongId={songId} onReload={load} refreshPlaylist={refreshPlaylist} findMatches={matchingPlaylists} findSongsForPlaylist={matchingSongsForPlaylist} onOpenContact={onOpenContact} onOpenOutreach={row => void openTarget(row)} onPitch={(playlistId, chosenSongId, contactId, reason) => void beginPlaylistOutreach(playlistId, chosenSongId, contactId, reason)} /></> : <>
