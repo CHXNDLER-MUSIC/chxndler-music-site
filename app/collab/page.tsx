@@ -14,8 +14,21 @@ import CollabAccessGate from "@/components/collab/CollabAccessGate";
 import { AUDIO_ASSETS_BY_SLUG } from "@/data/audioAssets";
 import { getApiUser } from "@/lib/apiAuth";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "You're Invited · CHXNDLER",
+  description: "You're invited to create with CHXNDLER in The Heartverse.",
+  openGraph: {
+    title: "You're Invited · CHXNDLER",
+    description: "You're invited to create with CHXNDLER in The Heartverse.",
+  },
+  twitter: {
+    title: "You're Invited · CHXNDLER",
+    description: "You're invited to create with CHXNDLER in The Heartverse.",
+  },
+};
 
 function fileParts(name: string) {
   const dot = name.lastIndexOf(".");
