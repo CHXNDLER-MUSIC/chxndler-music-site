@@ -373,21 +373,22 @@ export default function ArtistReleaseDetail({
               )}
             </button>
             <div className="flex-1 min-w-0">
-              <input
-                type="range"
-                min={0}
-                max={shownDuration || 0}
-                step={0.1}
-                value={Math.min(shownTime, shownDuration || 0)}
-                disabled={!audioSrc || !isActive || shownDuration <= 0}
-                onInput={(e) => seek(Number(e.currentTarget.value))}
-                onChange={(e) => seek(Number(e.currentTarget.value))}
-                aria-label="Seek"
-                className="release-seek w-full"
-                style={{
-                  background: `linear-gradient(to right, ${PINK} ${shownDuration > 0 ? (shownTime / shownDuration) * 100 : 0}%, rgba(255,255,255,0.15) 0)`,
-                }}
-              />
+              <div className="relative flex h-4 w-full items-center">
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-1 rounded-full bg-[#ff3ea5]" />
+                <input
+                  type="range"
+                  min={0}
+                  max={shownDuration || 0}
+                  step={0.1}
+                  value={Math.min(shownTime, shownDuration || 0)}
+                  disabled={!audioSrc || !isActive || shownDuration <= 0}
+                  onInput={(e) => seek(Number(e.currentTarget.value))}
+                  onChange={(e) => seek(Number(e.currentTarget.value))}
+                  aria-label="Seek"
+                  className="release-seek relative z-10 w-full"
+                  style={{ background: "transparent" }}
+                />
+              </div>
               <div className="mt-[0.375rem] flex justify-between text-[0.75rem] tabular-nums text-white/50">
                 <span>{formatTime(shownTime)}</span>
                 <span>{shownDuration > 0 ? formatTime(shownDuration) : "--:--"}</span>
@@ -546,6 +547,16 @@ export default function ArtistReleaseDetail({
         }
         .release-seek:disabled {
           cursor: default;
+        }
+        .release-seek::-webkit-slider-runnable-track {
+          height: 0.25rem;
+          border-radius: 9999px;
+          background: transparent !important;
+        }
+        .release-seek::-moz-range-track {
+          height: 0.25rem;
+          border-radius: 9999px;
+          background: transparent !important;
         }
         .release-seek::-webkit-slider-thumb {
           -webkit-appearance: none;

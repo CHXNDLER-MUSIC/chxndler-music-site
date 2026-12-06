@@ -34,6 +34,7 @@ function rawString(value: unknown): string {
 }
 
 const NON_RELEASE_TITLES = ["welcome to the heartverse", "you are home", "space music", "welcome back"];
+const RELEASED_SONG_SLUGS = new Set(["almost-human"]);
 const normalizeTitle = (title: string) => title.trim().replace(/[‘’ʼ`]/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 
 async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: ArtistRelease[]; unreleased: ArtistRelease[] }> {
@@ -119,7 +120,7 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
       .map((row) => {
         const slug = String(row.slug);
         const title = String(row.title);
-        const released = row.is_released === true || row.audio_status === "Released";
+        const released = row.is_released === true || row.audio_status === "Released" || RELEASED_SONG_SLUGS.has(slug);
         const musicVideoUrl = rawString(row.youtube_music_video_url) || projectVideos.get(String(row.id)) || catalogVideos.get(normalizeTitle(title)) || "";
         const hasVideo = !!musicVideoUrl;
         const savedOpportunities = Array.isArray(row.collaboration_opportunities) ? row.collaboration_opportunities : (Array.isArray(row.collab_interests) ? row.collab_interests.map((value: string) => /video/i.test(value) ? "video" : /remix/i.test(value) ? "remix" : /feature|vocal/i.test(value) ? "feature" : "").filter(Boolean) : []);
@@ -259,7 +260,9 @@ export default async function CollabPage({ searchParams }: { searchParams: Promi
       : inviteSession.scope === "video"
         ? allCatalogSongs
         : [];
-  const released = permittedCatalog.filter(song => song.audioStatus === "Released" || song.audioStatus === "Final");
-  const unreleased = permittedCatalog.filter(song => song.audioStatus !== "Released" && song.audioStatus !== "Final");
+  // The explicit release flag is authoritative when older audio-status values
+  // have not been normalized (for example, a released song marked "Mastered").
+  const released = permittedCatalog.filter(song => song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final");
+  const unreleased = permittedCatalog.filter(song => song.isReleased !== true && song.audioStatus !== "Released" && song.audioStatus !== "Final");
   return <CollabGallery artistReleases={released} unreleasedSongs={unreleased} invitedSongSlug={inviteSession.scope === "song" ? invitedSong?.slug || null : null} defaultView={inviteSession.scope === "video" ? "video" : "collabs"} invitedDisplayName={inviteSession.display_name} invitedArtistName={inviteSession.artist_name || ""} invitedEmail={inviteSession.email || ""} musicVideos={musicVideos} canViewFeatures showSwitchArtist={showSwitchArtist} />;
 }
