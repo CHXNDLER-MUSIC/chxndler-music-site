@@ -294,7 +294,7 @@ export default function ArtistReleaseDetail({
 
         {showCollabRequest && <button
           type="button"
-          onClick={() => { setCollabChoiceNotice(""); setCollabChoicesOpen(true); }}
+          onClick={() => { playCollabClickSound(); setCollabChoiceNotice(""); setCollabChoicesOpen(true); }}
           onMouseEnter={playHover}
           className={`mx-auto -mt-[0.5rem] flex min-h-12 w-full max-w-[22rem] items-center justify-center rounded-full bg-[#ff3ea5] px-6 py-3 text-xs font-black uppercase tracking-[0.12em] text-black transition hover:bg-[#ff66b4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${listeningRoom ? "listening-collab shadow-[0_6px_22px_rgba(255,62,165,.14)]" : "shadow-[0_0_24px_#ff3ea555] hover:shadow-[0_0_30px_#ff3ea577]"}`}
         >Collaborate</button>}
@@ -326,10 +326,10 @@ export default function ArtistReleaseDetail({
         )}
 
         <div className={`min-w-0 w-full mx-auto ${onlyAvailableTabs ? "max-w-[40rem] text-center" : "max-w-[42rem]"} ${listeningRoom ? "listening-info" : ""}`}>
-          {(artistLine !== undefined || !listeningRoom) && <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white/85">
+          {(artistLine !== undefined || !listeningRoom) && <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white" style={{ color: "#fff" }}>
             {artistLine !== undefined ? artistLine : privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>}
-          <h3 className={`font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words ${isAcoustic ? "text-[#38B6FF]" : "text-[#ff3ea5]"}`} style={{ textShadow: isAcoustic ? "0 0 22px rgba(56,182,255,.22)" : "0 0 22px rgba(255,62,165,.22)" }}>
+          <h3 className="font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words text-[#ff3ea5]" style={{ color: "#ff3ea5", textShadow: "0 0 22px rgba(255,62,165,.22)" }}>
             {release.title}{isAcoustic ? " (ACOUSTIC)" : ""}
           </h3>
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}

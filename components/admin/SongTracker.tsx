@@ -110,18 +110,18 @@ function PostReleaseIcons({ song, onToggle }: { song: SongRow; onToggle: (key: k
     { kind: "playlist", key: "playlistPitched", label: "Playlist pitched", color: "#FD52AF", done: song.postRelease?.playlistPitched === true },
     { kind: "sync", key: "syncPlacement", label: "Sync placement", color: "#F2B84B", done: song.postRelease?.syncPlacement === true },
   ];
-  return <div className="flex w-full flex-nowrap items-center justify-between" aria-label={`Post release: ${items.map(item => `${item.label} ${item.done ? "complete" : "not set"}`).join(", ")}`}>
-    {items.map(item => <button key={item.kind} type="button" title={`${item.label} · ${item.done ? "On" : "Off"} (click to toggle)`} aria-label={`${item.label} ${item.done ? "on" : "off"}. Click to toggle.`} aria-pressed={item.done} onClick={() => onToggle(item.key, !item.done)} className="rounded-md p-0.5 transition hover:bg-white/[.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" style={{ color: item.color, opacity: item.done ? 1 : .38 }}><OpportunityIcon kind={item.kind} className="h-6 w-6 sm:h-7 sm:w-7"/></button>)}
+  return <div className="grid w-full grid-cols-7 items-center" aria-label={`Post release: ${items.map(item => `${item.label} ${item.done ? "complete" : "not set"}`).join(", ")}`}>
+    {items.map(item => <button key={item.kind} type="button" title={`${item.label} · ${item.done ? "On" : "Off"} (click to toggle)`} aria-label={`${item.label} ${item.done ? "on" : "off"}. Click to toggle.`} aria-pressed={item.done} onClick={() => onToggle(item.key, !item.done)} className="mx-auto rounded-md p-0.5 transition hover:bg-white/[.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" style={{ color: item.color, opacity: item.done ? 1 : .38 }}><OpportunityIcon kind={item.kind} className="h-6 w-6 sm:h-7 sm:w-7"/></button>)}
   </div>;
 }
 
 function SongIconProgressBar({ song }: { song: SongRow }) {
   const stages = song.production_stages || {};
   const statuses = [
+    { label: "Instrumental", color: "#60A5FA", done: stages.instrumental === true },
     { label: "Lyrics", color: "#A78BFA", done: stages.lyrics === true || stages.write === true },
     { label: "Recorded", color: "#F2B84B", done: stages.recorded === true || stages.record === true },
     { label: "Mixed", color: "#55D6A4", done: stages.mixed === true || stages.mix === true },
-    { label: "Instrumental", color: "#38BDF8", done: stages.instrumental === true },
     ...postReleaseKpis.map(item => ({ label: item.label, color: item.color, done: song.postRelease?.[item.key] === true })),
   ];
   const completed = statuses.filter(item => item.done).length;
@@ -330,7 +330,7 @@ export default function SongTracker() {
             <button type="button" onClick={() => void openSongInfo(song)} aria-label={`Show ${song.title} information`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/[.09] bg-gradient-to-br from-[#271323] to-[#111116] shadow-[0_4px_20px_rgba(0,0,0,.25)] sm:h-16 sm:w-16"><span className="grid h-full w-full place-items-center px-1 text-center text-[.48rem] font-black tracking-[.1em] text-[#FD52AF]/65">CHXNDLER</span><img src={song.brand_cover_path ? getBrandArtUrl(song.brand_cover_path) || songCoverPath(song.slug, song.title) : songCoverPath(song.slug, song.title)} alt="" onError={event => { if (song.brand_cover_path && !event.currentTarget.dataset.fallback) { event.currentTarget.dataset.fallback = "1"; event.currentTarget.src = songCoverPath(song.slug, song.title); } else event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 hover:scale-105"/></button>
             <div className="min-w-0"><button type="button" onClick={() => void openSongInfo(song)} className="block truncate text-left text-lg font-bold text-white transition hover:text-[#ff8bc4] sm:text-xl">{song.title}</button><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[.62rem] font-semibold ${progressLabel === "MIXED" ? "bg-emerald-300/[.08] text-emerald-200" : progressLabel === "RECORDED" ? "bg-amber-300/[.08] text-amber-200" : progressLabel === "WROTE" ? "bg-violet-300/[.08] text-violet-200" : "bg-[#EF43A3]/[.08] text-[#EF43A3]"}`}>{progressLabel}</span></div>
           </div>
-          <div className="col-span-full flex min-w-0 flex-col gap-2"><div className="flex w-full min-w-0 items-center gap-3"><div className="min-w-0 flex-[4]"><SongProductionProgress song={song} onSaved={updated => saveProductionProgress(song, updated)} compact/></div><div className="min-w-0 flex-[7]"><PostReleaseIcons song={song} onToggle={(key, value) => void togglePostRelease(song, key, value)}/></div></div><SongIconProgressBar song={song}/></div>
+          <div className="col-span-full flex min-w-0 flex-col gap-2"><div className="grid w-full min-w-0 grid-cols-11 items-center"><div className="col-span-4 min-w-0"><SongProductionProgress song={song} onSaved={updated => saveProductionProgress(song, updated)} compact/></div><div className="col-span-7 min-w-0"><PostReleaseIcons song={song} onToggle={(key, value) => void togglePostRelease(song, key, value)}/></div></div><SongIconProgressBar song={song}/></div>
         </article>;
       })}
     </div>}
