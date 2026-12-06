@@ -48,6 +48,7 @@ function rawString(value: unknown): string {
 
 const NON_RELEASE_TITLES = ["welcome to the heartverse", "you are home", "space music", "welcome back"];
 const RELEASED_SONG_SLUGS = new Set(["almost-human", "my-mom-thinks-im-famous"]);
+const COLLAB_CATALOG_TITLES = new Set(["IN YOUR DREAMS", "A LITTLE SOUL", "SANTA'S IN MANHATTAN"]);
 const normalizeTitle = (title: string) => title.trim().replace(/[‘’ʼ`]/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 
 async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: ArtistRelease[]; unreleased: ArtistRelease[] }> {
@@ -133,14 +134,17 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
       .map((row) => {
         const slug = String(row.slug);
         const title = String(row.title);
-        const released = row.is_released === true || row.audio_status === "Released" || RELEASED_SONG_SLUGS.has(slug);
+        const baseSlug = slug.replace(/-acoustic$/i, "");
+        const released = row.is_released === true || row.audio_status === "Released" || RELEASED_SONG_SLUGS.has(baseSlug);
         const musicVideoUrl = rawString(row.youtube_music_video_url) || projectVideos.get(String(row.id)) || catalogVideos.get(normalizeTitle(title)) || "";
         const hasVideo = !!musicVideoUrl;
         const savedOpportunities = Array.isArray(row.collaboration_opportunities) ? row.collaboration_opportunities : (Array.isArray(row.collab_interests) ? row.collab_interests.map((value: string) => /video/i.test(value) ? "video" : /remix/i.test(value) ? "remix" : /feature|vocal/i.test(value) ? "feature" : "").filter(Boolean) : []);
         // SOMEBODY TOO remains in CHXNDLER's unreleased catalog, but is not
         // currently accepting collaboration requests regardless of stale DB flags.
         const collaborationOpen = slug !== "somebody-too";
-        const readyForCollab = collaborationOpen && (row.ready_for_collab === true || row.collaboration_enabled === true);
+        // Keep these explicitly requested songs visible even on environments
+        // where the additive Supabase migration has not been applied yet.
+        const readyForCollab = collaborationOpen && (row.ready_for_collab === true || row.collaboration_enabled === true || COLLAB_CATALOG_TITLES.has(normalizeTitle(title)));
         const opportunities: NonNullable<ArtistRelease["collaborationOpportunities"]> = [];
         if (readyForCollab) opportunities.push("remix");
         // Some videos are already recorded but are not published yet. Those

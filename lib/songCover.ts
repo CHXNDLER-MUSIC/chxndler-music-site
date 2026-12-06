@@ -11,6 +11,9 @@ const COVER_OVERRIDES: Record<string, string> = {
   "make-believe": "/covers/MAKE BELIEVE.webp",
   "play-house": "/covers/PLAY HOUSE.png",
   "almost-human-acoustic": "/covers/ALMOST HUMAN (ACOUSTIC).png",
+  "a-little-soul": "/covers/A LITTLE SOUL.png",
+  "in-your-dreams": "/covers/IN YOUR DREAMS.png",
+  "santas-in-manhattan": "/covers/SANTA'S IN MANHATTAN.png",
   "my-mom-thinks-im-famous-acoustic": "/covers/MY MOM THINKS I'M FAMOUS (ACOUSTIC).png",
   "somebody-too-acoustic": "/covers/SOMEBODY TOO (ACOUSTIC).png",
   "who-taught-you-to-love-acoustic": "/covers/WHO TAUGHT YOU TO LOVE_ (ACOUSTIC).png",
@@ -38,6 +41,10 @@ export function songCoverPath(slug: string, title: string): string {
   // The uploaded artwork is named VACATION.webp even though the catalog
   // release is titled "I'm On Vacation".
   if (/^(?:i['’]m\s+on\s+)?vacation$/i.test(title.trim())) return "/covers/VACATION.webp";
+  const normalizedTitle = title.trim().replace(/[‘’ʼ`]/g, "'").toUpperCase();
+  if (normalizedTitle === "IN YOUR DREAMS") return "/covers/IN YOUR DREAMS.png";
+  if (normalizedTitle === "A LITTLE SOUL") return "/covers/A LITTLE SOUL.png";
+  if (normalizedTitle === "SANTA'S IN MANHATTAN") return "/covers/SANTA'S IN MANHATTAN.png";
   const staticCover = getSongBySlug(slug)?.cover;
   if (COVER_OVERRIDES[slug]) return COVER_OVERRIDES[slug];
   if (staticCover) return staticCover;

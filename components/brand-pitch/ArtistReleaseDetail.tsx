@@ -340,7 +340,7 @@ export default function ArtistReleaseDetail({
               const activeStyle = version.key === "acoustic"
                 ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
                 : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
-              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`rounded-full px-4 py-2 text-xs font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
 
@@ -374,7 +374,7 @@ export default function ArtistReleaseDetail({
             </button>
             <div className="flex-1 min-w-0">
               <div className="relative flex h-4 w-full items-center">
-                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-1 rounded-full bg-[#ff3ea5]" />
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[#ff3ea5]" />
                 <input
                   type="range"
                   min={0}

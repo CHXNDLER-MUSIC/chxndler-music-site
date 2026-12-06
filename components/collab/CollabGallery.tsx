@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ArtistReleaseDetail from "@/components/brand-pitch/ArtistReleaseDetail";
 import { BrandAudioProvider, useBrandAudio } from "@/components/brand-pitch/BrandAudioContext";
 import MediaViewerModal from "@/components/brand-pitch/MediaViewerModal";
@@ -103,6 +103,7 @@ function CollabGalleryContent({
   const [galleryMode, setGalleryMode] = useState<"carousel" | "grid">("carousel");
   const [viewportWidth, setViewportWidth] = useState(360);
   const [carouselPosition, setCarouselPosition] = useState<number | null>(null);
+  const [carouselRecenter, setCarouselRecenter] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
   const pointerStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const draggedRef = useRef(false);
@@ -143,6 +144,14 @@ function CollabGalleryContent({
   const slideWidth = Math.min(viewportWidth * 0.78, 480);
   const carouselStep = slideWidth * 0.62;
   const carouselTrackPosition = items.length > 1 ? carouselPosition ?? items.length + activeIndex : 0;
+  useLayoutEffect(() => {
+    if (!carouselRecenter) return;
+    // Commit the no-transition clone jump before restoring the normal slide
+    // animation. Both copies are the same song, so the user sees no reset.
+    carouselRef.current?.getBoundingClientRect();
+    const frame = window.requestAnimationFrame(() => setCarouselRecenter(false));
+    return () => window.cancelAnimationFrame(frame);
+  }, [carouselRecenter]);
   useEffect(() => {
     const measure = () => setViewportWidth(carouselRef.current?.clientWidth || window.innerWidth);
     measure();
@@ -211,7 +220,7 @@ function CollabGalleryContent({
 
   const focusItem = (item: SelectedItem, direction?: -1 | 1) => {
     if (activeItemId !== item.id && item.audioUrl) {
-      audio.prepare(item.id, item.audioUrl, { title: item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
+      audio.play(item.id, item.audioUrl, { title: item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
     }
     const targetIndex = items.findIndex(candidate => candidate.id === item.id);
     if (targetIndex >= 0 && items.length > 1) {
@@ -234,6 +243,35 @@ function CollabGalleryContent({
     const src = acoustic ? `/api/audio?path=${encodeURIComponent(`${item.release.slug}-acoustic.mp3`)}` : item.audioUrl;
     audio.toggle(id, src, { title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
   };
+
+  // Carousel navigation and transport shortcuts work without requiring the
+  // carousel itself to be focused. Leave text entry and the seek control to
+  // the browser so these shortcuts never interrupt editing or scrubbing.
+  useEffect(() => {
+    if (category !== "features" || galleryMode !== "carousel") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        if (selected || !items.length || items.length < 2) return;
+        event.preventDefault();
+        moveCarousel(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
+
+      if ((event.code === "Space" || event.key === " ") && !event.repeat) {
+        // Buttons retain their native Space activation (including the player
+        // control); elsewhere Space toggles playback without scrolling.
+        if (target instanceof HTMLElement && target.closest("button, a, [role='button']")) return;
+        event.preventDefault();
+        if (audio.playing) audio.pause();
+        else if (activeItem?.audioUrl) toggleMainPlayback(activeItem);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [category, galleryMode, selected, items, activeItem, audio, activeIndex, moveCarousel, toggleMainPlayback]);
 
   const modalBackground = selected?.backgroundUrl ? (
     <div className="collab-modal-background">
@@ -298,7 +336,6 @@ function CollabGalleryContent({
               {items.length > 1 && <button type="button" className="collab-arrow collab-arrow-left" onClick={() => { playCollabClickSound(); moveCarousel(-1); }} aria-label="Previous song">‹</button>}
               <div
                 className="collab-carousel-viewport" ref={carouselRef} tabIndex={0} aria-label="Song carousel. Use left and right arrow keys to change songs."
-                onKeyDown={event => { if (event.key === "ArrowLeft") { event.preventDefault(); moveCarousel(-1); } else if (event.key === "ArrowRight") { event.preventDefault(); moveCarousel(1); } }}
                 onPointerDown={event => { if (!event.isPrimary) return; pointerStartRef.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId }; draggedRef.current = false; event.currentTarget.setPointerCapture(event.pointerId); }}
                 onPointerUp={event => { const start = pointerStartRef.current; if (!start || start.pointerId !== event.pointerId) return; pointerStartRef.current = null; const deltaX = event.clientX - start.x; const deltaY = event.clientY - start.y; if (Math.abs(deltaX) > 28 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) { draggedRef.current = true; suppressClickUntilRef.current = Date.now() + 350; moveCarousel(deltaX < 0 ? 1 : -1); window.setTimeout(() => { draggedRef.current = false; }, 350); } if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
                 onPointerCancel={event => { pointerStartRef.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
@@ -307,9 +344,14 @@ function CollabGalleryContent({
                   if (event.target !== event.currentTarget) return;
                   if (items.length < 2) return;
                   if (carouselPosition === null || items.length < 2) return;
-                  if (carouselTrackPosition >= items.length * 2) setCarouselPosition(position => position === null ? null : position - items.length);
-                  else if (carouselTrackPosition < items.length) setCarouselPosition(position => position === null ? null : position + items.length);
-                }} style={{ transform: `translateX(${viewportWidth / 2 - slideWidth / 2 - carouselTrackPosition * carouselStep}px)` }}>
+                  if (carouselTrackPosition >= items.length * 2) {
+                    setCarouselRecenter(true);
+                    setCarouselPosition(position => position === null ? null : position - items.length);
+                  } else if (carouselTrackPosition < items.length) {
+                    setCarouselRecenter(true);
+                    setCarouselPosition(position => position === null ? null : position + items.length);
+                  }
+                }} style={{ transform: `translateX(${viewportWidth / 2 - slideWidth / 2 - carouselTrackPosition * carouselStep}px)`, transition: carouselRecenter ? "none" : undefined }}>
                   {items.length > 1 ? [...items, ...items, ...items].map((item, virtualIndex) => {
                     const isActive = virtualIndex === carouselTrackPosition;
                     const distance = Math.abs(virtualIndex - carouselTrackPosition);
@@ -332,7 +374,7 @@ function CollabGalleryContent({
               {activeItem.audioUrl && <div className="collab-mini-player">
                 <button type="button" onClick={() => toggleMainPlayback(activeItem)} aria-label={audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Pause song" : "Play song"}>{audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Ⅱ" : "▶"}</button>
                 <span>{formatTime(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? audio.currentTime : 0)}</span>
-                <input aria-label="Song playback position" type="range" min="0" max={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.max(1, audio.duration) : 1} value={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.min(audio.currentTime, Math.max(1, audio.duration)) : 0} onChange={event => { if (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) audio.seek(Number(event.target.value)); }} style={{ background: `linear-gradient(to right,#ff3ea5 ${audio.duration > 0 && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? (audio.currentTime / audio.duration) * 100 : 0}%,rgba(255,255,255,.28) 0)`, backgroundSize: "100% 5px", backgroundRepeat: "no-repeat", backgroundPosition: "center" }} />
+                <span className="collab-mini-seek"><span aria-hidden="true"/><input aria-label="Song playback position" type="range" min="0" max={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.max(1, audio.duration) : 1} value={audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ? Math.min(audio.currentTime, Math.max(1, audio.duration)) : 0} onChange={event => { if (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) audio.seek(Number(event.target.value)); }} /></span>
                 <span>{(audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) && audio.duration > 0 ? formatTime(audio.duration) : "--:--"}</span>
               </div>}
             </div>}
@@ -433,6 +475,13 @@ function CollabGalleryContent({
         .collab-carousel-slide{transition:transform .48s cubic-bezier(.22,.7,.2,1),filter .25s ease}
         .collab-mini-player>button{width:2.75rem;height:2.75rem}
         .collab-mini-player input{height:28px;touch-action:pan-x}
+        .collab-mini-seek{position:relative;display:flex;flex:1;min-width:0;height:28px;align-items:center}
+        .collab-mini-seek>span{position:absolute;left:0;right:0;top:50%;height:3px;transform:translateY(-50%);border-radius:999px;background:#ff3ea5}
+        .collab-mini-seek input{position:relative;z-index:1;width:100%;min-width:0;flex:1;height:28px;margin:0;padding:0;appearance:none;-webkit-appearance:none;background:transparent!important}
+        .collab-mini-seek input::-webkit-slider-runnable-track{height:3px;border-radius:999px;background:transparent!important}
+        .collab-mini-seek input::-moz-range-track{height:3px;border-radius:999px;background:transparent!important}
+        .collab-mini-seek input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border:0;border-radius:50%;background:#fff}
+        .collab-mini-seek input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff}
         .collab-song-actions{margin-top:.6rem}
         .collab-explore{min-height:2.75rem;border:1px solid rgba(255,62,165,.42);background:rgba(255,62,165,.1);padding:.65rem 1.2rem;color:#ff9dce;transition:background .2s,border-color .2s,color .2s}
         .collab-explore:hover{border-color:#ff3ea5;background:rgba(255,62,165,.18);color:#fff}
