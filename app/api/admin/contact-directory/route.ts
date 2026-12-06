@@ -222,11 +222,20 @@ export async function GET() {
     }
 
     const contacts = mergeDuplicates(rows);
-    const contactIds = contacts.filter(contact => /^[0-9a-f-]{36}$/i.test(contact.id)).map(contact => contact.id);
-    const links = contactIds.length ? await getSupabaseAdmin().from("playlist_contacts").select("contact_id,verification_source,last_verified_at").in("contact_id", contactIds) : { data: [], error: null };
-    if (links.error) throw new Error(`playlist_contacts: ${links.error.message}`);
+    // Keep each PostgREST `in` filter short. Passing every contact ID at once
+    // exceeds the request URL limit on a populated directory and makes the
+    // entire Contacts screen fail to load.
+    const contactIds = contacts.filter(contact => contact.editable && /^[0-9a-f-]{36}$/i.test(contact.id)).map(contact => contact.id);
+    const linkChunks: string[][] = [];
+    for (let index = 0; index < contactIds.length; index += 100) linkChunks.push(contactIds.slice(index, index + 100));
+    const linkResults = await Promise.all(linkChunks.map(ids => getSupabaseAdmin()
+      .from("playlist_contacts")
+      .select("contact_id,verification_source,last_verified_at")
+      .in("contact_id", ids)));
+    const linkError = linkResults.find(result => result.error)?.error;
+    if (linkError) throw new Error(`playlist_contacts: ${linkError.message}`);
     const counts = new Map<string, { total: number; verified: number }>();
-    for (const link of links.data || []) {
+    for (const link of linkResults.flatMap(result => result.data || [])) {
       const count = counts.get(link.contact_id) || { total: 0, verified: 0 };
       count.total++;
       if (link.verification_source || link.last_verified_at) count.verified++;

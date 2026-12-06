@@ -215,7 +215,7 @@ export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportuni
         <span className="min-w-0 truncate text-xs text-white/55">{[contact.venue, contact.relationship].filter(Boolean).join(" · ") || "—"}</span>
         <button type="button" onClick={() => openProfile(contact)} title={contact.note || "Open contact profile to add notes"} className="min-w-0 truncate text-left text-xs text-white/55 hover:text-white">{contact.note || "—"}</button>
       </div>
-    </article>)}{visible.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">{contacts.length ? "No matching connections." : "No contacts found. Apply the industry contacts migration to load the imported list."}</p>}</div>}
+    </article>)}{visible.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">{contacts.length ? "No matching connections." : "No contacts found. Add a contact or reload the directory."}</p>}</div>}
     {profile && (
       <div
         className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
