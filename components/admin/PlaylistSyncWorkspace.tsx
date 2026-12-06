@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { composeOutreachMessage, renderOutreachEmailHtml, resolvePublicAsset } from "@/lib/outreachEmail";
 import { songCoverPath } from "@/lib/songCover";
 import PlaylistDirectory from "@/components/admin/PlaylistDirectory";
@@ -33,7 +33,7 @@ const statusOf = (row: Row) => {
 };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
-export default function PlaylistSyncWorkspace({ category, songId = "", contactId = "", launchOpportunityId = "", launchContactId = "", onLaunchConsumed, onOpenContact }: { category: "Playlists" | "Sync"; songId?: string; contactId?: string; launchOpportunityId?: string; launchContactId?: string; onLaunchConsumed?: () => void; onOpenContact?: (contactId: string) => void }) {
+export default function PlaylistSyncWorkspace({ category, songId = "", contactId = "", launchOpportunityId = "", launchContactId = "", initialPitchType = "project", onLaunchConsumed, onOpenContact }: { category: "Playlists" | "Sync"; songId?: string; contactId?: string; launchOpportunityId?: string; launchContactId?: string; initialPitchType?: "project" | "catalog"; onLaunchConsumed?: () => void; onOpenContact?: (contactId: string) => void }) {
   const [data, setData] = useState<Directory>(empty);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -281,10 +281,14 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
   const addContactPlaylists = playlistsForContact(addContactId);
   const scopedSong = data.songs.find(song => song.id === songId);
   const tableColumns = category === "Playlists" ? "minmax(12rem,1.2fr) minmax(14rem,2fr) 7rem 8rem 7rem" : songId ? "minmax(16rem,2fr) 8rem 10rem 8rem 7rem" : "7rem minmax(16rem,2fr) 8rem 10rem 8rem 7rem";
-  function matchingPlaylists(chosenSongId: string) {
+  const matchingPlaylists = useCallback((chosenSongId: string) => {
     const song = data.songs.find(item => item.id === chosenSongId);
-    return song ? matchSongToPlaylists(song, data.playlists, data.targetingProfiles, data.opportunities, data.contacts, data.playlistContacts) : [];
-  }
+    if (!song) return [];
+    const matches = matchSongToPlaylists(song, data.playlists, data.targetingProfiles, data.opportunities, data.contacts, data.playlistContacts);
+    const bestByPlaylist = new Map<string, Row>();
+    matches.forEach(match => { if (!bestByPlaylist.has(match.id)) bestByPlaylist.set(match.id, match); });
+    return [...bestByPlaylist.values()];
+  }, [data.songs, data.playlists, data.targetingProfiles, data.opportunities, data.contacts, data.playlistContacts]);
   function matchingSyncTargets(chosenSongId: string) {
     const profile = data.targetingProfiles.find(item => item.song_id === chosenSongId && item.recording_key === "primary") || data.targetingProfiles.find(item => item.song_id === chosenSongId) || {};
     const details = profile.song_details || {}, music = details.music || {}, rights = details.rights || {}, clearance = rights.clearance || {}, composition = profile.composition_details || {};
@@ -308,11 +312,11 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
     }).sort((a: Row, b: Row) => b.matchScore - a.matchScore);
   }
 
-  function matchingSongsForPlaylist(playlistId: string) {
+  const matchingSongsForPlaylist = useCallback((playlistId: string) => {
     const playlist = data.playlists.find(item => item.id === playlistId);
     if (!playlist) return [];
     return matchPlaylistToSongs(playlist, data.songs, data.targetingProfiles, data.opportunities, data.contacts, data.playlistContacts);
-  }
+  }, [data.playlists, data.songs, data.targetingProfiles, data.opportunities, data.contacts, data.playlistContacts]);
   async function addSuggestedPlaylist(playlist: Row) {
     const chosenSong = songId || addSongId || songFilter;
     const response = await fetch("/api/admin/outreach-directory", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create-opportunity", category: "Playlists", songId: chosenSong, playlistId: playlist.id, contactId: playlist.matchedContactId || null, submissionMethod: playlist.submission_method || "form", matchReason: playlist.matchReason }) });
@@ -353,7 +357,7 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
   }
 
   return <section>
-    {category === "Sync" && <SyncPitchStudio initialContactId={contactId || launchContactId} />}
+    {category === "Sync" && <SyncPitchStudio initialContactId={contactId || launchContactId} initialType={initialPitchType} />}
     <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{songId ? scopedSong?.title || "Song outreach" : "All songs"}</p><h2 className="mt-1 text-lg font-bold">{String(category) === "Playlists" ? "Playlists" : "Sync Outreach"}</h2></div>
       {category === "Sync" && <div className="flex gap-2"><button type="button" onClick={() => { if (!songId && !addSongId) { setError("Choose a song first to find sync matches."); return; } setSuggestedMatches(matchingSyncTargets(songId || addSongId)); }} className="rounded-lg border border-[#FD52AF]/40 px-4 py-2.5 text-sm font-semibold text-[#ff9dcd]">Find Cleared Sync Matches</button><button type="button" onClick={() => { setAdding(true); setError(""); setAddSongId(songId || songFilter); setAddContactId(contactId || launchContactId || ""); setAddPlaylistId(""); }} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black transition hover:bg-[#ff7fbe]">+ Add Target</button></div>}

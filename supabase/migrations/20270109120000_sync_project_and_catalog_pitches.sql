@@ -8,12 +8,15 @@ create table if not exists public.sync_productions (
   description text,
   source_url text,
   external_id text,
+  soundtrack_references jsonb,
   research_notes text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 create unique index if not exists sync_productions_source_identity_idx
   on public.sync_productions (source_url) where source_url is not null and source_url <> '';
+create unique index if not exists sync_productions_external_identity_idx
+  on public.sync_productions (external_id) where external_id is not null and external_id <> '';
 create index if not exists sync_productions_title_idx on public.sync_productions (lower(title));
 
 create table if not exists public.sync_production_contacts (
@@ -39,6 +42,7 @@ create table if not exists public.sync_pitches (
   reply text,
   follow_up_at date,
   private_token_hash text not null unique,
+  private_token text unique,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint sync_pitch_production_type_check check (
@@ -46,6 +50,7 @@ create table if not exists public.sync_pitches (
     (pitch_type = 'catalog' and production_id is null)
   )
 );
+alter table public.sync_pitches add column if not exists private_token text unique;
 create index if not exists sync_pitches_contact_idx on public.sync_pitches(contact_id, updated_at desc);
 create index if not exists sync_pitches_production_idx on public.sync_pitches(production_id) where production_id is not null;
 

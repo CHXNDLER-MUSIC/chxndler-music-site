@@ -13,17 +13,20 @@ async function gate() {
 export async function GET() {
   const denied = await gate(); if (denied) return denied;
   const db = getSupabaseAdmin();
-  const [contacts, songs, productions, links, pitches, catalog] = await Promise.all([
+  const [contacts, songs] = await Promise.all([
     db.from("marketing_contacts").select("id,first_name,last_name,email,venue,industry_category,connection_status").order("first_name").limit(5000),
     db.from("songs").select("id,title,slug,genre,meaning,is_released,release_date,spotify_url,apple_music_url,bpm").order("title").limit(2000),
+  ]);
+  if (contacts.error || songs.error) return NextResponse.json({ error: "Contacts and songs could not be loaded." }, { status: 500 });
+  const [productions, links, pitches, catalog] = await Promise.all([
     db.from("sync_productions").select("*").order("title").limit(5000),
     db.from("sync_production_contacts").select("*"),
-    db.from("sync_pitches").select("*,sync_productions(title,production_type),marketing_contacts(first_name,last_name,email,venue),sync_pitch_songs(song_id,songs(id,title,slug,genre))").order("updated_at", { ascending: false }).limit(1000),
+    db.from("sync_pitches").select("id,pitch_type,contact_id,production_id,title,message,status,sent_at,reply,follow_up_at,private_token,updated_at,sync_productions(title,production_type),marketing_contacts(first_name,last_name,email,venue),sync_pitch_songs(song_id,songs(id,title,slug,genre)),sync_pitch_responses(id,song_id,sender_name,sender_email,message,created_at)").order("updated_at", { ascending: false }).limit(1000),
     db.from("sync_catalog_songs").select("song_id,display_order,note,songs(id,title,slug,genre,meaning,is_released)").order("display_order"),
   ]);
   const result = [contacts, songs, productions, links, pitches, catalog].find(item => item.error);
-  if (result?.error) return NextResponse.json({ error: "Apply the Sync pitch migration before using this workspace." }, { status: 503 });
-  return NextResponse.json({ contacts: contacts.data || [], songs: songs.data || [], productions: productions.data || [], productionContacts: links.data || [], pitches: pitches.data || [], catalog: catalog.data || [] }, { headers: { "Cache-Control": "no-store" } });
+  const schemaReady = !result;
+  return NextResponse.json({ contacts: contacts.data || [], songs: songs.data || [], productions: productions.data || [], productionContacts: links.data || [], pitches: pitches.data || [], catalog: catalog.data || [], schemaReady }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -33,7 +36,7 @@ export async function POST(request: Request) {
   if (body.action === "save-production") {
     const title = typeof body.title === "string" ? body.title.trim().slice(0, 240) : "";
     if (!title) return NextResponse.json({ error: "Enter a production title." }, { status: 400 });
-    const row = { title, production_type: clean(body.production_type, 80), organization: clean(body.organization, 240), description: clean(body.description, 4000), source_url: validUrl(body.source_url), external_id: clean(body.external_id, 240), research_notes: clean(body.research_notes, 5000), updated_at: new Date().toISOString() };
+    const row = { title, production_type: clean(body.production_type, 80), organization: clean(body.organization, 240), description: clean(body.description, 4000), source_url: validUrl(body.source_url), external_id: clean(body.external_id, 240), soundtrack_references: Array.isArray(body.soundtrack_references) ? body.soundtrack_references : null, research_notes: clean(body.research_notes, 5000), updated_at: new Date().toISOString() };
     const saved = body.id ? await db.from("sync_productions").update(row).eq("id", body.id).select("id").single() : await db.from("sync_productions").insert(row).select("id").single();
     if (saved.error) return NextResponse.json({ error: "Production could not be saved." }, { status: 500 });
     if (Array.isArray(body.contact_ids)) {
@@ -60,11 +63,13 @@ export async function POST(request: Request) {
   const contact = await db.from("marketing_contacts").select("id").eq("id", body.contact_id).maybeSingle();
   if (!contact.data) return NextResponse.json({ error: "Contact was not found." }, { status: 400 });
   const token = randomBytes(32).toString("base64url");
-  const saved = await db.from("sync_pitches").insert({ pitch_type: body.pitch_type, contact_id: body.contact_id, production_id: body.pitch_type === "project" ? body.production_id : null, title: clean(body.title, 240) || (body.pitch_type === "catalog" ? "CHXNDLER Sync Catalog" : "Project pitch"), message: clean(body.message, 5000), private_token_hash: createHash("sha256").update(token).digest("hex") }).select("id").single();
+  const saved = await db.from("sync_pitches").insert({ pitch_type: body.pitch_type, contact_id: body.contact_id, production_id: body.pitch_type === "project" ? body.production_id : null, title: clean(body.title, 240) || (body.pitch_type === "catalog" ? "CHXNDLER Sync Catalog" : "Project pitch"), message: clean(body.message, 5000), private_token: token, private_token_hash: createHash("sha256").update(token).digest("hex") }).select("id").single();
   if (saved.error) return NextResponse.json({ error: "Pitch could not be created." }, { status: 500 });
+  const linked = await db.from("sync_pitch_songs").insert(songIds.map(song_id => ({ pitch_id: saved.data.id, song_id })));
+  if (linked.error) { await db.from("sync_pitches").delete().eq("id", saved.data.id); return NextResponse.json({ error: "Pitch songs could not be saved." }, { status: 500 }); }
   if (body.pitch_type === "project") {
-    const linked = await db.from("sync_pitch_songs").insert(songIds.map(song_id => ({ pitch_id: saved.data.id, song_id })));
-    if (linked.error) { await db.from("sync_pitches").delete().eq("id", saved.data.id); return NextResponse.json({ error: "Pitch songs could not be saved." }, { status: 500 }); }
+    const association = await db.from("sync_production_contacts").upsert({ production_id: body.production_id, contact_id: body.contact_id, relationship: "Pitch contact" }, { onConflict: "production_id,contact_id", ignoreDuplicates: true });
+    if (association.error) { await db.from("sync_pitches").delete().eq("id", saved.data.id); return NextResponse.json({ error: "Production contact association could not be saved." }, { status: 500 }); }
   }
   const origin = new URL(request.url).origin;
   return NextResponse.json({ id: saved.data.id, private_url: `${origin}/sync-pitch/${token}`, token }, { status: 201 });

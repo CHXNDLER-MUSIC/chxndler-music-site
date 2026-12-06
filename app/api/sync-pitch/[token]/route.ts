@@ -19,11 +19,20 @@ export async function GET(_request: Request, { params }: Context) {
     songs = (data || []).map((row: any) => row.songs).filter(Boolean);
   }
   const ids = songs.map(song => song.id);
-  const { data: profiles } = ids.length ? await db.from("song_targeting_profiles").select("song_id,song_details").in("song_id", ids) : { data: [] as any[] };
+  const [profileResult, demoResult] = await Promise.all([
+    ids.length ? db.from("song_targeting_profiles").select("song_id,song_details").in("song_id", ids) : Promise.resolve({ data: [] as any[] }),
+    ids.length ? db.from("collab_demo_versions").select("id,song_id,storage_path,version").in("song_id", ids).eq("status", "shared").order("version", { ascending: false }) : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const profiles = profileResult.data;
   const profileBySong = new Map((profiles || []).map(row => [row.song_id, row.song_details || {}]));
+  const sharedAudio = new Map<string, string>();
+  for (const version of demoResult.data || []) if (!sharedAudio.has(version.song_id) && version.storage_path) {
+    const { data } = await db.storage.from("collaboration-workspace").createSignedUrl(version.storage_path, 60 * 60);
+    if (data?.signedUrl) sharedAudio.set(version.song_id, data.signedUrl);
+  }
   const publicSongs = songs.map(song => {
     const details: any = profileBySong.get(song.id) || {}, music = details.music || {};
-    return { id: song.id, title: song.title, cover: songCoverPath(song.slug, song.title), audio: song.is_released ? releaseAudioSrc(song.slug) : null, genre: song.genre || music.primary_genre || "", subgenres: music.subgenres || [], moods: music.moods || [], meaning: song.meaning || "", bpm: song.bpm || music.bpm || null, releaseDate: song.release_date || null, spotify: song.spotify_url || "", appleMusic: song.apple_music_url || "" };
+    return { id: song.id, title: song.title, cover: songCoverPath(song.slug, song.title), audio: song.is_released ? releaseAudioSrc(song.slug) : sharedAudio.get(song.id) || null, genre: song.genre || music.primary_genre || "", subgenres: music.subgenres || [], moods: music.moods || [], meaning: song.meaning || "", bpm: song.bpm || music.bpm || null, releaseDate: song.release_date || null, spotify: song.spotify_url || "", appleMusic: song.apple_music_url || "" };
   });
   return NextResponse.json({ pitch: { type: pitch.pitch_type, title: pitch.title, message: pitch.message, production: pitch.sync_productions }, songs: publicSongs }, { headers });
 }
@@ -37,9 +46,17 @@ export async function POST(request: Request, { params }: Context) {
   const message = typeof body.message === "string" ? body.message.trim().slice(0, 4000) : "";
   if (!senderName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail) || !message) return NextResponse.json({ error: "Add your name, a valid email, and a message." }, { status: 400, headers });
   const hash = createHash("sha256").update(token).digest("hex"), db = getSupabaseAdmin();
-  const { data: pitch } = await db.from("sync_pitches").select("id,status,pitch_type").eq("private_token_hash", hash).maybeSingle();
+  const { data: pitch } = await db.from("sync_pitches").select("id,status,pitch_type,sync_pitch_songs(song_id)").eq("private_token_hash", hash).maybeSingle();
   if (!pitch || !["Sent", "Replied", "Follow-up", "Licensed"].includes(pitch.status)) return unavailable();
   const songId = typeof body.song_id === "string" && /^[0-9a-f-]{36}$/i.test(body.song_id) ? body.song_id : null;
+  if (songId) {
+    const allowed = pitch.pitch_type === "catalog"
+      ? await db.from("sync_catalog_songs").select("song_id").eq("song_id", songId).maybeSingle()
+      : (pitch.sync_pitch_songs || []).some((item: any) => item.song_id === songId) ? { data: { song_id: songId } } : { data: null };
+    if (!allowed.data) return NextResponse.json({ error: "That song is not available on this pitch." }, { status: 400, headers });
+  }
+  const recent = await db.from("sync_pitch_responses").select("id", { count: "exact", head: true }).eq("pitch_id", pitch.id).gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
+  if ((recent.count || 0) >= 10) return NextResponse.json({ error: "Please wait before sending another message." }, { status: 429, headers });
   const inserted = await db.from("sync_pitch_responses").insert({ pitch_id: pitch.id, song_id: songId, sender_name: senderName, sender_email: senderEmail, message }).select("id").single();
   if (inserted.error) return NextResponse.json({ error: "Your message could not be saved." }, { status: 500, headers });
   await db.from("sync_pitches").update({ status: "Replied", updated_at: new Date().toISOString() }).eq("id", pitch.id);
