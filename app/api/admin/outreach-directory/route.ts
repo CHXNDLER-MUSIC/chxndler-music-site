@@ -25,7 +25,7 @@ export async function GET(request: Request) {
       db.from("playlists").select("*").eq("id", requestedPlaylistId).maybeSingle(),
       db.from("playlist_contacts").select("playlist_id,contact_id,is_primary,relationship_type,verification_source,last_verified_at").eq("playlist_id", requestedPlaylistId),
       db.from("songs").select("id,title,slug,is_released,release_date,meaning,genre,sub_genre,sub_genre_2,bpm").order("title").limit(2000),
-      db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile,song_details").limit(5000),
+      db.from("song_targeting_profiles").select("*").limit(5000),
       db.from("outreach_records").select("id,category,record_type,song_id,song_title,contact_id,playlist_id,sync_idea_id,target_name,playlist_name,platform,link,project_type,placement_type,opportunity_url,contact_name,organization,contact_email,email_subject,pitch,match_reason,contact_method,status,sent_at,sent_recipient_email,sent_email_subject,sent_email_body,sent_provider_message_id,last_contacted_at,follow_up_at,notes,created_at,updated_at,legacy_playlist_item_id,legacy_sync_opportunity_id").eq("record_type", "opportunity").eq("playlist_id", requestedPlaylistId).limit(1000),
     ]);
     if (playlistResult.error) return fail(`Playlist could not be refreshed: ${playlistResult.error.message}`, 503);
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
     const contacts = [...new Map([...(linkedContacts.data || []), ...emailContacts.flatMap(result => result.data || [])].map(contact => [contact.id, contact])).values()];
     let profiles: Row[] = profilesResult.data || [];
     if (profilesResult.error && /song_details/i.test(profilesResult.error.message)) {
-      const fallback = await db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile").limit(5000);
+      const fallback = await db.from("song_targeting_profiles").select("*").limit(5000);
       profiles = fallback.data || [];
     }
     const compositions = await db.from("song_composition_details").select("song_id,details").limit(5000);
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
     db.from("industry_companies").select("id,name,website_url,industry,verification_status,verified_at").limit(5000),
   ]);
   const [targetingProfilesResult, compositionProfilesResult] = await Promise.all([
-    db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile,song_details").limit(5000),
+    db.from("song_targeting_profiles").select("*").limit(5000),
     db.from("song_composition_details").select("song_id,details").limit(5000),
   ]);
   const legacyCuratorsResult = await db.from("playlist_curators").select("*").limit(5000);
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
   // The metadata migration is additive. Keep existing outreach usable on a
   // deployment that has the app update before the database migration.
   if (targetingProfiles.error && /song_details/i.test(targetingProfiles.error.message)) {
-    targetingProfiles = await db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile").limit(5000);
+    targetingProfiles = await db.from("song_targeting_profiles").select("*").limit(5000);
   }
   if (compositionProfiles.error && /does not exist|could not find the table/i.test(compositionProfiles.error.message)) {
     compositionProfiles = { data: [], error: null };

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { composeOutreachMessage, renderOutreachEmailHtml, resolvePublicAsset } from "@/lib/outreachEmail";
 import { songCoverPath } from "@/lib/songCover";
 import PlaylistDirectory from "@/components/admin/PlaylistDirectory";
+import SyncPitchStudio from "@/components/admin/SyncPitchStudio";
 import { playlistOutreachTemplates } from "@/lib/playlistOutreachTemplates";
 import { matchSongToPlaylists, matchPlaylistToSongs } from "@/lib/playlistMatching";
 
@@ -352,6 +353,7 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
   }
 
   return <section>
+    {category === "Sync" && <SyncPitchStudio initialContactId={contactId || launchContactId} />}
     <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{songId ? scopedSong?.title || "Song outreach" : "All songs"}</p><h2 className="mt-1 text-lg font-bold">{String(category) === "Playlists" ? "Playlists" : "Sync Outreach"}</h2></div>
       {category === "Sync" && <div className="flex gap-2"><button type="button" onClick={() => { if (!songId && !addSongId) { setError("Choose a song first to find sync matches."); return; } setSuggestedMatches(matchingSyncTargets(songId || addSongId)); }} className="rounded-lg border border-[#FD52AF]/40 px-4 py-2.5 text-sm font-semibold text-[#ff9dcd]">Find Cleared Sync Matches</button><button type="button" onClick={() => { setAdding(true); setError(""); setAddSongId(songId || songFilter); setAddContactId(contactId || launchContactId || ""); setAddPlaylistId(""); }} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black transition hover:bg-[#ff7fbe]">+ Add Target</button></div>}

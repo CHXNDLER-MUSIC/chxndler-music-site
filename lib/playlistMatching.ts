@@ -1,5 +1,11 @@
 type Row = Record<string, any>;
 
+export const PLAYLIST_MATCH_CONFIG = {
+  weights: { artists: 30, songs: 25, genres: 15, mood: 10, production: 10, energy: 5, context: 5 },
+  thresholds: { excellent: 85, strong: 70, possible: 55, weak: 35 },
+  defaultResultCount: 5,
+} as const;
+
 const GENRE_ALIASES: Record<string, string> = {
   "alt pop": "alternative pop", "alt-pop": "alternative pop", "alternative pop": "alternative pop",
   "indie-pop": "indie pop", "synth-pop": "synth pop", "electro pop": "electropop",
@@ -14,15 +20,27 @@ export function normalizePlaylistTag(value: unknown, aliases: Record<string, str
   return preAlias.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
 
-function list(...values: unknown[]): string[] {
-  return values.flatMap(value => Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;|]/) : [])
-    .map(value => String(value ?? "").trim()).filter(Boolean);
+function entries(...values: unknown[]): any[] {
+  return values.flatMap(value => Array.isArray(value) ? value : value == null || value === "" ? [] : typeof value === "string" ? value.split(/[,;|]/) : [value]);
 }
-function set(values: string[], aliases?: Record<string, string>) {
-  return new Set(values.map(value => normalizePlaylistTag(value, aliases)).filter(Boolean));
+function entity(value: any, kind: "artist" | "track", aliases: Record<string, string> = {}) {
+  const id = value && typeof value === "object" ? value[`${kind}_id`] || value.id || value.spotify_id || value.spotify_uri : null;
+  const name = value && typeof value === "object" ? value.name || value.title || value.track_name || value.artist_name || value.display_name : value;
+  const identity = id ? `${kind}id:${normalizePlaylistTag(id)}` : normalizePlaylistTag(name, aliases);
+  return identity ? { identity, name: String(name || id), raw: value } : null;
 }
-function overlap(left: Set<string>, right: Set<string>) {
-  return [...left].filter(value => right.has(value));
+function entitySet(values: unknown[], kind: "artist" | "track", aliases: Record<string, string> = {}) {
+  return new Map(values.map(value => entity(value, kind, aliases)).filter(Boolean).map(value => [(value as any).identity, value]));
+}
+function tags(values: unknown[], aliases?: Record<string, string>) {
+  return new Map(entries(...values).map(value => {
+    const name = value && typeof value === "object" ? value.name || value.value || value.label : value;
+    const key = normalizePlaylistTag(name, aliases);
+    return [key, key ? String(name) : ""];
+  }).filter(([key]) => key));
+}
+function intersect(left: Map<string, any>, right: Map<string, any>) {
+  return [...left.keys()].filter(key => right.has(key));
 }
 function sourceGenres(playlist: Row) {
   if (Array.isArray(playlist.genres) && playlist.genres.length) return playlist.genres;
@@ -30,130 +48,249 @@ function sourceGenres(playlist: Row) {
   if (!description.includes("|") || !/\s+-\s+Submissions:/i.test(description)) return [];
   return description.split(/\s+-\s+Submissions:/i)[0].split("|").map((value: string) => value.trim()).filter(Boolean);
 }
-function playlistTrackResearchArtists(playlist: Row) {
-  const research = playlist.playlist_track_research && typeof playlist.playlist_track_research === "object" ? Object.values(playlist.playlist_track_research) : [];
-  return research.flatMap((snapshot: any) => Array.isArray(snapshot?.tracks) ? snapshot.tracks.flatMap((track: Row) => list(track.artists)) : []);
+function trackSnapshots(playlist: Row): Row[] {
+  const research = playlist.playlist_track_research;
+  if (Array.isArray(research)) return research;
+  return research && typeof research === "object" ? Object.values(research) as Row[] : [];
+}
+function tracksFromPlaylist(playlist: Row) {
+  return trackSnapshots(playlist).flatMap(snapshot => Array.isArray(snapshot?.tracks) ? snapshot.tracks : []);
+}
+function researchReliability(playlist: Row, snapshot?: Row) {
+  const status = String(snapshot?.verification_status || snapshot?.research_status || playlist.research_status || "").toLowerCase();
+  const referenceType = String(playlist.playlist_artist_reference_type || "").toLowerCase();
+  if (/unverified|inferred|partial/.test(status) || /unverified|inferred|partial/.test(referenceType)) return 0.45;
+  if (/verified|confirmed/.test(status) || /verified|confirmed/.test(referenceType)) return 1;
+  return 0.65;
 }
 export function playlistFeaturedArtistsAreConfirmed(playlist: Row) {
   const referenceType = String(playlist.playlist_artist_reference_type || "").toLowerCase();
   if (/confirmed|verified/.test(referenceType)) return true;
-  if (/unverified|inferred|partial_observed_listing|track membership/i.test(referenceType)) return false;
-  const provenance = `${playlist.playlist_enrichment_source || ""} ${JSON.stringify(playlist.playlist_track_research || {})}`;
-  return !/unverified|partial_observed_listing|track membership/i.test(provenance);
+  if (/unverified|inferred|partial/.test(referenceType)) return false;
+  return String(playlist.research_status || "").toLowerCase() === "verified";
 }
+
 function songData(song: Row, targeting: Row = {}) {
   const details = targeting.song_details || {};
   const music = details.music || {};
   const profile = targeting.profile || {};
-  const composition = targeting.composition_details || {};
-  const general = composition.general || {};
   const aliases = { ...(profile.artist_aliases || {}), ...(music.artist_aliases || {}) } as Record<string, string>;
-  const genres = set(list(song.genre, song.sub_genre, song.sub_genre_2, targeting.primary_genre, targeting.subgenres, music.genre, music.subgenres, profile.genres, profile.subgenres));
-  const moods = set(list(targeting.moods, music.moods, profile.moods));
-  const similarArtists = set(list(targeting.similar_artists, music.similar_artists, profile.similar_artists), aliases);
-  const featuredArtists = set(list(song.featured_artists, targeting.featured_artists, music.featured_artists, composition.featured_artists, general.featured_artists), aliases);
-  const artistNames = set(list(song.artist_name, song.artist, targeting.artist_name, music.artist_name, profile.artist_name, song.featured_artists, targeting.featured_artists, music.featured_artists, composition.featured_artists), aliases);
-  const energy = set(list(targeting.energy_level, targeting.energy_characteristics, music.energy, music.energy_level));
-  const production = set(list(targeting.production_style, music.production_style, music.production_styles, profile.production_styles));
-  return { genres, moods, similarArtists, featuredArtists, artistNames, energy, production, aliases };
+  const artists = entitySet(entries(song.artist_id ? { artist_id: song.artist_id, name: song.artist_name || song.artist || "" } : [], song.artist_name, song.artist, song.featured_artists, targeting.artist_id ? { artist_id: targeting.artist_id, name: targeting.artist_name || "" } : [], targeting.artist_name, music.artist_name, profile.artist_name, targeting.featured_artists, music.featured_artists), "artist", aliases);
+  const similarArtists = entitySet(entries(targeting.similar_artists, music.similar_artists, profile.similar_artists), "artist", aliases);
+  const subgenres = tags([song.sub_genre, song.sub_genre_2, targeting.subgenres, music.subgenres, profile.subgenres]);
+  const genres = tags([song.genre, targeting.primary_genre, music.genre, profile.genres]);
+  const moods = tags([targeting.moods, music.moods, profile.moods, targeting.emotional_tone, music.emotional_tone]);
+  const similarSongs = entitySet(entries(targeting.similar_songs, music.similar_songs, profile.similar_songs), "track");
+  const productions = tags([targeting.production_style, targeting.instrumentation, music.production_style, music.production_styles, music.instrumentation, profile.production_styles]);
+  const energy = tags([targeting.energy_level, targeting.danceability, targeting.tempo_feel, music.energy, music.energy_level, music.danceability, music.tempo_feel]);
+  const bpm = Number(targeting.bpm ?? music.bpm ?? song.bpm);
+  const contexts = tags([targeting.listening_occasions, targeting.target_playlist_categories, targeting.playlist_search_keywords, music.listening_contexts, profile.listening_occasions]);
+  return { aliases, artists, similarArtists, genres, subgenres, moods, similarSongs, productions, energy, bpm: Number.isFinite(bpm) && bpm > 0 ? bpm : null, contexts };
 }
 
-/** One deterministic match implementation shared by song- and playlist-first views. */
-export function matchPlaylistSong(song: Row, playlist: Row, targeting: Row = {}, history: Row[] = [], linkedContacts: Row[] = [], knownContacts: Row[] = linkedContacts) {
-  const songProfile = songData(song, targeting);
-  const playlistGenres = set(list(sourceGenres(playlist), playlist.secondary_genres, playlist.subgenres, playlist.playlist_categories));
-  const playlistMoods = set(list(playlist.moods));
-  const playlistSimilarArtists = set(list(playlist.similar_artists), songProfile.aliases);
-  const playlistFeaturedArtists = set(list(playlist.featured_artists), songProfile.aliases);
-  const playlistMentionedArtists = set(list(playlist.description_mentioned_artists), songProfile.aliases);
-  const artistMembershipUnverified = !playlistFeaturedArtistsAreConfirmed(playlist);
-  const researchArtists = set(playlistTrackResearchArtists(playlist), songProfile.aliases);
-  const confirmedArtists = artistMembershipUnverified ? new Set<string>() : playlistFeaturedArtists;
-  const unverifiedTrackArtists = artistMembershipUnverified ? new Set([...playlistFeaturedArtists, ...researchArtists]) : researchArtists;
-  const playlistEnergy = set(list(playlist.energy_preferences, playlist.energy_characteristics));
-  const playlistProduction = set(list(playlist.production_styles));
+function playlistArtists(playlist: Row, aliases: Record<string, string>) {
+  const actual = entitySet(entries(playlistFeaturedArtistsAreConfirmed(playlist) ? playlist.featured_artists : [], playlist.confirmed_artists), "artist", aliases);
+  const actualTracks = tracksFromPlaylist(playlist);
+  const trackArtists = new Map<string, { artist: any; reliability: number; rank: number }>();
+  actualTracks.forEach((track, index) => {
+    for (const artist of entries(track.artists, track.artist_ids?.map((id: string, i: number) => ({ artist_id: id, name: track.artists?.[i] || id })))) {
+      const parsed = entity(artist, "artist", aliases);
+      if (parsed && !trackArtists.has(parsed.identity)) trackArtists.set(parsed.identity, { artist: parsed, reliability: researchReliability(playlist, track), rank: Number(track.position || track.track_number || index + 1) });
+    }
+  });
+  const similar = entitySet(entries(playlist.similar_artists, playlist.musical_preferences?.similar_artists), "artist", aliases);
+  const mentioned = entitySet(entries(playlist.description_mentioned_artists, playlist.description_cover_artists), "artist", aliases);
+  return { actual, trackArtists, similar, mentioned, actualTracks };
+}
 
-  const songArtistReferences = new Set([...songProfile.similarArtists, ...songProfile.artistNames]);
-  const confirmedArtistMatches = overlap(confirmedArtists, songArtistReferences);
-  const similarArtistMatches = overlap(playlistSimilarArtists, songArtistReferences).filter(value => !confirmedArtistMatches.includes(value));
-  const mentionedArtistMatches = overlap(new Set([...playlistMentionedArtists, ...unverifiedTrackArtists]), songArtistReferences).filter(value => !confirmedArtistMatches.includes(value) && !similarArtistMatches.includes(value));
-  const artistMatches = [...new Set([...confirmedArtistMatches, ...similarArtistMatches, ...mentionedArtistMatches])];
-  const genreMatches = overlap(playlistGenres, songProfile.genres);
-  const moodMatches = overlap(playlistMoods, songProfile.moods);
-  const energyMatches = overlap(playlistEnergy, songProfile.energy);
-  const productionMatches = overlap(playlistProduction, songProfile.production);
+function ratingMatch(keys: string[], right: Map<string, any>) {
+  return keys.filter(key => right.has(key));
+}
+function listLabels(keys: string[], left: Map<string, any>, right?: Map<string, any>) {
+  return keys.map(key => String(left.get(key)?.name || right?.get(key)?.name || key));
+}
+function reliabilityForResearch(playlist: Row, trackCount: number) {
+  const snapshots = trackSnapshots(playlist);
+  if (!snapshots.length) return 0.55;
+  const researched = snapshots.reduce((sum, row) => sum + (Number(row.researched_track_count ?? row.tracks?.length) || 0), 0);
+  const total = snapshots.reduce((sum, row) => sum + (Number(row.total_track_count ?? row.track_count) || 0), 0);
+  const coverage = total > 0 ? Math.min(1, researched / total) : trackCount ? 0.7 : 0.5;
+  const source = Math.max(...snapshots.map(row => researchReliability(playlist, row)));
+  return source * coverage;
+}
+function matchDimension(weight: number, available: boolean, factor: number, evidence: string[], reliability = 1) {
+  return { weight, available, factor: Math.max(0, Math.min(1, factor)), points: weight * Math.max(0, Math.min(1, factor)), evidence, reliability };
+}
 
+function scorePair(song: Row, playlist: Row, targeting: Row) {
+  const s = songData(song, targeting);
+  const p = playlistArtists(playlist, s.aliases);
+  const playlistGenres = tags([sourceGenres(playlist), playlist.secondary_genres, playlist.subgenres, playlist.playlist_categories]);
+  const playlistMoods = tags([playlist.moods, playlist.emotional_tone]);
+  const playlistProduction = tags([playlist.production_styles, playlist.instrumentation, playlist.aesthetic_characteristics]);
+  const playlistEnergy = tags([playlist.energy_preferences, playlist.energy_characteristics, playlist.energy_level]);
+  const playlistContexts = tags([playlist.listening_contexts, playlist.listening_context, playlist.audience_characteristics]);
+  const artistRelations = new Set([...s.artists.keys(), ...s.similarArtists.keys()]);
+  const actualKeys = new Set([...p.actual.keys(), ...p.trackArtists.keys()]);
+  const verifiedArtistMatches = ratingMatch([...artistRelations], p.actual);
+  const trackArtistMatches = ratingMatch([...artistRelations], new Map([...p.trackArtists].map(([key, value]) => [key, value.artist])));
+  const similarArtistMatches = ratingMatch([...s.similarArtists.keys()], p.similar);
+  const songArtistToPlaylistSimilar = ratingMatch([...s.artists.keys()], p.similar);
+  const mentionedArtistMatches = ratingMatch([...artistRelations], p.mentioned);
+  const representativeTrackArtistMatches = trackArtistMatches.filter(key => (p.trackArtists.get(key)?.rank || 99) <= 10);
+  let artistFactor = 0;
+  const artistEvidence: string[] = [];
+  if (verifiedArtistMatches.length) { artistFactor = 1; artistEvidence.push(...listLabels(verifiedArtistMatches, s.similarArtists.size ? s.similarArtists : s.artists, p.actual).map(name => `verified playlist artist: ${name}`)); }
+  else if (representativeTrackArtistMatches.length) { artistFactor = 0.82; artistEvidence.push(...listLabels(representativeTrackArtistMatches, s.similarArtists.size ? s.similarArtists : s.artists, new Map(representativeTrackArtistMatches.map(key => [key, p.trackArtists.get(key)?.artist]))).map(name => `researched playlist track artist: ${name}`)); }
+  else if (trackArtistMatches.length) { artistFactor = 0.62; artistEvidence.push(...listLabels(trackArtistMatches, s.similarArtists.size ? s.similarArtists : s.artists, new Map(trackArtistMatches.map(key => [key, p.trackArtists.get(key)?.artist]))).map(name => `playlist track artist: ${name}`)); }
+  if (similarArtistMatches.length || songArtistToPlaylistSimilar.length) {
+    artistFactor = Math.max(artistFactor, 0.8);
+    artistEvidence.push(...listLabels([...new Set([...similarArtistMatches, ...songArtistToPlaylistSimilar])], s.similarArtists.size ? s.similarArtists : s.artists, p.similar).map(name => `similar artist compatibility: ${name}`));
+  }
+  if (mentionedArtistMatches.length && artistFactor < 0.55) { artistFactor = Math.max(artistFactor, 0.35); artistEvidence.push(...listLabels(mentionedArtistMatches, s.similarArtists.size ? s.similarArtists : s.artists, p.mentioned).map(name => `unverified description reference: ${name}`)); }
+  const artistAvailable = artistRelations.size > 0 && (actualKeys.size > 0 || p.similar.size > 0 || p.mentioned.size > 0);
+  const artistReliability = verifiedArtistMatches.length ? 1 : representativeTrackArtistMatches.length ? reliabilityForResearch(playlist, p.actualTracks.length) : trackArtistMatches.length ? reliabilityForResearch(playlist, p.actualTracks.length) * 0.8 : p.similar.size ? researchReliability(playlist) : 0.4;
+
+  const playlistReferenceTracks = entitySet(entries(playlist.reference_tracks, playlist.playlist_track_research && tracksFromPlaylist(playlist)), "track");
+  const directSongTrack = entitySet([song.spotify_track_id ? { track_id: song.spotify_track_id, title: song.title } : song.title, song.track_id ? { track_id: song.track_id, title: song.title } : null].filter(Boolean), "track");
+  const directTrackMatches = intersect(directSongTrack, playlistReferenceTracks);
+  const similarSongMatches = intersect(s.similarSongs, playlistReferenceTracks);
+  const verifiedResearchTracks = entitySet(tracksFromPlaylist(playlist), "track");
+  const directResearchMatches = intersect(directSongTrack, verifiedResearchTracks);
+  const similarResearchMatches = intersect(s.similarSongs, verifiedResearchTracks);
+  const trackMatches = [...new Set([...directResearchMatches, ...directTrackMatches, ...similarResearchMatches, ...similarSongMatches])];
+  const trackEvidence = [
+    ...listLabels([...new Set([...directResearchMatches, ...directTrackMatches])], directSongTrack, verifiedResearchTracks).map(name => `song appears in playlist research: ${name}`),
+    ...listLabels([...new Set([...similarResearchMatches, ...similarSongMatches])], s.similarSongs, verifiedResearchTracks.size ? verifiedResearchTracks : playlistReferenceTracks).map(name => `similar reference track: ${name}`),
+  ];
+  const trackAvailable = (directSongTrack.size > 0 || s.similarSongs.size > 0) && (playlistReferenceTracks.size > 0 || verifiedResearchTracks.size > 0);
+  const trackReliability = directResearchMatches.length ? reliabilityForResearch(playlist, p.actualTracks.length) : researchReliability(playlist, p.actualTracks.length) * 0.8;
+  const artistDimension = matchDimension(PLAYLIST_MATCH_CONFIG.weights.artists, artistAvailable, artistFactor, [...new Set(artistEvidence)], artistReliability);
+  const songDimension = matchDimension(PLAYLIST_MATCH_CONFIG.weights.songs, trackAvailable, trackMatches.length ? 1 : 0, [...new Set(trackEvidence)], trackReliability);
+
+  const exactSubgenreMatches = intersect(s.subgenres, playlistGenres);
+  const broadGenreMatches = intersect(s.genres, playlistGenres);
+  const genreFactor = exactSubgenreMatches.length ? 1 : broadGenreMatches.length ? 0.25 : 0;
+  const genreEvidence = exactSubgenreMatches.map(key => `shared subgenre: ${String(s.subgenres.get(key))}`);
+  if (!exactSubgenreMatches.length) genreEvidence.push(...broadGenreMatches.map(key => `broad genre overlap: ${String(s.genres.get(key))}`));
+  const genreAvailable = (s.subgenres.size + s.genres.size) > 0 && playlistGenres.size > 0;
+  const moodMatches = intersect(s.moods, playlistMoods);
+  const productionMatches = intersect(s.productions, playlistProduction);
+  const energyMatches = intersect(s.energy, playlistEnergy);
+  const contextMatches = intersect(s.contexts, playlistContexts);
+  const bpmMin = Number(playlist.bpm_min), bpmMax = Number(playlist.bpm_max);
+  const bpmKnown = Number.isFinite(s.bpm) && (Number.isFinite(bpmMin) || Number.isFinite(bpmMax));
+  const bpmCompatible = bpmKnown && (!Number.isFinite(bpmMin) || s.bpm >= bpmMin) && (!Number.isFinite(bpmMax) || s.bpm <= bpmMax);
+  const bpmEvidence = bpmKnown ? [bpmCompatible ? `BPM ${s.bpm} fits playlist range` : `BPM ${s.bpm} is outside playlist range`] : [];
+  const incompatibleStyles = tags([playlist.production_style_exclusions, playlist.confirmed_requirements?.excluded_production_styles]);
+  const productionConflicts = intersect(s.productions, incompatibleStyles);
+  const productionFactor = productionConflicts.length ? 0 : productionMatches.length ? 1 : 0;
   const dimensions = [
-    { weight: 50, possible: songArtistReferences.size > 0 && (playlistFeaturedArtists.size > 0 || playlistSimilarArtists.size > 0 || playlistMentionedArtists.size > 0 || unverifiedTrackArtists.size > 0), matched: artistMatches.length > 0 },
-    { weight: 25, possible: songProfile.genres.size > 0 && playlistGenres.size > 0, matched: genreMatches.length > 0 },
-    { weight: 15, possible: songProfile.moods.size > 0 && playlistMoods.size > 0, matched: moodMatches.length > 0 },
-    { weight: 10, possible: (songProfile.energy.size > 0 && playlistEnergy.size > 0) || (songProfile.production.size > 0 && playlistProduction.size > 0), matched: energyMatches.length > 0 || productionMatches.length > 0 },
+    artistDimension,
+    songDimension,
+    matchDimension(PLAYLIST_MATCH_CONFIG.weights.genres, genreAvailable, genreFactor, genreEvidence),
+    matchDimension(PLAYLIST_MATCH_CONFIG.weights.mood, s.moods.size > 0 && playlistMoods.size > 0, moodMatches.length ? 1 : 0, listLabels(moodMatches, s.moods, playlistMoods).map(value => `shared mood: ${value}`)),
+    matchDimension(PLAYLIST_MATCH_CONFIG.weights.production, s.productions.size > 0 && (playlistProduction.size > 0 || incompatibleStyles.size > 0), productionFactor, [...listLabels(productionMatches, s.productions, playlistProduction).map(value => `compatible production: ${value}`), ...listLabels(productionConflicts, s.productions, incompatibleStyles).map(value => `conflicting production style: ${value}`)]),
+    matchDimension(PLAYLIST_MATCH_CONFIG.weights.energy, s.energy.size > 0 && (playlistEnergy.size > 0 || bpmKnown), (energyMatches.length || bpmCompatible ? 1 : 0), [...listLabels(energyMatches, s.energy, playlistEnergy).map(value => `compatible energy/tempo feel: ${value}`), ...bpmEvidence]),
+    matchDimension(PLAYLIST_MATCH_CONFIG.weights.context, s.contexts.size > 0 && playlistContexts.size > 0, contextMatches.length ? 1 : 0, listLabels(contextMatches, s.contexts, playlistContexts).map(value => `shared listening context: ${value}`)),
   ];
-  const artistScore = confirmedArtistMatches.length || similarArtistMatches.length ? 50 : mentionedArtistMatches.length ? 25 : 0;
-  const score = (artistScore || (dimensions[0].matched ? 50 : 0)) + dimensions[1].weight * Number(dimensions[1].matched) + dimensions[2].weight * Number(dimensions[2].matched)
-    + (energyMatches.length ? 5 : 0) + (productionMatches.length ? 5 : 0);
-  const evidenceCount = dimensions.filter(item => item.possible).length;
-  const confidence = evidenceCount >= 3 ? "High" : evidenceCount === 2 ? "Medium" : evidenceCount === 1 ? "Low" : "Not Evaluated";
-  const reasons = [
-    ...confirmedArtistMatches.map(value => `confirmed featured artist: ${value}`),
-    ...similarArtistMatches.map(value => `playlist similar artist: ${value}`),
-    ...mentionedArtistMatches.map(value => `unverified playlist artist reference: ${value}`),
-    ...genreMatches.map(value => `genre: ${value}`),
-    ...moodMatches.map(value => `mood: ${value}`),
-    ...energyMatches.map(value => `energy: ${value}`),
-    ...productionMatches.map(value => `production style: ${value}`),
-  ];
+  const score = Math.round(dimensions.reduce((sum, row) => sum + row.points, 0));
+  const coverage = dimensions.reduce((sum, row) => sum + (row.available ? row.weight : 0), 0);
+  const available = dimensions.filter(row => row.available);
+  const reliability = available.length ? available.reduce((sum, row) => sum + row.weight * row.reliability, 0) / available.reduce((sum, row) => sum + row.weight, 0) : 0;
+  const partialResearch = trackSnapshots(playlist).some(snapshot => snapshot.partial === true || /partial|incomplete/i.test(String(snapshot.research_status || snapshot.verification_status || "")));
+  const confidence = coverage >= 65 && reliability >= 0.75 && !partialResearch ? "High" : coverage >= 35 && reliability >= 0.5 ? "Medium" : coverage > 0 ? "Low" : "Insufficient Data";
+  const label = score >= PLAYLIST_MATCH_CONFIG.thresholds.excellent ? "Excellent Match" : score >= PLAYLIST_MATCH_CONFIG.thresholds.strong ? "Strong Match" : score >= PLAYLIST_MATCH_CONFIG.thresholds.possible ? "Possible Match" : score >= PLAYLIST_MATCH_CONFIG.thresholds.weak ? "Weak Match" : "Poor Match";
+  return { score, label, confidence, coverage, reliability, dimensions, artistEvidence: artistEvidence, verifiedArtistMatches, trackMatches, genreMatches: exactSubgenreMatches, broadGenreMatches, moodMatches, productionMatches, energyMatches, contextMatches, productionConflicts, reasons: dimensions.flatMap(row => row.evidence) };
+}
 
-  const existing = history.find(row => row.song_id === song.id && row.playlist_id === playlist.id && row.record_type === "opportunity");
-  const contacts = linkedContacts.filter(contact => contact && contact.connection_status !== "do_not_contact" && contact.outreach_eligible === true);
-  const playlistEmails = list(playlist.submission_email, playlist.curator_contact_emails).map(value => value.trim().toLowerCase());
-  const optedOutAddress = knownContacts.find(contact => playlistEmails.includes(String(contact.email || "").trim().toLowerCase()) && (contact.connection_status === "do_not_contact" || contact.outreach_eligible === false));
+function submissionAssessment(song: Row, playlist: Row, targeting: Row) {
+  const requirements = playlist.confirmed_requirements || {};
+  const details = targeting.song_details || {};
+  const music = details.music || {};
+  const rights = details.rights || {};
+  const clearance = rights.clearance || {};
+  const restrictions: string[] = [];
+  const unknown: string[] = [];
+  const status = song.is_released === true ? "released" : song.is_released === false ? "unreleased" : "unknown";
+  const allowedStatus = entries(requirements.release_statuses || playlist.release_statuses).map(value => normalizePlaylistTag(value));
+  if (allowedStatus.length && status !== "unknown" && !allowedStatus.includes(status)) restrictions.push(`Playlist accepts ${allowedStatus.join(" / ")} releases`);
+  else if (allowedStatus.length && status === "unknown") unknown.push("song release status");
+  const releaseDate = song.release_date || music.release_date;
+  const from = requirements.release_date_from || playlist.release_date_from;
+  const to = requirements.release_date_to || playlist.release_date_to;
+  if (releaseDate && ((from && releaseDate < from) || (to && releaseDate > to))) restrictions.push("Release date is outside the accepted range");
+  else if ((from || to) && !releaseDate) unknown.push("release date");
+  const explicit = requirements.explicit_lyrics_preferences || playlist.explicit_lyrics_preferences;
+  if (explicit && song.explicit_content != null) {
+    const accepted = entries(explicit).map((value: any) => normalizePlaylistTag(value));
+    const isExplicit = Boolean(song.explicit_content);
+    if (accepted.length && !accepted.includes(isExplicit ? "explicit" : "clean") && !accepted.includes("both")) restrictions.push("Explicit content does not meet the playlist requirement");
+  } else if (explicit) unknown.push("explicit content preference");
+  const languages = entries(requirements.languages || playlist.language_preferences);
+  const songLanguage = music.languages || song.language;
+  if (languages.length && songLanguage && !entries(songLanguage).some(value => languages.map((item: any) => normalizePlaylistTag(item)).includes(normalizePlaylistTag(value)))) restrictions.push("Language does not meet the playlist requirement");
+  else if (languages.length && !songLanguage) unknown.push("language");
+  const vocals = entries(requirements.vocal_preferences || playlist.vocal_preferences);
+  const songVocals = targeting.vocal_characteristics || music.vocal_characteristics;
+  if (vocals.length && songVocals && !entries(songVocals).some(value => vocals.map((item: any) => normalizePlaylistTag(item)).includes(normalizePlaylistTag(value)))) restrictions.push("Vocal style does not meet the playlist requirement");
+  else if (vocals.length && !songVocals) unknown.push("vocal style");
+  const types = entries(requirements.song_types || playlist.song_types);
+  const songType = music.song_type || targeting.recording_type || targeting.profile?.recording_type;
+  if (types.length && songType && !types.map((item: any) => normalizePlaylistTag(item)).includes(normalizePlaylistTag(songType))) restrictions.push("Song type does not meet the playlist requirement");
+  else if (types.length && !songType) unknown.push("song type");
+  const closed = ["closed", "paused"].includes(String(playlist.availability_status || "").toLowerCase()) || playlist.accepts_unsolicited === "no";
+  if (closed) restrictions.push("Submissions are closed or unsolicited submissions are not accepted");
   const method = String(playlist.submission_method || "").toLowerCase();
-  const emailAvailable = Boolean(playlist.submission_email || contacts.some(contact => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(contact.email || ""))));
-  const socialAvailable = contacts.some(contact => contact.social_profiles || contact.curator_social_handles);
-  const webRouteAvailable = Boolean(playlist.submission_url);
-  const submissionAvailable = method.includes("email") ? emailAvailable : method.includes("social") ? socialAvailable : /form|platform|submit/i.test(method) ? webRouteAvailable : false;
-  const matchedContact = contacts.find(contact => contact.is_primary) || contacts[0] || null;
-  const closed = playlist.availability_status === "closed" || playlist.availability_status === "paused" || playlist.accepts_unsolicited === "no";
-  const mandatory = playlist.confirmed_requirements || {};
-  const releaseDate = song.release_date || songProfile && targeting.song_details?.music?.release_date || null;
-  const releaseStatus = song.is_released === true ? "released" : song.is_released === false ? "unreleased" : null;
-  const failureReasons: string[] = [];
-  if (closed) failureReasons.push("Submissions are closed or unsolicited submissions are not accepted");
-  if (!submissionAvailable) failureReasons.push("No appropriate submission route is verified");
-  if (optedOutAddress) failureReasons.push("The submission email matches a contact marked ineligible for outreach");
-  if (Array.isArray(mandatory.release_statuses) && mandatory.release_statuses.length && releaseStatus && !mandatory.release_statuses.some((value: string) => normalizePlaylistTag(value) === releaseStatus)) failureReasons.push("Does not meet confirmed release status requirement");
-  if ((mandatory.release_date_from || mandatory.release_date_to) && releaseDate && (mandatory.release_date_from && releaseDate < mandatory.release_date_from || mandatory.release_date_to && releaseDate > mandatory.release_date_to)) failureReasons.push("Does not meet confirmed release date requirement");
+  const route = method.includes("email") ? Boolean(playlist.submission_email) : method.includes("social") ? Boolean(playlist.curator_contact_links?.length || playlist.curator_social_profiles?.length) : /form|platform|submit/i.test(method) ? Boolean(playlist.submission_url) : Boolean(playlist.submission_url || playlist.submission_email);
+  if (!route) unknown.push("submission route");
+  return { status: restrictions.length ? "Restricted" : unknown.length ? "Unknown" : "Eligible", restrictions, unknown, songStatus: status, submissionAvailable: route };
+}
 
-  // Outreach priority is intentionally separate from this compatibility score.
-  const priorityInputs = [playlist.follower_count != null, Boolean(playlist.playlist_activity), Boolean(submissionAvailable), playlist.playlist_quality != null, playlist.bot_risk != null];
-  const priority = Math.round((Number(Number(playlist.follower_count) > 10000) * 25) + (Number(/high|active/i.test(String(playlist.playlist_activity || ""))) * 20) + (Number(submissionAvailable) * 25) + (Number(/high|good|trusted/i.test(String(playlist.playlist_quality || ""))) * 20) + (Number(/low/i.test(String(playlist.bot_risk || ""))) * 10));
-  const label = score >= 70 && confidence === "High" ? "Strong Match" : score >= 45 && confidence !== "Low" && confidence !== "Not Evaluated" ? "Good Match" : score > 0 ? "Possible Match" : "Not Evaluated";
+function profileRowsForSong(song: Row, targetingProfiles: Row[]) {
+  const profiles = targetingProfiles.filter(item => item.song_id === song.id);
+  return profiles.length ? profiles : [{ song_id: song.id, recording_key: "primary" }];
+}
+function withMatch(song: Row, playlist: Row, targeting: Row, history: Row[], linkedContacts: Row[], knownContacts: Row[]) {
+  const scored = scorePair(song, playlist, targeting);
+  const submission = submissionAssessment(song, playlist, targeting);
+  const existing = history.find(row => row.song_id === song.id && row.playlist_id === playlist.id && row.record_type === "opportunity" && (!row.recording_key || row.recording_key === targeting.recording_key));
+  const recordKey = targeting.recording_key || "primary";
   return {
-    ...playlist, song_id: song.id, song_title: song.title, matchScore: score, matchLabel: label,
-    matchConfidence: confidence, evidenceCompleteness: evidenceCount, artistMatches, confirmedArtistMatches, similarArtistMatches, mentionedArtistMatches,
-    genreMatches, moodMatches, energyMatches, productionMatches, matchReasons: reasons,
-    matchReason: reasons.join(" · ") || "Not enough shared metadata to evaluate",
-    outreachPriority: priorityInputs.some(Boolean) ? priority : null,
-    outreachPriorityLabel: priority >= 65 ? "High" : priority >= 35 ? "Normal" : "Low",
+    ...playlist, song_id: song.id, song_title: song.title, song_slug: song.slug,
+    song_version: targeting.version_name || targeting.recording_version || targeting.profile?.recording_version || targeting.profile?.recording_type || (recordKey === "primary" ? "Primary" : recordKey),
+    recording_key: recordKey, is_released: song.is_released, release_date: song.release_date,
+    matchScore: scored.score, matchLabel: scored.label, matchConfidence: scored.confidence,
+    evidenceCompleteness: scored.coverage, matchBreakdown: scored.dimensions, matchReasons: scored.reasons,
+    matchReason: scored.reasons.join(" · ") || "Insufficient shared metadata to evaluate",
+    verifiedArtistMatches: scored.verifiedArtistMatches, trackMatches: scored.trackMatches,
+    genreMatches: scored.genreMatches, broadGenreMatches: scored.broadGenreMatches,
+    moodMatches: scored.moodMatches, productionMatches: scored.productionMatches, energyMatches: scored.energyMatches,
+    contextMatches: scored.contextMatches, productionConflicts: scored.productionConflicts,
     outreachRecord: existing || null, outreachStatus: existing?.status || "Not Contacted",
-    matchedContactId: matchedContact?.id || null,
-    submissionAvailable, eligible: failureReasons.length === 0, ineligibilityReasons: failureReasons,
+    submissionAssessment: submission, eligible: submission.status !== "Restricted",
+    submissionAvailable: submission.submissionAvailable, ineligibilityReasons: submission.restrictions,
+    missingSubmissionInformation: submission.unknown,
+    matchedContactId: linkedContacts.find(contact => contact?.is_primary)?.id || linkedContacts[0]?.id || null,
+    doNotContact: knownContacts.some(contact => contact?.connection_status === "do_not_contact" || contact?.outreach_eligible === false),
   };
 }
 
+/** The same deterministic score powers song-first and playlist-first recommendations. */
+export function matchPlaylistSong(song: Row, playlist: Row, targeting: Row = {}, history: Row[] = [], linkedContacts: Row[] = [], knownContacts: Row[] = linkedContacts) {
+  return withMatch(song, playlist, targeting, history, linkedContacts, knownContacts);
+}
+
 export function matchSongToPlaylists(song: Row, playlists: Row[], targetingProfiles: Row[], history: Row[], contacts: Row[], playlistContacts: Row[]) {
-  const profile = targetingProfiles.find(item => item.song_id === song.id && item.recording_key === "primary") || targetingProfiles.find(item => item.song_id === song.id) || {};
-  return playlists.map(playlist => {
-    const linked = playlistContacts.filter(link => link.playlist_id === playlist.id).map(link => contacts.find(contact => contact.id === link.contact_id)).filter((contact): contact is Row => Boolean(contact));
-    return matchPlaylistSong(song, playlist, profile, history, linked, contacts);
-  }).filter(result => result.matchScore > 0).sort((a, b) => b.matchScore - a.matchScore || b.evidenceCompleteness - a.evidenceCompleteness);
+  return playlists.flatMap(playlist => {
+    const linked = playlistContacts.filter(link => link.playlist_id === playlist.id).map(link => ({ ...contacts.find(contact => contact.id === link.contact_id), is_primary: link.is_primary })).filter(contact => contact.id);
+    return profileRowsForSong(song, targetingProfiles).map(profile => withMatch(song, playlist, profile, history, linked, contacts));
+  }).sort((a, b) => b.matchScore - a.matchScore || b.evidenceCompleteness - a.evidenceCompleteness);
 }
 
 export function matchPlaylistToSongs(playlist: Row, songs: Row[], targetingProfiles: Row[], history: Row[], contacts: Row[], playlistContacts: Row[]) {
-  const linked = playlistContacts.filter(link => link.playlist_id === playlist.id).map(link => contacts.find(contact => contact.id === link.contact_id)).filter((contact): contact is Row => Boolean(contact));
-  return songs.map(song => {
-    const profile = targetingProfiles.find(item => item.song_id === song.id && item.recording_key === "primary") || targetingProfiles.find(item => item.song_id === song.id) || {};
-    return matchPlaylistSong(song, playlist, profile, history, linked, contacts);
-  }).filter(result => result.matchScore > 0).sort((a, b) => b.matchScore - a.matchScore || b.evidenceCompleteness - a.evidenceCompleteness);
+  const linked = playlistContacts.filter(link => link.playlist_id === playlist.id).map(link => ({ ...contacts.find(contact => contact.id === link.contact_id), is_primary: link.is_primary })).filter(contact => contact.id);
+  return songs.flatMap(song => profileRowsForSong(song, targetingProfiles).map(profile => withMatch(song, playlist, profile, history, linked, contacts)))
+    .sort((a, b) => b.matchScore - a.matchScore || b.evidenceCompleteness - a.evidenceCompleteness);
 }
+
