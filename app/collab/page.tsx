@@ -34,7 +34,7 @@ function rawString(value: unknown): string {
 }
 
 const NON_RELEASE_TITLES = ["welcome to the heartverse", "you are home", "space music", "welcome back"];
-const RELEASED_SONG_SLUGS = new Set(["almost-human"]);
+const RELEASED_SONG_SLUGS = new Set(["almost-human", "my-mom-thinks-im-famous"]);
 const normalizeTitle = (title: string) => title.trim().replace(/[‘’ʼ`]/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 
 async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: ArtistRelease[]; unreleased: ArtistRelease[] }> {
