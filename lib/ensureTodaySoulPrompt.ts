@@ -1,7 +1,7 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 
 export interface SoulPrompt {
-  id?: number;
+  id?: string;
   prompt_date: string;
   element: string;
   intention: string;
@@ -31,16 +31,17 @@ export async function ensureTodaySoulPrompt() {
     }
 
     if (existing) {
-      return existing;
+      return { ...existing, reflection: existing.reflection || existing.prompt || '' };
     }
 
-    // 2. Insert a new prompt
+    // The live table stores the question in `prompt`; `reflection` is a stale
+    // name used by an older application version.
     const newPrompt = {
       prompt_date: date,
       element: 'heart',
       intention: 'Lead with softness, that is where the strongest magic lives.',
-      reflection:
-        'What does my heart need from me today to feel safe, open, and guided?',
+      prompt: 'What does my heart need from me this morning to feel safe and open?',
+      is_private: false,
     };
 
     const { data: inserted, error: insertError } = await admin
@@ -54,7 +55,7 @@ export async function ensureTodaySoulPrompt() {
       throw insertError;
     }
 
-    return inserted;
+    return { ...inserted, reflection: inserted.prompt || '' };
   } catch (error: any) {
     console.error('Error in ensureTodaySoulPrompt:', {
       message: error.message,

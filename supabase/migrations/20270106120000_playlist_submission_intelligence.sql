@@ -42,7 +42,8 @@ alter table public.outreach_records drop constraint if exists outreach_records_s
 alter table public.outreach_records add constraint outreach_records_status_check
   check (status is null or status in ('Not Contacted','Draft','Submitted','Responded','Placed','Declined',
     'Suggested','Sent','Replied','Accepted','Planned','Contacted','In Discussion','In Conversation',
-    'Completed','Closed','Interested','Won','Not interested','Follow-up','Draft Ready'));
+    'Completed','Closed','Interested','Won','Not interested','Follow-up','Draft Ready',
+    'Researching','Ready to Pitch','Passed','Licensed'));
 
 -- A network-wide submission is one song submission associated with several
 -- directory playlists. Individual playlist submissions continue using the

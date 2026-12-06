@@ -5,6 +5,7 @@ import { composeOutreachMessage, renderOutreachEmailHtml, resolvePublicAsset } f
 import { songCoverPath } from "@/lib/songCover";
 import PlaylistDirectory from "@/components/admin/PlaylistDirectory";
 import { playlistOutreachTemplates } from "@/lib/playlistOutreachTemplates";
+import { matchSongToPlaylists, matchPlaylistToSongs } from "@/lib/playlistMatching";
 
 type Row = Record<string, any>;
 type Directory = { contacts: Row[]; playlists: Row[]; songs: Row[]; ideas: Row[]; opportunities: Row[]; playlistContacts: Row[]; communications: Row[]; engagement: Row[]; researchMatches: Row[]; targetingProfiles: Row[] };
@@ -31,7 +32,7 @@ const statusOf = (row: Row) => {
 };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
-export default function PlaylistSyncWorkspace({ category, songId = "", contactId = "", launchOpportunityId = "", launchContactId = "", onLaunchConsumed }: { category: "Playlists" | "Sync"; songId?: string; contactId?: string; launchOpportunityId?: string; launchContactId?: string; onLaunchConsumed?: () => void }) {
+export default function PlaylistSyncWorkspace({ category, songId = "", contactId = "", launchOpportunityId = "", launchContactId = "", onLaunchConsumed, onOpenContact }: { category: "Playlists" | "Sync"; songId?: string; contactId?: string; launchOpportunityId?: string; launchContactId?: string; onLaunchConsumed?: () => void; onOpenContact?: (contactId: string) => void }) {
   const [data, setData] = useState<Directory>(empty);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -71,6 +72,21 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
     } finally {
       setBusy(false);
     }
+  }
+  async function refreshPlaylist(playlistId: string) {
+    const response = await fetch(`/api/admin/outreach-directory?playlistId=${encodeURIComponent(playlistId)}`, { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Playlist could not be refreshed.");
+    setData(current => ({
+      ...current,
+      playlists: current.playlists.map(item => item.id === playlistId ? result.playlist : item),
+      contacts: [...new Map([...current.contacts, ...(result.contacts || [])].map(item => [item.id, item])).values()],
+      playlistContacts: [...current.playlistContacts.filter(item => item.playlist_id !== playlistId), ...(result.playlistContacts || [])],
+      opportunities: [...current.opportunities.filter(item => item.playlist_id !== playlistId), ...(result.opportunities || [])],
+      songs: result.songs || current.songs,
+      targetingProfiles: result.targetingProfiles || current.targetingProfiles,
+    }));
+    return result;
   }
   useEffect(() => { void load(); }, []);
 
@@ -266,62 +282,7 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
   const tableColumns = category === "Playlists" ? "minmax(12rem,1.2fr) minmax(14rem,2fr) 7rem 8rem 7rem" : songId ? "minmax(16rem,2fr) 8rem 10rem 8rem 7rem" : "7rem minmax(16rem,2fr) 8rem 10rem 8rem 7rem";
   function matchingPlaylists(chosenSongId: string) {
     const song = data.songs.find(item => item.id === chosenSongId);
-    if (!song) return [];
-    const profile = data.targetingProfiles.find(item => item.song_id === chosenSongId && item.recording_key === "primary") || data.targetingProfiles.find(item => item.song_id === chosenSongId) || {};
-    const profileJson = profile.profile || {};
-    const songDetails = profile.song_details || {};
-    const music = songDetails.music || {};
-    const compositionGeneral = (profile.composition_details || {}).general || {};
-    const valuesOf = (value: unknown) => Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;|]/) : [];
-    const normalized = (values: unknown[]) => new Set(values.flatMap(value => String(value || "").split(/[,;|]/).map(item => item.trim().toLowerCase()).filter(Boolean)));
-    const songGenres = normalized([song.genre, song.sub_genre, song.sub_genre_2, ...valuesOf(music.subgenres), ...(profile.subgenres || []), ...(profile.target_playlist_categories || []), ...(profileJson.genres || [])]);
-    const songMoods = normalized([...(profile.moods || []), ...valuesOf(music.moods), ...(profileJson.moods || [])]);
-    const songArtists = normalized([...(profile.similar_artists || []), ...valuesOf(music.similar_artists), ...(profileJson.similar_artists || [])]);
-    const songContexts = normalized(valuesOf(music.listening_contexts));
-    const songProduction = normalized(valuesOf(music.production_style));
-    const songLanguages = normalized(valuesOf(compositionGeneral.languages ?? compositionGeneral.language));
-    const songVocal = normalized([music.vocal_type, ...(profile.vocal_characteristics || [])]);
-    const songType = String(compositionGeneral.song_type || "").toLowerCase();
-    const releaseStatus = song.is_released ? "released" : song.release_date && song.release_date > new Date().toISOString().slice(0, 10) ? "scheduled" : "unreleased";
-    const explicitStatus = String(songDetails.explicit_lyrics || "").toLowerCase();
-    const bpm = Number(music.bpm ?? song.bpm);
-    const releaseDate = String(music.release_date || song.release_date || "");
-    const alreadyPitched = new Set(data.opportunities.filter(row => row.song_id === chosenSongId && row.playlist_id).map(row => row.playlist_id));
-    const count = (values: string[], set: Set<string>) => values.filter(value => set.has(String(value).toLowerCase())).length;
-    const matches = data.playlists.map(playlist => {
-      const contacts = data.playlistContacts.filter(link => link.playlist_id === playlist.id).map(link => data.contacts.find(contact => contact.id === link.contact_id)).filter(Boolean) as Row[];
-      const confirmed = playlist.confirmed_requirements || {};
-      if (alreadyPitched.has(playlist.id) || playlist.accepts_unsolicited === "no" || ["paused", "closed"].includes(playlist.availability_status)) return null;
-      const eligibleContacts = contacts.filter(contact => contact.connection_status !== "do_not_contact" && contact.outreach_eligible !== false);
-      const method = String(playlist.submission_method || "").toLowerCase();
-      const eligibleContact = method.includes("email") ? eligibleContacts.find(contact => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(contact.email || ""))) : eligibleContacts[0];
-      const hasChannel = method.includes("email") ? Boolean(eligibleContact?.email || playlist.submission_email) : method.includes("social") ? Boolean(eligibleContact?.social_profiles) : Boolean(playlist.submission_url && method);
-      if (!hasChannel) return null;
-      if (Array.isArray(confirmed.release_statuses) && confirmed.release_statuses.length && !confirmed.release_statuses.some((value: string) => value.toLowerCase() === releaseStatus)) return null;
-      if ((confirmed.release_date_from || confirmed.release_date_to) && (!releaseDate || (confirmed.release_date_from && releaseDate < confirmed.release_date_from) || (confirmed.release_date_to && releaseDate > confirmed.release_date_to))) return null;
-      if (Array.isArray(confirmed.explicit_lyrics_preferences) && confirmed.explicit_lyrics_preferences.length && explicitStatus && explicitStatus !== "unknown" && !confirmed.explicit_lyrics_preferences.some((value: string) => value.toLowerCase() === explicitStatus)) return null;
-      if ((confirmed.bpm_min != null || confirmed.bpm_max != null) && Number.isFinite(bpm) && bpm > 0 && ((confirmed.bpm_min != null && bpm < confirmed.bpm_min) || (confirmed.bpm_max != null && bpm > confirmed.bpm_max))) return null;
-      if (Array.isArray(confirmed.vocal_preferences) && confirmed.vocal_preferences.length && songVocal.size && !count(confirmed.vocal_preferences, songVocal)) return null;
-      if (Array.isArray(confirmed.languages) && confirmed.languages.length && songLanguages.size && !count(confirmed.languages, songLanguages)) return null;
-      if (Array.isArray(confirmed.song_types) && confirmed.song_types.length && songType && !confirmed.song_types.some((value: string) => value.toLowerCase() === songType)) return null;
-      const genres = count([...(playlist.genres || []), ...(playlist.secondary_genres || []), ...(playlist.playlist_categories || [])], songGenres);
-      const moods = count(playlist.moods || [], songMoods), artists = count(playlist.similar_artists || [], songArtists);
-      const contexts = count([...(playlist.playlist_categories || []), ...(playlist.listening_contexts || [])], songContexts);
-      const production = count(playlist.production_styles || [], songProduction);
-      const languages = count(playlist.language_preferences || [], songLanguages);
-      const vocals = count(playlist.vocal_preferences || [], songVocal);
-      const energy = music.energy && (playlist.energy_preferences || []).some((value: string) => value.toLowerCase() === String(music.energy).toLowerCase()) ? 1 : 0;
-      const typeMatch = songType && (playlist.song_types || []).some((value: string) => value.toLowerCase() === songType) ? 1 : 0;
-      const statusMatch = (playlist.release_statuses || []).some((value: string) => value.toLowerCase() === releaseStatus) ? 1 : 0;
-      const explicitMatch = explicitStatus && explicitStatus !== "unknown" && (playlist.explicit_lyrics_preferences || []).some((value: string) => value.toLowerCase() === explicitStatus) ? 1 : 0;
-      const keyValue = String(music.musical_key || "").toLowerCase();
-      const keyMatch = keyValue && (playlist.musical_keys || []).some((value: string) => value.toLowerCase() === keyValue) ? 1 : 0;
-      const bpmMatch = Number.isFinite(bpm) && bpm > 0 && (playlist.bpm_min != null || playlist.bpm_max != null) && (playlist.bpm_min == null || bpm >= playlist.bpm_min) && (playlist.bpm_max == null || bpm <= playlist.bpm_max) ? 1 : 0;
-      const score = genres * 3 + moods * 2 + artists * 4 + contexts * 2 + production * 2 + languages * 2 + vocals * 2 + energy + typeMatch + statusMatch + explicitMatch + keyMatch + bpmMatch;
-      if (!score) return null;
-      return { ...playlist, matchedContactId: eligibleContact?.id || null, matchScore: score, matchReason: [genres ? `${genres} genre match${genres === 1 ? "" : "es"}` : "", moods ? `${moods} mood match${moods === 1 ? "" : "es"}` : "", artists ? `${artists} similar artist match${artists === 1 ? "" : "es"}` : "", contexts ? "listening context" : "", production ? "production style" : "", languages ? "language" : "", vocals ? "vocal type" : "", energy ? "energy" : "", typeMatch ? "song type" : "", statusMatch ? "release status" : "", explicitMatch ? "explicit lyrics preference" : "", keyMatch ? "musical key" : "", bpmMatch ? "BPM" : ""].filter(Boolean).join(" · ") };
-    });
-    return (matches.filter(Boolean) as Row[]).sort((a, b) => b.matchScore - a.matchScore);
+    return song ? matchSongToPlaylists(song, data.playlists, data.targetingProfiles, data.opportunities, data.contacts, data.playlistContacts) : [];
   }
   function matchingSyncTargets(chosenSongId: string) {
     const profile = data.targetingProfiles.find(item => item.song_id === chosenSongId && item.recording_key === "primary") || data.targetingProfiles.find(item => item.song_id === chosenSongId) || {};
@@ -347,10 +308,9 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
   }
 
   function matchingSongsForPlaylist(playlistId: string) {
-    return data.songs.flatMap(song => {
-      const match = matchingPlaylists(song.id).find(item => item.id === playlistId);
-      return match ? [{ ...song, ...match }] : [];
-    });
+    const playlist = data.playlists.find(item => item.id === playlistId);
+    if (!playlist) return [];
+    return matchPlaylistToSongs(playlist, data.songs, data.targetingProfiles, data.opportunities, data.contacts, data.playlistContacts);
   }
   async function addSuggestedPlaylist(playlist: Row) {
     const chosenSong = songId || addSongId || songFilter;
@@ -397,7 +357,7 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
       {category === "Sync" && <div className="flex gap-2"><button type="button" onClick={() => { if (!songId && !addSongId) { setError("Choose a song first to find sync matches."); return; } setSuggestedMatches(matchingSyncTargets(songId || addSongId)); }} className="rounded-lg border border-[#FD52AF]/40 px-4 py-2.5 text-sm font-semibold text-[#ff9dcd]">Find Cleared Sync Matches</button><button type="button" onClick={() => { setAdding(true); setError(""); setAddSongId(songId || songFilter); setAddContactId(contactId || launchContactId || ""); setAddPlaylistId(""); }} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-sm font-bold text-black transition hover:bg-[#ff7fbe]">+ Add Target</button></div>}
     </header>
 
-    {String(category) === "Playlists" ? <PlaylistDirectory data={data} fixedSongId={songId} onReload={load} findMatches={matchingPlaylists} findSongsForPlaylist={matchingSongsForPlaylist} onOpenOutreach={row => void openTarget(row)} onPitch={(playlistId, chosenSongId, contactId, reason) => void beginPlaylistOutreach(playlistId, chosenSongId, contactId, reason)} /> : <>
+    {String(category) === "Playlists" ? <PlaylistDirectory data={data} fixedSongId={songId} onReload={load} refreshPlaylist={refreshPlaylist} findMatches={matchingPlaylists} findSongsForPlaylist={matchingSongsForPlaylist} onOpenContact={onOpenContact} onOpenOutreach={row => void openTarget(row)} onPitch={(playlistId, chosenSongId, contactId, reason) => void beginPlaylistOutreach(playlistId, chosenSongId, contactId, reason)} /> : <>
 
     <div className="mb-3 flex flex-wrap gap-2">
       <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Search outreach targets" placeholder="Search playlist, curator, song…" className={`${input} min-w-52 flex-1`}/>

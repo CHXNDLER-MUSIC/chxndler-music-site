@@ -19,6 +19,11 @@ type DirectoryContact = {
   contact_type?: string | null;
   website_url: string | null;
   social_profiles: Record<string, string>;
+  curator_profile_url?: string | null;
+  curator_public_links?: unknown;
+  curator_social_handles?: unknown;
+  curator_data_source?: string | null;
+  curator_data_retrieved_at?: string | null;
   source_url?: string | null;
   verified_at?: string | null;
   outreach_eligible?: boolean;
@@ -92,6 +97,11 @@ function makeContact(input: Partial<DirectoryContact> & { id: string; name?: str
     contact_type: input.contact_type || null,
     website_url: input.website_url || null,
     social_profiles: input.social_profiles || {},
+    curator_profile_url: input.curator_profile_url || null,
+    curator_public_links: input.curator_public_links || null,
+    curator_social_handles: input.curator_social_handles || null,
+    curator_data_source: input.curator_data_source || null,
+    curator_data_retrieved_at: input.curator_data_retrieved_at || null,
     source_url: input.source_url || null,
     verified_at: input.verified_at || null,
     outreach_eligible: input.outreach_eligible !== false,
@@ -150,6 +160,11 @@ function mergeDuplicates(rows: DirectoryContact[]) {
       display_name: primary.display_name || ordered.find(row => row.display_name)?.display_name || null,
       website_url: primary.website_url || ordered.find(row => row.website_url)?.website_url || null,
       social_profiles: primary.social_profiles || ordered.find(row => row.social_profiles && Object.keys(row.social_profiles).length)?.social_profiles || {},
+      curator_profile_url: primary.curator_profile_url || ordered.find(row => row.curator_profile_url)?.curator_profile_url || null,
+      curator_public_links: primary.curator_public_links || ordered.find(row => row.curator_public_links)?.curator_public_links || null,
+      curator_social_handles: primary.curator_social_handles || ordered.find(row => row.curator_social_handles)?.curator_social_handles || null,
+      curator_data_source: primary.curator_data_source || ordered.find(row => row.curator_data_source)?.curator_data_source || null,
+      curator_data_retrieved_at: primary.curator_data_retrieved_at || ordered.find(row => row.curator_data_retrieved_at)?.curator_data_retrieved_at || null,
       source_url: primary.source_url || ordered.find(row => row.source_url)?.source_url || null,
       verified_at: primary.verified_at || ordered.find(row => row.verified_at)?.verified_at || null,
       outreach_eligible: group.every(row => row.outreach_eligible !== false),

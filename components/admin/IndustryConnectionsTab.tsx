@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 
-type Contact = { id: string; first_name: string | null; last_name: string | null; display_name?: string | null; email: string | null; phone: string | null; venue: string | null; note: string | null; industry_category: string; categories?: string[]; role_title?: string | null; contact_type?: string | null; website_url?: string | null; source_url?: string | null; verified_at?: string | null; outreach_eligible?: boolean; social_profiles?: Record<string,string>; relationship: string | null; referred_by: string | null; connection_status: string; last_contacted_at: string | null; follow_up_at: string | null; site_profile_status: "unknown" | "has_profile" | "no_profile"; sources: string[]; editable: boolean };
+type Contact = { id: string; first_name: string | null; last_name: string | null; display_name?: string | null; email: string | null; phone: string | null; venue: string | null; note: string | null; industry_category: string; categories?: string[]; role_title?: string | null; contact_type?: string | null; website_url?: string | null; curator_profile_url?: string | null; curator_public_links?: unknown; curator_social_handles?: unknown; curator_data_source?: string | null; curator_data_retrieved_at?: string | null; source_url?: string | null; verified_at?: string | null; outreach_eligible?: boolean; social_profiles?: Record<string,string>; relationship: string | null; referred_by: string | null; connection_status: string; last_contacted_at: string | null; follow_up_at: string | null; site_profile_status: "unknown" | "has_profile" | "no_profile"; sources: string[]; editable: boolean };
 const statuses = ["not_contacted", "connected", "follow_up", "active", "do_not_contact"];
 const standardContactCategories = ["Artist", "Brand / Business", "Booking / Venue", "Friend", "Influencer", "Management", "Media / Press", "Musician / Producer", "Playlist", "Radio", "Record Label", "Recording / Production", "Sync", "Video / Film", "Other"];
 const statusLabel: Record<string, string> = { not_contacted: "Not contacted", connected: "Connected", follow_up: "Follow up", active: "Active connection", do_not_contact: "Do not contact" };
@@ -26,7 +26,7 @@ const categoryTone = (category: string) => {
   const color = categoryPalette[Math.abs(hash) % categoryPalette.length];
   return { color, background: `${color}20`, borderColor: `${color}55` };
 };
-const blank = { first_name: "", last_name: "", display_name: "", email: "", phone: "", venue: "", industry_category: "Other", categories: [] as string[], role_title: "", contact_type: "", website_url: "", source_url: "", relationship: "", referred_by: "", note: "", follow_up_at: "", outreach_eligible: true };
+const blank = { first_name: "", last_name: "", display_name: "", email: "", phone: "", venue: "", industry_category: "Other", categories: [] as string[], role_title: "", contact_type: "", website_url: "", curator_profile_url: "", curator_public_links: "", curator_social_handles: "", curator_data_source: "", curator_data_retrieved_at: "", source_url: "", relationship: "", referred_by: "", note: "", follow_up_at: "", outreach_eligible: true };
 const dateValue = (value: string | null) => value ? value.slice(0, 10) : "";
 const canonicalCategory = (value: string) => {
   const normalized = value.trim();
@@ -42,7 +42,7 @@ function ContactCategoryPicker({ value, onChange }: { value: string[]; onChange:
   })}</div>;
 }
 
-export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportunity }: { onPitchContact?: (contactId: string) => void; onOpenOpportunity?: (opportunityId: string) => void } = {}) {
+export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportunity, initialContactId, onInitialContactOpened }: { onPitchContact?: (contactId: string) => void; onOpenOpportunity?: (opportunityId: string) => void; initialContactId?: string; onInitialContactOpened?: () => void } = {}) {
   const [contacts, setContacts] = useState<Contact[]>([]), [query, setQuery] = useState(""), [category, setCategory] = useState("All"), [statusFilter, setStatusFilter] = useState("All statuses"), [columnFilters, setColumnFilters] = useState({ category: "", organization: "" }), [activeColumn, setActiveColumn] = useState<keyof typeof columnFilters | null>(null), [draft, setDraft] = useState(blank), [editingId, setEditingId] = useState<string | null>(null), [editDraft, setEditDraft] = useState(blank), [adding, setAdding] = useState(false), [error, setError] = useState(""), [loading, setLoading] = useState(true), [deleting, setDeleting] = useState(false), [profile, setProfile] = useState<Contact | null>(null), [categoryMenuId, setCategoryMenuId] = useState<string | null>(null);
   const [directory, setDirectory] = useState<any>(null);
   const [addingPlaylistForContact, setAddingPlaylistForContact] = useState(false);
@@ -138,7 +138,7 @@ export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportuni
     const response = await fetch("/api/admin/industry-connections", {
       method: contact.editable ? "PATCH" : "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(contact.editable ? { id: contact.id, ...editDraft } : editDraft),
+      body: JSON.stringify({ ...(contact.editable ? { id: contact.id } : {}), ...editDraft, curator_public_links: String(editDraft.curator_public_links || "").split(/[\n,]+/).map((item: string) => item.trim()).filter(Boolean), curator_social_handles: String(editDraft.curator_social_handles || "").split(/[\n,]+/).map((item: string) => item.trim()).filter(Boolean) }),
     });
     const result = await response.json();
     if (!response.ok) { setError(result.error || "Unable to update connection."); return; }
@@ -147,10 +147,15 @@ export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportuni
   function openProfile(contact: Contact) {
     setProfile(contact);
     setEditingId(contact.id);
-    setEditDraft({ first_name: contact.first_name || "", last_name: contact.last_name || "", display_name: contact.display_name || "", email: contact.email || "", phone: contact.phone || "", venue: contact.venue || "", industry_category: contact.industry_category || "Other", categories: (contact.categories || [contact.industry_category || "Other"]).map(canonicalCategory), role_title: contact.role_title || "", contact_type: contact.contact_type || "", website_url: contact.website_url || "", source_url: contact.source_url || "", relationship: contact.relationship || "", referred_by: contact.referred_by || "", note: contact.note || "", follow_up_at: dateValue(contact.follow_up_at), outreach_eligible: contact.outreach_eligible !== false });
+    setEditDraft({ first_name: contact.first_name || "", last_name: contact.last_name || "", display_name: contact.display_name || "", email: contact.email || "", phone: contact.phone || "", venue: contact.venue || "", industry_category: contact.industry_category || "Other", categories: (contact.categories || [contact.industry_category || "Other"]).map(canonicalCategory), role_title: contact.role_title || "", contact_type: contact.contact_type || "", website_url: contact.website_url || "", source_url: contact.source_url || "", relationship: contact.relationship || "", referred_by: contact.referred_by || "", note: contact.note || "", follow_up_at: dateValue(contact.follow_up_at), outreach_eligible: contact.outreach_eligible !== false, curator_profile_url: contact.curator_profile_url || "", curator_public_links: Array.isArray(contact.curator_public_links) ? contact.curator_public_links.join("\n") : "", curator_social_handles: Array.isArray(contact.curator_social_handles) ? contact.curator_social_handles.join("\n") : "", curator_data_source: contact.curator_data_source || "", curator_data_retrieved_at: dateValue(contact.curator_data_retrieved_at || null) });
     setError("");
     void fetch("/api/admin/outreach-directory", { cache: "no-store" }).then(response => response.ok ? response.json() : null).then(data => setDirectory(data));
   }
+  useEffect(() => {
+    if (!initialContactId || loading) return;
+    const contact = contacts.find(item => item.id === initialContactId);
+    if (contact) { openProfile(contact); onInitialContactOpened?.(); }
+  }, [initialContactId, loading, contacts]);
   async function deleteContact(contact: Contact) {
     const canRemove = contact.editable || contact.id.startsWith("phone-signup:");
     if (!canRemove || !window.confirm(`Remove ${[contact.first_name, contact.last_name].filter(Boolean).join(" ") || "this contact"} from your contacts? This cannot be undone.`)) return;
@@ -233,13 +238,13 @@ export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportuni
           </div>
           {editingId === profile.id ? (
             <form onSubmit={event => void saveDetails(event, profile)} className="mt-5 grid gap-3 sm:grid-cols-2">
-              {(["first_name", "last_name", "display_name", "email", "phone", "venue", "role_title", "contact_type", "website_url", "source_url", "industry_category", "relationship", "referred_by"] as const).map(field => (
+              {(["first_name", "last_name", "display_name", "email", "phone", "venue", "role_title", "contact_type", "website_url", "curator_profile_url", "curator_data_source", "curator_data_retrieved_at", "source_url", "industry_category", "relationship", "referred_by"] as const).map(field => (
                 <label key={field} className="text-xs capitalize text-white/55">
                   {field.replaceAll("_", " ")}
-                  <input type={field === "email" ? "email" : "text"} value={editDraft[field]} onChange={event => setEditDraft(current => ({ ...current, [field]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white" />
+                  <input type={field === "email" ? "email" : field === "curator_data_retrieved_at" ? "date" : "text"} value={editDraft[field]} onChange={event => setEditDraft(current => ({ ...current, [field]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white" />
                 </label>
               ))}
-              <label className="text-xs text-white/55 sm:col-span-2">Contact categories<ContactCategoryPicker value={editDraft.categories || []} onChange={categories => setEditDraft(current => ({ ...current, categories }))}/></label>
+              <label className="text-xs text-white/55 sm:col-span-2">Curator public links<textarea rows={2} value={editDraft.curator_public_links} onChange={event => setEditDraft(current => ({ ...current, curator_public_links: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white" placeholder="One URL per line" /></label><label className="text-xs text-white/55 sm:col-span-2">Curator social profiles<textarea rows={2} value={editDraft.curator_social_handles} onChange={event => setEditDraft(current => ({ ...current, curator_social_handles: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white" placeholder="One profile URL per line" /></label><label className="text-xs text-white/55 sm:col-span-2">Contact categories<ContactCategoryPicker value={editDraft.categories || []} onChange={categories => setEditDraft(current => ({ ...current, categories }))}/></label>
               <label className="flex items-center gap-2 text-xs text-white/55 sm:col-span-2"><input type="checkbox" checked={editDraft.outreach_eligible !== false} onChange={event => setEditDraft(current => ({ ...current, outreach_eligible: event.target.checked }))} className="accent-[#FD52AF]"/>Eligible for outreach</label>
               <label className="text-xs text-white/55 sm:col-span-2">Notes<textarea rows={3} value={editDraft.note} onChange={event => setEditDraft(current => ({ ...current, note: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white" /></label>
               <label className="text-xs text-white/55">Follow-up date<input type="date" value={editDraft.follow_up_at} onChange={event => setEditDraft(current => ({ ...current, follow_up_at: event.target.value }))} className="mt-1 block rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white" /></label>
@@ -256,6 +261,11 @@ export default function IndustryConnectionsTab({ onPitchContact, onOpenOpportuni
                   { label: "Contact categories", value: (profile.categories?.length ? profile.categories : [profile.industry_category]).map(displayCategory).join(" · ") },
                   { label: "Role / title", value: profile.role_title || profile.relationship },
                   { label: "Website", value: profile.website_url },
+                  { label: "Curator profile", value: profile.curator_profile_url },
+                  { label: "Curator data source", value: profile.curator_data_source },
+                  { label: "Curator data retrieved", value: profile.curator_data_retrieved_at ? dateValue(profile.curator_data_retrieved_at) : null },
+                  { label: "Curator public links", value: Array.isArray(profile.curator_public_links) ? profile.curator_public_links.join(" · ") : null },
+                  { label: "Curator social profiles", value: Array.isArray(profile.curator_social_handles) ? profile.curator_social_handles.join(" · ") : null },
                   { label: "chxndler.world profile", value: profileStatusLabel[profile.site_profile_status || "unknown"] },
                   { label: "Referred by", value: profile.referred_by },
                   { label: "Last contacted", value: profile.last_contacted_at ? dateValue(profile.last_contacted_at) : null },

@@ -127,7 +127,7 @@ select song.id, 'primary', tags.subgenres,
 from public.songs as song
 cross join lateral (
   select array(
-    select distinct trim(value)
+    select distinct trim(subgenre)
     from unnest(array[coalesce(song.sub_genre,''), coalesce(song.sub_genre_2,'')]) as genre_tags(subgenre)
     where trim(subgenre) <> ''
   ) as subgenres

@@ -3,6 +3,7 @@ import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth"
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 type Row = Record<string, any>;
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const uuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
@@ -15,11 +16,42 @@ async function gate() {
   return null;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const denied = await gate(); if (denied) return denied;
   const db = getSupabaseAdmin();
+  const requestedPlaylistId = new URL(request.url).searchParams.get("playlistId");
+  if (requestedPlaylistId && uuid(requestedPlaylistId)) {
+    const [playlistResult, linksResult, songsResult, profilesResult, opportunitiesResult] = await Promise.all([
+      db.from("playlists").select("*").eq("id", requestedPlaylistId).maybeSingle(),
+      db.from("playlist_contacts").select("playlist_id,contact_id,is_primary,relationship_type,verification_source,last_verified_at").eq("playlist_id", requestedPlaylistId),
+      db.from("songs").select("id,title,slug,is_released,release_date,meaning,genre,sub_genre,sub_genre_2,bpm").order("title").limit(2000),
+      db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile,song_details").limit(5000),
+      db.from("outreach_records").select("id,category,record_type,song_id,song_title,contact_id,playlist_id,sync_idea_id,target_name,playlist_name,platform,link,project_type,placement_type,opportunity_url,contact_name,organization,contact_email,email_subject,pitch,match_reason,contact_method,status,sent_at,sent_recipient_email,sent_email_subject,sent_email_body,sent_provider_message_id,last_contacted_at,follow_up_at,notes,created_at,updated_at,legacy_playlist_item_id,legacy_sync_opportunity_id").eq("record_type", "opportunity").eq("playlist_id", requestedPlaylistId).limit(1000),
+    ]);
+    if (playlistResult.error) return fail(`Playlist could not be refreshed: ${playlistResult.error.message}`, 503);
+    if (!playlistResult.data) return fail("Playlist not found.", 404);
+    if (linksResult.error || songsResult.error || opportunitiesResult.error) return fail("Playlist research data could not be refreshed.", 503);
+    const contactIds = [...new Set((linksResult.data || []).map(row => row.contact_id).filter(Boolean))];
+    const contactsSelect = "id,first_name,last_name,display_name,email,phone,venue,role_title,contact_type,categories,industry_category,outreach_eligible,connection_status,website_url,social_profiles,additional_emails,curator_profile_url";
+    const emailCandidates = [...new Set([playlistResult.data.submission_email, ...(playlistResult.data.curator_contact_emails || [])].filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim().toLowerCase()).filter(Boolean))];
+    const [linkedContacts, emailContacts] = await Promise.all([
+      contactIds.length ? db.from("marketing_contacts").select(contactsSelect).in("id", contactIds) : Promise.resolve({ data: [] as Row[], error: null }),
+      Promise.all(emailCandidates.map(email => db.from("marketing_contacts").select(contactsSelect).ilike("email", email).limit(1))),
+    ]);
+    if (linkedContacts.error || emailContacts.some(result => result.error)) return fail("Playlist curator contacts could not be refreshed.", 503);
+    const contacts = [...new Map([...(linkedContacts.data || []), ...emailContacts.flatMap(result => result.data || [])].map(contact => [contact.id, contact])).values()];
+    let profiles: Row[] = profilesResult.data || [];
+    if (profilesResult.error && /song_details/i.test(profilesResult.error.message)) {
+      const fallback = await db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile").limit(5000);
+      profiles = fallback.data || [];
+    }
+    const compositions = await db.from("song_composition_details").select("song_id,details").limit(5000);
+    const compositionBySong = new Map((compositions.data || []).map(row => [row.song_id, row.details || {}]));
+    const refreshedPlaylist = { ...playlistResult.data, playlist_description: playlistResult.data.playlist_description || playlistResult.data.description || (playlistResult.data.playlistsupply_raw && typeof playlistResult.data.playlistsupply_raw === "object" ? playlistResult.data.playlistsupply_raw.description : null) || null };
+    return NextResponse.json({ playlist: refreshedPlaylist, contacts, playlistContacts: linksResult.data || [], songs: songsResult.data || [], opportunities: opportunitiesResult.data || [], targetingProfiles: profiles.map(row => ({ ...row, composition_details: compositionBySong.get(row.song_id) || {} })) }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+  }
   const [contacts, playlists, songs, ideas, opportunitiesResult, links, pitchCatalog, pitchMatches, pitchTargets, researchSources, companies] = await Promise.all([
-    db.from("marketing_contacts").select("id,first_name,last_name,display_name,email,phone,venue,role_title,contact_type,industry_category,categories,relationship,note,website_url,social_profiles,source_url,verified_at,outreach_eligible,connection_status,last_contacted_at,company_id").order("first_name").limit(5000),
+    db.from("marketing_contacts").select("id,first_name,last_name,display_name,email,phone,venue,role_title,contact_type,industry_category,categories,relationship,note,website_url,social_profiles,source_url,verified_at,outreach_eligible,connection_status,last_contacted_at,company_id,additional_emails,submission_url,curator_profile_url,curator_public_links,curator_social_handles,curator_data_source,curator_data_retrieved_at").order("first_name").limit(5000),
     db.from("playlists").select("*").order("playlist_name").limit(5000),
     db.from("songs").select("id,title,slug,is_released,release_date,meaning,genre,sub_genre,sub_genre_2,bpm").order("title").limit(2000),
     db.from("sync_ideas").select("id,song_id,song_title,big_category,core_emotion,movies,tv_cartoons,anime,playlists,text_hooks,scenes_to_search,notes,is_favorite").order("song_title").limit(3000),
@@ -35,6 +67,7 @@ export async function GET() {
     db.from("song_targeting_profiles").select("song_id,recording_key,subgenres,similar_artists,moods,vocal_characteristics,target_playlist_categories,playlist_search_keywords,profile,song_details").limit(5000),
     db.from("song_composition_details").select("song_id,details").limit(5000),
   ]);
+  const legacyCuratorsResult = await db.from("playlist_curators").select("*").limit(5000);
   let targetingProfiles: { data: Row[] | null; error: { message: string; code?: string } | null } = targetingProfilesResult;
   let compositionProfiles: { data: Row[] | null; error: { message: string; code?: string } | null } = compositionProfilesResult;
   // The metadata migration is additive. Keep existing outreach usable on a
@@ -71,7 +104,14 @@ export async function GET() {
   }).filter(row => /playlist/i.test(row.category || ""));
   const compositionBySong = new Map((compositionProfiles.data || []).map(row => [row.song_id, row.details || {}]));
   const companyById = new Map(companyRows.map(row => [row.id, row]));
-  return NextResponse.json({ contacts: (contacts.data || []).map(row => ({ ...row, company: companyById.get(row.company_id) || null })), playlists: (playlists.data || []).map(row => ({ ...row, organization: companyById.get(row.organization_id) || null })), songs: songs.data || [], ideas: ideas.data || [], opportunities: records, playlistContacts: links.data || [], communications: communications.data || [], engagement: engagement.data || [], researchSources: sourceRows, companies: companyRows, researchMatches, targetingProfiles: (targetingProfiles.data || []).map(row => ({ ...row, composition_details: compositionBySong.get(row.song_id) || {} })) });
+  const legacyCuratorById = new Map((legacyCuratorsResult.data || []).map(row => [row.id, row]));
+  const playlistRows = (playlists.data || []).map(row => ({
+    ...row,
+    playlist_description: row.playlist_description || row.description || (row.playlistsupply_raw && typeof row.playlistsupply_raw === "object" ? row.playlistsupply_raw.description : null) || null,
+    playlist_curator: legacyCuratorById.get(row.curator_id) || null,
+    organization: companyById.get(row.organization_id) || null,
+  }));
+  return NextResponse.json({ contacts: (contacts.data || []).map(row => ({ ...row, company: companyById.get(row.company_id) || null })), playlists: playlistRows, songs: songs.data || [], ideas: ideas.data || [], opportunities: records, playlistContacts: links.data || [], communications: communications.data || [], engagement: engagement.data || [], researchSources: sourceRows, companies: companyRows, researchMatches, targetingProfiles: (targetingProfiles.data || []).map(row => ({ ...row, composition_details: compositionBySong.get(row.song_id) || {} })) }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 }
 
 export async function POST(request: Request) {
@@ -166,12 +206,44 @@ export async function POST(request: Request) {
       last_verified_at: body.last_verified_at || null,
       notes: text(body.notes, 4000) || null, updated_at: new Date().toISOString(),
     };
+    // PlaylistSupply enrichment is optional and must survive edits made in older forms.
+    // Only include these columns when the client explicitly submitted them.
+    const importedTextFields = ["playlist_last_modified", "playlist_activity", "curator_display_name", "curator_profile_url", "audience_band", "playlist_data_source", "playlist_data_retrieved_at", "playlist_quality", "bot_risk"];
+    for (const key of importedTextFields) if (Object.prototype.hasOwnProperty.call(body, key)) update[key] = text(body[key], key.endsWith("_url") ? 1000 : 500) || null;
+    for (const key of ["playlist_search_keywords", "curator_contact_emails", "curator_contact_links", "curator_social_profiles", "featured_artists", "description_mentioned_artists"]) {
+      if (Object.prototype.hasOwnProperty.call(body, key)) update[key] = Array.isArray(body[key]) ? body[key] : [];
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "playlistsupply_raw")) update.playlistsupply_raw = body.playlistsupply_raw;
+    if (Object.prototype.hasOwnProperty.call(body, "description_cover_artists")) update.description_cover_artists = Array.isArray(body.description_cover_artists) ? body.description_cover_artists : [];
+    if (Object.prototype.hasOwnProperty.call(body, "playlist_track_research")) update.playlist_track_research = body.playlist_track_research && typeof body.playlist_track_research === "object" && !Array.isArray(body.playlist_track_research) ? body.playlist_track_research : {};
+    for (const key of ["playlist_artist_reference_type", "playlist_enrichment_source", "playlist_enrichment_date"]) {
+      if (Object.prototype.hasOwnProperty.call(body, key)) update[key] = key.endsWith("_date") ? body[key] || null : text(body[key], 500) || null;
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "playlist_enrichment_metadata")) update.playlist_enrichment_metadata = body.playlist_enrichment_metadata && typeof body.playlist_enrichment_metadata === "object" && !Array.isArray(body.playlist_enrichment_metadata) ? body.playlist_enrichment_metadata : {};
     if (update.follower_count !== null && (!Number.isFinite(update.follower_count) || Number(update.follower_count) < 0)) return fail("Follower count must be a non-negative number.");
     if (update.track_count !== null && (!Number.isInteger(update.track_count) || update.track_count < 0)) return fail("Track count must be a non-negative integer.");
     if (update.submission_cost !== null && (!Number.isFinite(update.submission_cost) || update.submission_cost < 0)) return fail("Submission cost must be zero or greater.");
     for (const date of [update.release_date_from, update.release_date_to]) if (date !== null && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)))) return fail("Playlist release date preferences must be valid dates.");
     if (update.release_date_from && update.release_date_to && update.release_date_from > update.release_date_to) return fail("Playlist release date range is invalid.");
     if ([update.bpm_min, update.bpm_max].some(value => value !== null && (!Number.isInteger(value) || value < 1 || value > 400)) || (update.bpm_min !== null && update.bpm_max !== null && update.bpm_min > update.bpm_max)) return fail("Playlist BPM range must be a valid range between 1 and 400.");
+    if (id) {
+      const previous = await db.from("playlists").select("*").eq("id", id).maybeSingle();
+      if (previous.error) return fail(`Playlist could not be checked before saving: ${previous.error.message}`, 500);
+      if (previous.data) {
+        const edited = Array.isArray(body._editedFields) ? new Set(body._editedFields.filter((value: unknown): value is string => typeof value === "string")) : null;
+        if (edited) for (const key of Object.keys(update)) if (key !== "updated_at" && !edited.has(key)) update[key] = previous.data[key];
+        // Older UI forms may not carry all PlaylistSupply enrichment. Keep
+        // non-empty imported values when a form submits an empty placeholder.
+        const importedFields = ["playlist_artwork_url", "playlist_last_modified", "playlist_activity", "curator_display_name", "curator_profile_url", "audience_band", "playlist_data_source", "playlist_data_retrieved_at", "playlist_quality", "bot_risk", "playlist_search_keywords", "curator_contact_emails", "curator_contact_links", "curator_social_profiles", "featured_artists", "description_mentioned_artists", "playlistsupply_raw"];
+        for (const key of importedFields) {
+          const oldValue = previous.data[key];
+          const newValue = update[key];
+          const empty = newValue == null || newValue === "" || (Array.isArray(newValue) && newValue.length === 0);
+          const oldHasValue = oldValue != null && oldValue !== "" && (!Array.isArray(oldValue) || oldValue.length > 0);
+          if (!edited?.has(key) && empty && oldHasValue) update[key] = oldValue;
+        }
+      }
+    }
     const result = id ? await db.from("playlists").update(update).eq("id", id).select("id").single() : await db.from("playlists").insert(update).select("id").single();
     if (result.error) return fail(`Playlist could not be saved: ${result.error.message}`, 500);
     return NextResponse.json({ id: result.data.id }, { status: id ? 200 : 201 });
@@ -204,7 +276,7 @@ export async function POST(request: Request) {
     const [song, contact, playlist, idea] = await Promise.all([
       db.from("songs").select("id,title").eq("id", songId).maybeSingle(),
       contactId ? db.from("marketing_contacts").select("id,first_name,last_name,email,venue,relationship,role_title,industry_category,categories,connection_status,outreach_eligible").eq("id", contactId).maybeSingle() : Promise.resolve({ data: null }),
-      playlistId ? db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_categories,submission_method,submission_url,submission_email,submission_platform,submission_scope,organization_id,accepts_unsolicited,availability_status").eq("id", playlistId).maybeSingle() : Promise.resolve({ data: null }),
+      playlistId ? db.from("playlists").select("id,playlist_name,platform,playlist_url,playlist_categories,submission_method,submission_url,submission_email,curator_contact_emails,submission_platform,submission_scope,organization_id,accepts_unsolicited,availability_status").eq("id", playlistId).maybeSingle() : Promise.resolve({ data: null }),
       ideaId ? db.from("sync_ideas").select("id,song_id,song_title,big_category,core_emotion,scenes_to_search").eq("id", ideaId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     if (!song.data) return fail("Song not found.", 404);
@@ -212,6 +284,11 @@ export async function POST(request: Request) {
     if (category === "Playlists" && contact.data && !isPlaylistContact(contact.data)) return fail("Choose a contact tagged Playlist.");
     if (category === "Playlists" && contact.data && (contact.data.connection_status === "do_not_contact" || contact.data.outreach_eligible === false)) return fail("This contact is marked ineligible for outreach.", 409);
     if (playlistId && !playlist.data) return fail("Playlist not found.", 404);
+    if (category === "Playlists" && playlist.data && !contactId) {
+      const emails = [...new Set([playlist.data.submission_email, ...(playlist.data.curator_contact_emails || [])].filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim().toLowerCase()).filter(Boolean))];
+      const emailContacts = await Promise.all(emails.map(email => db.from("marketing_contacts").select("email,connection_status,outreach_eligible").ilike("email", email).limit(1)));
+      if (emailContacts.some(result => (result.data || []).some(contact => contact.connection_status === "do_not_contact" || contact.outreach_eligible === false))) return fail("This submission email matches a contact marked ineligible for outreach.", 409);
+    }
     if (category === "Playlists" && !playlistId && !contactId) return fail("Choose a playlist or curator for this target.");
     if (category === "Playlists" && playlistId && contactId) {
       const linked = await db.from("playlist_contacts").select("playlist_id").eq("playlist_id", playlistId).eq("contact_id", contactId).maybeSingle();
