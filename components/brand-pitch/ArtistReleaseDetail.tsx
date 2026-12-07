@@ -366,7 +366,9 @@ export default function ArtistReleaseDetail({
               const isActive = version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !isAcoustic && !isInstrumental;
               const activeStyle = version.key === "acoustic"
                 ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
-                : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
+                : version.key === "instrumental"
+                  ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
+                  : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
               const instrumentalDisabled = version.key === "instrumental" && instrumentalAvailable !== true;
               return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} title={instrumentalDisabled ? "No instrumental audio file is available for this track." : undefined} onClick={() => version.key === "instrumental" ? selectInstrumental() : selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}

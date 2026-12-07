@@ -13,6 +13,9 @@ import CollabRequestForm from "@/components/collab/CollabRequestForm";
 import { songCoverPath } from "@/lib/songCover";
 
 const ACOUSTIC_SONG_SLUGS = new Set(["almost-human", "my-mom-thinks-im-famous", "somebody-too", "who-taught-you-to-love"]);
+const INSTRUMENTAL_TRACK_FILES: Record<string, string> = {
+  "a-little-soul": "A LITTLE SOUL (INSTRUMENTAL).mp3",
+};
 
 type Tab = "collabs" | "video";
 type VideoReleaseTab = "released" | "unreleased";
@@ -428,7 +431,7 @@ function CollabGalleryContent({
             key={selected.id}
             release={selected.release}
             audioSrcOverride={selected.release.audioAvailable === false ? "" : selected.audioUrl}
-            instrumentalSrcOverride={selected.from === "collabs" ? `/api/audio?path=${encodeURIComponent(`${selected.release.slug}-instrumental.mp3`)}` : null}
+            instrumentalSrcOverride={selected.from === "collabs" ? `/api/audio?path=${encodeURIComponent(INSTRUMENTAL_TRACK_FILES[selected.release.slug] || `${selected.release.slug}-instrumental.mp3`)}` : null}
             audioIdOverride={selected.id}
             lyricsUrlOverride={undefined}
             showLyricsSection={false}
