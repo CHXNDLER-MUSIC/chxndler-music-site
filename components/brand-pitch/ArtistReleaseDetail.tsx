@@ -106,6 +106,7 @@ export default function ArtistReleaseDetail({
   const [collabInitialMessage, setCollabInitialMessage] = useState("");
   const [collabChoiceNotice, setCollabChoiceNotice] = useState("");
   const [isInstrumental, setIsInstrumental] = useState(false);
+  const [instrumentalAvailable, setInstrumentalAvailable] = useState<boolean | null>(null);
   const [isAcoustic, setIsAcoustic] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const videoFrameRef = useRef<HTMLIFrameElement>(null);
@@ -193,11 +194,26 @@ export default function ArtistReleaseDetail({
       : releaseNowPlaying(release));
   };
   const selectInstrumental = () => {
-    if (!instrumentalSrcOverride || isInstrumental) return;
+    if (!instrumentalSrcOverride || instrumentalAvailable !== true || isInstrumental) return;
     setIsInstrumental(true);
     setIsAcoustic(false);
     play(`${baseId}:instrumental`, instrumentalSrcOverride, { title: `${release.title} (Instrumental)`, artist: release.artist || "CHXNDLER", artwork: release.coverArt });
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    setInstrumentalAvailable(null);
+    if (!instrumentalSrcOverride) {
+      setInstrumentalAvailable(false);
+      return () => { cancelled = true; };
+    }
+    const checkUrl = new URL(instrumentalSrcOverride, window.location.origin);
+    checkUrl.searchParams.set("check", "1");
+    fetch(checkUrl.toString(), { cache: "no-store" })
+      .then(response => { if (!cancelled) setInstrumentalAvailable(response.ok); })
+      .catch(() => { if (!cancelled) setInstrumentalAvailable(false); });
+    return () => { cancelled = true; };
+  }, [instrumentalSrcOverride]);
 
   // Same lyrics source the HUD uses (lyrics/<slug>.md via /api/lyrics).
   useEffect(() => {
@@ -351,7 +367,8 @@ export default function ArtistReleaseDetail({
               const activeStyle = version.key === "acoustic"
                 ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
                 : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
-              return <button key={version.key} type="button" aria-pressed={isActive} disabled={version.key === "instrumental" && !instrumentalSrcOverride} title={version.key === "instrumental" && !instrumentalSrcOverride ? "No instrumental audio file is available yet." : undefined} onClick={() => version.key === "instrumental" ? selectInstrumental() : selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              const instrumentalDisabled = version.key === "instrumental" && instrumentalAvailable !== true;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} title={instrumentalDisabled ? "No instrumental audio file is available for this track." : undefined} onClick={() => version.key === "instrumental" ? selectInstrumental() : selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
 

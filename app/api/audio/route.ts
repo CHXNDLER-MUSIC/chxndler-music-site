@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const path = new URL(request.url).searchParams.get("path") || "";
+  const checkOnly = new URL(request.url).searchParams.get("check") === "1";
   if (!path || path.length > 500 || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")) {
     return NextResponse.json({ error: "Invalid audio path." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
   // parentheses, or other punctuation (including acoustic release uploads).
   let { data, error: signedError } = await storage.createSignedUrl(actualPath, 60 * 60);
   if (signedError || !data?.signedUrl) {
-    const variantOf = (value: string) => /[\s_-]*\(?acoustic\)?$/i.test(value) ? "acoustic" : /-instrumental$/i.test(value) ? "instrumental" : /-(full|full-version)$/i.test(value) ? "full" : "";
+    const variantOf = (value: string) => /[\s_-]*\(?acoustic\)?$/i.test(value) ? "acoustic" : /[\s_-]*\(?instrumental\)?$/i.test(value) ? "instrumental" : /[\s_-]*\(?(full|full-version)\)?$/i.test(value) ? "full" : "";
     const requestedVariant = variantOf(stem);
     const expectedKeys = new Set([slugify(song.slug), slugify(song.title)]);
     const matches = (candidatePath: string) => {
@@ -70,5 +71,6 @@ export async function GET(request: Request) {
     }
   }
   if (signedError || !data?.signedUrl) return NextResponse.json({ error: "Audio file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (checkOnly) return new NextResponse(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
   return NextResponse.redirect(data.signedUrl, { status: 307, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }

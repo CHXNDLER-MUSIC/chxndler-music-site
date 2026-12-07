@@ -144,6 +144,16 @@ function CollabGalleryContent({
   const slideWidth = Math.min(viewportWidth * 0.78, 480);
   const carouselStep = slideWidth * 0.62;
   const carouselTrackPosition = items.length > 1 ? carouselPosition ?? items.length + activeIndex : 0;
+  const carouselItemSignature = items.map(item => item.id).join("|");
+  useEffect(() => {
+    if (!items.length) {
+      setCarouselPosition(null);
+      return;
+    }
+    const currentIndex = items.findIndex(item => item.id === activeItemId);
+    setCarouselRecenter(true);
+    setCarouselPosition(items.length + Math.max(0, currentIndex));
+  }, [carouselItemSignature]);
   useLayoutEffect(() => {
     if (!carouselRecenter) return;
     // Commit the no-transition clone jump before restoring the normal slide

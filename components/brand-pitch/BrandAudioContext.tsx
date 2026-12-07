@@ -114,6 +114,10 @@ export function BrandAudioProvider({
     }
 
     audio.play().catch((reason: unknown) => {
+      // Changing versions replaces audio.src and aborts the previous play()
+      // promise in Safari. That rejection belongs to the old clip, so it must
+      // not surface as an error for the version that is loading now.
+      if (activeIdRef.current !== id || (reason instanceof DOMException && reason.name === "AbortError")) return;
       const name = reason instanceof DOMException ? reason.name : "";
       const message = name === "NotAllowedError"
         ? "Playback was blocked — tap play again."
