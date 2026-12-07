@@ -431,7 +431,7 @@ function CollabGalleryContent({
             key={selected.id}
             release={selected.release}
             audioSrcOverride={selected.release.audioAvailable === false ? "" : selected.audioUrl}
-            instrumentalSrcOverride={selected.from === "collabs" ? `/api/audio?path=${encodeURIComponent(INSTRUMENTAL_TRACK_FILES[selected.release.slug] || `${selected.release.slug}-instrumental.mp3`)}` : null}
+            instrumentalSrcOverride={selected.from === "collabs" && INSTRUMENTAL_TRACK_FILES[selected.release.slug] ? `/api/audio?path=${encodeURIComponent(INSTRUMENTAL_TRACK_FILES[selected.release.slug])}` : null}
             audioIdOverride={selected.id}
             lyricsUrlOverride={undefined}
             showLyricsSection={false}

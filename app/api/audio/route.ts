@@ -9,7 +9,6 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const path = new URL(request.url).searchParams.get("path") || "";
-  const checkOnly = new URL(request.url).searchParams.get("check") === "1";
   if (!path || path.length > 500 || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")) {
     return NextResponse.json({ error: "Invalid audio path." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
@@ -71,6 +70,5 @@ export async function GET(request: Request) {
     }
   }
   if (signedError || !data?.signedUrl) return NextResponse.json({ error: "Audio file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
-  if (checkOnly) return new NextResponse(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
   return NextResponse.redirect(data.signedUrl, { status: 307, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
