@@ -7,6 +7,7 @@ type Invite = { id: string; display_name: string; song_id: string | null; invite
 export default function CollaborationInviteManager() {
   const [artistName, setArtistName] = useState("");
   const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [inviteeEmail, setInviteeEmail] = useState("");
   const [invites, setInvites] = useState<Invite[]>([]);
   const [link, setLink] = useState("");
@@ -25,11 +26,11 @@ export default function CollaborationInviteManager() {
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(""); setLink("");
     try {
-      const displayName = artistName.trim() || firstName.trim() || inviteeEmail.trim();
-      const response = await fetch("/api/admin/collaboration-invites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ displayName, artistName, firstName, inviteeEmail, scope: "catalog", expiryDays: "30" }) });
+      const displayName = artistName.trim() || [firstName.trim(), lastName.trim()].filter(Boolean).join(" ") || inviteeEmail.trim();
+      const response = await fetch("/api/admin/collaboration-invites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ displayName, artistName, firstName, lastName, inviteeEmail, scope: "catalog", expiryDays: "30" }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not generate invitation.");
-      setArtistName(""); setFirstName(""); setInviteeEmail(""); setLink(data.link); if (data.invitation?.id) setInviteLinks(current => ({ ...current, [data.invitation.id]: data.link })); setMessage("Personal invitation link generated. Copy it now; the secure token is shown only once."); await load();
+      setArtistName(""); setFirstName(""); setLastName(""); setInviteeEmail(""); setLink(data.link); if (data.invitation?.id) setInviteLinks(current => ({ ...current, [data.invitation.id]: data.link })); setMessage("Personal invitation link generated. Copy it now; the secure token is shown only once."); await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not generate invitation."); }
     finally { setBusy(false); }
   }
@@ -67,9 +68,10 @@ export default function CollaborationInviteManager() {
       <span aria-hidden="true" className="shrink-0 text-lg text-[#ff80c4] transition-transform group-open:rotate-180">⌄</span>
     </summary>
     <form onSubmit={create} className="mt-4 grid gap-2 sm:grid-cols-2">
-      <input required maxLength={120} value={artistName} onChange={event => setArtistName(event.target.value)} placeholder="Artist name" aria-label="Artist name" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
+      <input maxLength={120} value={artistName} onChange={event => setArtistName(event.target.value)} placeholder="Artist name (optional)" aria-label="Artist name (optional)" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
       <input type="email" maxLength={320} value={inviteeEmail} onChange={event => setInviteeEmail(event.target.value)} placeholder="Email" aria-label="Email" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
       <input required maxLength={80} value={firstName} onChange={event => setFirstName(event.target.value)} placeholder="First name" aria-label="First name" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
+      <input maxLength={80} value={lastName} onChange={event => setLastName(event.target.value)} placeholder="Last name" aria-label="Last name" className="rounded-lg border border-white/10 bg-black/30 p-3 text-sm" />
       <button disabled={busy} className="rounded-lg bg-[#FD52AF] px-4 py-3 text-sm font-bold text-black disabled:opacity-50 sm:col-span-2">{busy ? "Working…" : "Generate invitation link"}</button>
     </form>
     {link && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/30 p-3"><a href={link} target="_blank" rel="noreferrer" className="min-w-0 flex-1 break-all text-xs text-[#ff80c4]">{link}</a><button onClick={() => void navigator.clipboard.writeText(link).then(() => setMessage("Invitation link copied."))} className="rounded-md border border-white/20 px-3 py-2 text-xs">Copy link</button></div>}
