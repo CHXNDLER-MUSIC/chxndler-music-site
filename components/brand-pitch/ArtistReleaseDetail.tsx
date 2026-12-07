@@ -137,17 +137,21 @@ export default function ArtistReleaseDetail({
   }, []);
 
   const baseId = audioIdOverride || releaseAudioId(release.slug);
-  const id = isAcoustic ? `${baseId}:acoustic` : baseId;
+  const id = isAcoustic ? `${baseId}:acoustic` : isInstrumental ? `${baseId}:instrumental` : baseId;
   const mainAudioSrc = audioSrcOverride !== undefined ? audioSrcOverride : releaseAudioSrc(release.slug);
   const acousticSrc = isAcoustic ? acousticAudioSrc : null;
   const audioSrc = acousticSrc || (isInstrumental && instrumentalSrcOverride ? instrumentalSrcOverride : mainAudioSrc);
   const displayCover = isAcoustic && acousticCoverSrc ? acousticCoverSrc : release.coverArt;
   const nowPlaying = isAcoustic
     ? { title: `${release.title} (Acoustic)`, artist: release.artist || "CHXNDLER", artwork: displayCover }
-    : releaseNowPlaying(release);
+    : isInstrumental
+      ? { title: `${release.title} (Instrumental)`, artist: release.artist || "CHXNDLER", artwork: displayCover }
+      : releaseNowPlaying(release);
   useEffect(() => {
     if (activeId === `${baseId}:acoustic`) setIsAcoustic(true);
-    else if (activeId === baseId) setIsAcoustic(false);
+    else if (activeId === baseId || activeId === `${baseId}:instrumental`) setIsAcoustic(false);
+    if (activeId === `${baseId}:instrumental`) setIsInstrumental(true);
+    else if (activeId === baseId || activeId === `${baseId}:acoustic`) setIsInstrumental(false);
   }, [activeId, baseId]);
   togglePlaybackRef.current = () => {
     if (audioSrc) toggle(id, audioSrc, nowPlaying);
@@ -175,9 +179,10 @@ export default function ArtistReleaseDetail({
   const availableAudioVersions = [
     ...(mainAudioSrc ? [{ key: "electric" as const, label: "Electric" }] : []),
     ...(acousticAudioSrc && acousticCoverSrc ? [{ key: "acoustic" as const, label: "Acoustic" }] : []),
+    ...((instrumentalSrcOverride || showInstrumentalControl) ? [{ key: "instrumental" as const, label: "Instrumental" }] : []),
   ];
   const selectAudioVersion = (acoustic: boolean) => {
-    if (acoustic === isAcoustic) return;
+    if (acoustic === isAcoustic && !isInstrumental) return;
     setIsAcoustic(acoustic);
     setIsInstrumental(false);
     const nextId = acoustic ? `${baseId}:acoustic` : baseId;
@@ -186,6 +191,12 @@ export default function ArtistReleaseDetail({
     if (nextSrc) play(nextId, nextSrc, acoustic
       ? { title: `${release.title} (Acoustic)`, artist: release.artist || "CHXNDLER", artwork: nextCover }
       : releaseNowPlaying(release));
+  };
+  const selectInstrumental = () => {
+    if (!instrumentalSrcOverride || isInstrumental) return;
+    setIsInstrumental(true);
+    setIsAcoustic(false);
+    play(`${baseId}:instrumental`, instrumentalSrcOverride, { title: `${release.title} (Instrumental)`, artist: release.artist || "CHXNDLER", artwork: release.coverArt });
   };
 
   // Same lyrics source the HUD uses (lyrics/<slug>.md via /api/lyrics).
@@ -304,7 +315,7 @@ export default function ArtistReleaseDetail({
           <a aria-label="Listen on Apple Music" title="Apple Music" href={release.appleMusicUrl || CHXNDLER_APPLE_MUSIC_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-apple"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-8 w-8" fill="currentColor"><path d="M19 3v12.2a3.8 3.8 0 1 1-2-3.35V7.1l-7 1.55v9.05a3.8 3.8 0 1 1-2-3.35V6.95L19 3Z"/></svg><span className="sr-only">Apple Music</span></a>
         </div>}
 
-        {(instrumentalSrcOverride || showInstrumentalControl) && (
+        {(instrumentalSrcOverride || showInstrumentalControl) && availableAudioVersions.length <= 1 && (
           <div className={`mx-auto -mt-[0.5rem] w-full max-w-[22rem] ${listeningRoom ? "listening-instrumental" : ""}`}>
             <button
               type="button"
@@ -336,11 +347,11 @@ export default function ArtistReleaseDetail({
           {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && <p className={`mx-auto mt-3 max-w-prose text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
           {availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
-              const isActive = (version.key === "acoustic") === isAcoustic;
+              const isActive = version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !isAcoustic && !isInstrumental;
               const activeStyle = version.key === "acoustic"
                 ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
                 : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
-              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={version.key === "instrumental" && !instrumentalSrcOverride} title={version.key === "instrumental" && !instrumentalSrcOverride ? "No instrumental audio file is available yet." : undefined} onClick={() => version.key === "instrumental" ? selectInstrumental() : selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
 
