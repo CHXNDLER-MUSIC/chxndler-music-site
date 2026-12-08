@@ -4,6 +4,8 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { liveIntroLibrary } from "@/data/liveIntroLibrary";
 
 const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
+const missingIntroColumns = (error: { code?: string; message?: string } | null) => Boolean(error && (error.code === "42703" || /column .*live_(one_liner|intro).* does not exist/i.test(error.message || "")));
+const migrationMessage = "Song intro fields are not available yet. Apply the song_live_intros database migration, then reload this page.";
 async function authorize() {
   const auth = await getApiUser();
   if (!auth) return { response: unauthorized() };
@@ -18,7 +20,14 @@ function canonicalTitle(value: string) {
 export async function GET() {
   const auth = await authorize(); if (auth.response) return auth.response;
   const db = getSupabaseAdmin();
-  const { data, error } = await db.from("songs").select("id,title,slug,live_one_liner,live_intro").order("title");
+  let { data, error } = await db.from("songs").select("id,title,slug,live_one_liner,live_intro").order("title");
+  let schemaMissing = false;
+  if (missingIntroColumns(error)) {
+    schemaMissing = true;
+    const fallback = await db.from("songs").select("id,title,slug").order("title");
+    data = (fallback.data || []).map(song => ({ ...song, live_one_liner: null, live_intro: null }));
+    error = fallback.error;
+  }
   if (error) return reply({ error: `Song intros are unavailable: ${error.message}` }, 500);
   const catalog = data || [];
   const rows = catalog.map(song => {
@@ -30,7 +39,7 @@ export async function GET() {
     title: entry.title, artist: entry.artist || "CHXNDLER", oneLiner: entry.oneLiner, fullIntro: entry.fullIntro,
     reason: entry.reviewReason || "No unambiguous song record matched the supplied title and artist.",
   }));
-  return reply({ rows, needsReview });
+  return reply({ rows, needsReview, schemaMissing, schemaMessage: schemaMissing ? migrationMessage : null });
 }
 
 export async function POST(request: Request) {
@@ -40,6 +49,7 @@ export async function POST(request: Request) {
   const db = getSupabaseAdmin();
   if (body.action === "import-empty") {
     const { data: songs, error } = await db.from("songs").select("id,title,live_one_liner,live_intro");
+    if (missingIntroColumns(error)) return reply({ updatedRecords: 0, updatedOneLiners: 0, updatedFullIntros: 0, failures: [], schemaMissing: true, schemaMessage: migrationMessage });
     if (error) return reply({ error: error.message }, 500);
     let updatedRecords = 0, updatedOneLiners = 0, updatedFullIntros = 0;
     const failures: string[] = [];
@@ -63,6 +73,7 @@ export async function POST(request: Request) {
     if (typeof body.live_intro === "string") patch.live_intro = body.live_intro.trim().slice(0, 6000) || null;
     if (!songId || !Object.keys(patch).length) return reply({ error: "Choose a song and at least one intro field to save." }, 400);
     const { data, error } = await db.from("songs").update(patch).eq("id", songId).select("id,title,live_one_liner,live_intro").single();
+    if (missingIntroColumns(error)) return reply({ error: migrationMessage }, 503);
     return error ? reply({ error: error.message }, 500) : reply({ song: data });
   }
   return reply({ error: "Unknown song intro action." }, 400);

@@ -1,6 +1,7 @@
 "use client";
 
-import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useState } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Paperclip, Plus } from "lucide-react";
 
 type Category = "Software" | "Merch" | "Advertising";
 type FinanceRecord = {
@@ -9,12 +10,13 @@ type FinanceRecord = {
   quantity: number | null; status: string; payment_status: "unknown" | "unpaid" | "paid";
   actual_amount: number | null; paid_on: string | null; renewal_date: string | null;
   campaign_start: string | null; campaign_end: string | null; related_song_id: string | null;
+  receipt_paths?: string[];
   website: string; purchase_url: string; thumbnail_url: string; description: string; notes: string;
 };
 type Draft = Omit<FinanceRecord, "id">;
 const categories: (Category | "All")[] = ["All", "Software", "Merch", "Advertising"];
 const emptyDraft = (): Draft => ({ category: "Software", name: "", vendor: "", amount: null, amount_kind: "recurring_rate", frequency: "monthly", quantity: null, status: "active", payment_status: "unknown", actual_amount: null, paid_on: null, renewal_date: null, campaign_start: null, campaign_end: null, related_song_id: null, website: "", purchase_url: "", thumbnail_url: "", description: "", notes: "" });
-const cash = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
+const cash = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.ceil(value));
 const dateLabel = (date: string | null) => date ? new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
 const actual = (r: FinanceRecord) => r.payment_status === "paid" && r.paid_on && r.actual_amount !== null ? r.actual_amount : null;
 const categoryTone: Record<Category, string> = { Software: "text-sky-300 bg-sky-300/10", Merch: "text-amber-300 bg-amber-300/10", Advertising: "text-violet-300 bg-violet-300/10" };
@@ -31,6 +33,9 @@ export default function FinanceTab() {
   const [editor, setEditor] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [receiptBusyId, setReceiptBusyId] = useState("");
+  const [receiptViewer, setReceiptViewer] = useState<{ title: string; receipts: Array<{ path: string; url: string }> } | null>(null);
+  const receiptInputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const load = useCallback(async () => {
     setLoading(true); setLoadError("");
@@ -66,6 +71,29 @@ export default function FinanceTab() {
   const openNew = () => setEditor({ id: null, draft: emptyDraft() });
   const openEdit = (record: FinanceRecord) => { const { id, ...draft } = record; setEditor({ id, draft }); };
 
+  async function uploadReceipt(record: FinanceRecord, file?: File) {
+    if (!file) return;
+    setReceiptBusyId(record.id); setNotice("");
+    try {
+      const form = new FormData(); form.set("file", file);
+      const response = await fetch(`/api/admin/finance/${record.id}/receipts`, { method: "POST", body: form });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to upload the receipt.");
+      setRecords(rows => rows.map(row => row.id === record.id ? result.record : row));
+      setNotice(`Receipt added to ${record.name}.`);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to upload the receipt."); }
+    finally { setReceiptBusyId(""); const input = receiptInputs.current[record.id]; if (input) input.value = ""; }
+  }
+
+  async function showReceipts(record: FinanceRecord) {
+    try {
+      const response = await fetch(`/api/admin/finance/${record.id}/receipts`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to load receipts.");
+      setReceiptViewer({ title: record.name, receipts: result.receipts || [] });
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to load receipts."); }
+  }
+
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!editor) return;
     setSaving(true); setNotice("");
@@ -99,20 +127,19 @@ export default function FinanceTab() {
 
     <section aria-label="Financial overview">
       <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Financial overview</h3><div className="flex rounded-lg bg-white/[.05] p-1" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button key={v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
-      <div className="grid max-w-5xl gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label={`Recurring costs · ${recurringView}`} value={activeRecurringCount ? `${cash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} hint={activeRecurringCount ? `${activeRecurringCount} active subscriptions · commitments, not payments` : "Set subscriptions to Active to include them"} accent="pink" />
-        <Kpi label="Merch spending" value={cash(totals.merch)} hint={`${periodLabel} · verified payments`} onClick={() => setFilter("Merch")} accent="amber" />
-        <Kpi label="Advertising spending" value={cash(totals.advertising)} hint={`${periodLabel} · verified payments`} onClick={() => setFilter("Advertising")} accent="violet" />
-        <Kpi label="Total spent" value={cash(totals.total)} hint={`${periodLabel} · dated payments only`} onClick={() => setFilter("All")} accent="blue" />
+      <div className="grid w-full grid-cols-3 gap-2">
+        <Kpi label={`Recurring costs · ${recurringView}`} value={activeRecurringCount ? `${cash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} accent="pink" />
+        <Kpi label="Monthly cost" value={cash(totals.merch)} onClick={() => setFilter("Merch")} accent="amber" />
+        <Kpi label="Total spent" value={cash(totals.total)} onClick={() => setFilter("All")} accent="blue" />
       </div>
     </section>
 
-    {upcomingRenewals.length > 0 && <details className="rounded-xl border border-white/[.08] bg-[#111114] px-4 py-3"><summary className="cursor-pointer text-xs font-semibold text-white/75">Upcoming renewals <span className="ml-1 font-normal text-white/40">{upcomingRenewals.length}</span></summary><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{upcomingRenewals.map(r => <button key={r.id} onClick={() => openEdit(r)} className="flex items-center justify-between gap-3 rounded-lg bg-white/[.03] px-3 py-2 text-left text-xs hover:bg-white/[.06]"><span className="truncate">{r.vendor || r.name}</span><span className="shrink-0 text-white/50">{dateLabel(r.renewal_date)}</span></button>)}</div></details>}
-
     <section className="rounded-xl border border-white/[.08] bg-[#111114] p-4 sm:p-5" aria-label="Spending breakdown">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Spending breakdown</h3><p className="mt-1 text-xs text-white/45">Actual recorded payments · {periodLabel.toLowerCase()}</p></div><div className="flex gap-1 rounded-lg bg-white/[.04] p-1">{(["month", "year", "all"] as const).map(v => <button key={v} onClick={() => setPeriod(v)} className={`rounded-md px-2.5 py-1.5 text-xs ${period === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v === "month" ? "This Month" : v === "year" ? "This Year" : "All Time"}</button>)}</div></div>
-      {paidRecords.length ? <div className="space-y-3">{breakdown.map(({ category, value }) => <div key={category} className="grid grid-cols-[100px_1fr_auto] items-center gap-3 text-xs"><span className="text-white/65">{category === "Merch" ? "Merchandise" : category}</span><div className="h-2 overflow-hidden rounded-full bg-white/[.07]"><div className={`h-full rounded-full transition-[width] duration-300 ${category === "Software" ? "bg-sky-300" : category === "Merch" ? "bg-amber-300" : "bg-violet-300"}`} style={{ width: `${maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 2 : 0) : 0}%` }} /></div><span className="min-w-20 text-right font-medium tabular-nums">{cash(value)}</span></div>)}</div> : <div className="rounded-lg bg-white/[.025] px-4 py-5 text-sm text-white/55"><span className="font-medium text-white/75">No payment history for {periodLabel.toLowerCase()}.</span> Record a payment with its date to build an actual spending chart. Listed rates and planned costs are not treated as spending.</div>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Spend by category</h3><p className="mt-1 text-xs text-white/45">{periodLabel}</p></div><div className="flex gap-1 rounded-lg bg-white/[.04] p-1">{(["month", "year", "all"] as const).map(v => <button key={v} onClick={() => setPeriod(v)} className={`rounded-md px-2.5 py-1.5 text-xs ${period === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v === "month" ? "This Month" : v === "year" ? "This Year" : "All Time"}</button>)}</div></div>
+      <div role="img" aria-label={`Vertical bar chart of spending by category for ${periodLabel.toLowerCase()}`} className="grid h-60 grid-cols-3 gap-4 border-b border-white/[.08] px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = category === "Software" ? "#7dd3fc" : category === "Merch" ? "#fcd34d" : "#c4b5fd"; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; return <div key={category} className="flex min-w-0 flex-col items-center justify-end gap-2"><span className="text-xs font-semibold tabular-nums text-white/75 sm:text-sm">{cash(value)}</span><div className="relative h-40 w-full max-w-28 overflow-hidden rounded-t-lg bg-white/[.04]"><div className="absolute inset-x-0 bottom-0 rounded-t-lg transition-[height] duration-300" style={{ height: `${height}%`, backgroundColor: color, boxShadow: value ? `0 0 18px ${color}44` : undefined }}/></div><span className="pb-2 text-center text-xs font-semibold text-white/65 sm:text-sm">{category}</span></div>; })}</div>
     </section>
+
+    {upcomingRenewals.length > 0 && <details className="rounded-xl border border-white/[.08] bg-[#111114] px-4 py-3"><summary className="cursor-pointer text-xs font-semibold text-white/75">Upcoming renewals <span className="ml-1 font-normal text-white/40">{upcomingRenewals.length}</span></summary><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{upcomingRenewals.map(r => <button key={r.id} onClick={() => openEdit(r)} className="flex items-center justify-between gap-3 rounded-lg bg-white/[.03] px-3 py-2 text-left text-xs hover:bg-white/[.06]"><span className="truncate">{r.vendor || r.name}</span><span className="shrink-0 text-white/50">{dateLabel(r.renewal_date)}</span></button>)}</div></details>}
 
     <section aria-label="Expense tracker">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Expense tracker</h3><p className="mt-1 text-xs text-white/45">Search, review, and update your business costs.</p></div><button onClick={() => void load()} className="text-xs text-white/55 transition hover:text-white">Refresh</button></div>
@@ -122,15 +149,14 @@ export default function FinanceTab() {
       </div>
       {notice && <p role="status" className="mb-3 text-xs text-[#FD52AF]">{notice}</p>}
       {loadError ? <div role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[.06] p-4 text-sm text-rose-100">{loadError}<button className="ml-3 underline" onClick={() => void load()}>Try again</button></div> : loading ? <div className="rounded-xl border border-white/[.08] bg-[#111114] p-6 text-sm text-white/50">Loading expenses…</div> : filtered.length === 0 ? <div className="rounded-xl border border-white/[.08] bg-[#111114] p-6 text-sm text-white/50">{records.length ? "No expenses match your search." : "No expenses yet. Add one to start tracking."}</div> : <div className="overflow-hidden rounded-xl border border-white/[.08] bg-[#111114]">
-        <div className="hidden grid-cols-[minmax(180px,1.4fr)_110px_110px_130px_120px_100px] gap-3 border-b border-white/[.08] px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-white/40 md:grid"><span>Item / Vendor</span><span>Category</span><span>Cost</span><span>Frequency / Qty</span><span>Status</span><span>Date</span></div>
-        <div>{filtered.map(record => <button key={record.id} onClick={() => openEdit(record)} className="grid w-full grid-cols-1 gap-2 border-b border-white/[.06] px-4 py-3 text-left transition last:border-0 hover:bg-white/[.025] focus:outline-none focus-visible:bg-white/[.04] md:grid-cols-[minmax(180px,1.4fr)_110px_110px_130px_120px_100px] md:items-center md:gap-3">
-          <span className="flex min-w-0 items-center gap-2.5">{record.thumbnail_url && <img src={record.thumbnail_url} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover" loading="lazy" />}<span className="min-w-0"><span className="block truncate text-sm font-medium">{record.name}</span><span className="block truncate text-xs text-white/45">{record.vendor || "Vendor not set"}</span></span></span>
-          <span><span className="md:hidden mr-2 text-[10px] uppercase text-white/35">Category</span><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-medium ${categoryTone[record.category]}`}>{record.category}</span></span>
-          <span className="text-sm tabular-nums"><span className="md:hidden mr-2 text-[10px] uppercase text-white/35">Cost</span>{actual(record) !== null ? cash(actual(record)!) : record.amount !== null ? cash(record.amount) : "—"}<span className="ml-1 text-[10px] text-white/40">{actual(record) !== null ? "paid" : record.amount_kind === "budget" ? "budget" : record.amount_kind === "recurring_rate" ? "rate" : "estimate"}</span></span>
-          <span className="text-xs text-white/60"><span className="md:hidden mr-2 text-[10px] uppercase text-white/35">Frequency / Qty</span>{record.frequency === "monthly" ? "Monthly" : record.frequency === "annual" ? "Annual" : record.quantity !== null ? `Qty ${record.quantity}${record.quantity > 0 && record.amount !== null && record.category === "Merch" ? ` · ${cash(record.amount / record.quantity)}/ea` : ""}` : "One-time"}</span>
-          <span className={`text-xs capitalize ${statusTone[record.payment_status === "paid" ? "paid" : record.status] || "text-white/60"}`}><span className="md:hidden mr-2 text-[10px] uppercase text-white/35">Status</span>{record.payment_status === "paid" ? "Paid" : record.status.replaceAll("_", " ")}{record.payment_status !== "paid" && record.payment_status !== "unknown" ? ` · ${record.payment_status}` : ""}</span>
-          <span className="text-xs text-white/50"><span className="md:hidden mr-2 text-[10px] uppercase text-white/35">Date</span>{record.paid_on ? dateLabel(record.paid_on) : record.renewal_date ? `Renews ${dateLabel(record.renewal_date)}` : "—"}</span>
-        </button>)}</div>
+        <div>{filtered.map(record => <div key={record.id} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 border-b border-white/[.06] px-3 py-3 transition last:border-0 hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:gap-4 sm:px-5">
+          <button type="button" onClick={() => openEdit(record)} className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]">
+          <span className="flex min-w-0 items-center gap-2.5">{record.thumbnail_url && <img src={record.thumbnail_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" loading="lazy" />}<span className="min-w-0"><span className="block truncate text-sm font-semibold">{record.name}</span><span className="block truncate text-xs text-white/45">{record.vendor || "Vendor not set"}</span></span></span>
+          </button>
+          <span className={`inline-flex justify-self-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${categoryTone[record.category]}`}>{record.category}</span>
+          <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{actual(record) !== null ? cash(actual(record)!) : record.amount !== null ? cash(record.amount) : "—"}</span>
+          <span className="flex items-center gap-1"><input ref={node => { receiptInputs.current[record.id] = node; }} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" aria-label={`Choose receipt for ${record.name}`} onChange={event => void uploadReceipt(record, event.currentTarget.files?.[0])}/>{Boolean(record.receipt_paths?.length) && <button type="button" title="View receipts" aria-label={`View ${record.receipt_paths?.length} receipts for ${record.name}`} onClick={() => void showReceipts(record)} className="relative grid h-8 w-8 place-items-center rounded-lg text-white/55 hover:bg-white/[.08] hover:text-white"><Paperclip size={15}/><span className="absolute -right-0.5 -top-0.5 text-[9px] font-bold text-[#ff9dcd]">{record.receipt_paths?.length}</span></button>}<button type="button" title="Add receipt" aria-label={`Add receipt to ${record.name}`} disabled={receiptBusyId === record.id} onClick={() => receiptInputs.current[record.id]?.click()} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-[#ff9dcd] transition hover:border-[#FD52AF]/50 hover:bg-[#FD52AF]/10 disabled:opacity-40"><Plus size={16}/></button></span>
+        </div>)}</div>
       </div>}
       <p className="mt-2 text-[11px] text-white/35">Only payments with a recorded amount and date count toward actual spending.</p>
     </section>
@@ -160,6 +186,7 @@ export default function FinanceTab() {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><div>{editor.id && <button type="button" disabled={saving} onClick={() => void remove()} className="text-xs text-rose-300 hover:text-rose-200 disabled:opacity-50">Delete expense</button>}</div><div className="flex gap-2"><button type="button" disabled={saving} onClick={() => setEditor(null)} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/70 hover:bg-white/5">Cancel</button><button disabled={saving} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-semibold text-black hover:bg-[#ff77c0] disabled:opacity-50">{saving ? "Saving…" : "Save expense"}</button></div></div>
       </form>
     </div>}
+    {receiptViewer && <div className="fixed inset-0 z-[120] grid place-items-center bg-black/75 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setReceiptViewer(null); }}><section role="dialog" aria-modal="true" aria-label={`Receipts for ${receiptViewer.title}`} className="w-full max-w-lg rounded-2xl border border-[#FD52AF]/30 bg-[#141417] p-5 shadow-2xl"><div className="mb-4 flex items-center"><h3 className="mr-auto truncate font-semibold text-white">Receipts · {receiptViewer.title}</h3><button type="button" aria-label="Close receipts" onClick={() => setReceiptViewer(null)} className="rounded-lg px-2 py-1 text-xl text-white/55 hover:bg-white/10">×</button></div>{receiptViewer.receipts.length ? <ul className="space-y-2">{receiptViewer.receipts.map((receipt, index) => <li key={receipt.path}><a href={receipt.url} target="_blank" rel="noreferrer" className="block rounded-lg border border-white/10 px-3 py-3 text-sm text-[#ff9dcd] hover:border-[#FD52AF]/40 hover:bg-white/[.04]">Receipt {index + 1} · {receipt.path.split("/").at(-1)}</a></li>)}</ul> : <p className="text-sm text-white/50">No receipts attached.</p>}</section></div>}
   </section>;
 }
 
@@ -168,10 +195,10 @@ function statusOptions(category: Category): [string, string][] {
   if (category === "Merch") return [["active", "Idea"], ["planned", "Planned"], ["ordered", "Ordered"], ["received", "Received"], ["cancelled", "Cancelled"]];
   return [["planned", "Planned"], ["running", "Running"], ["completed", "Completed"], ["cancelled", "Cancelled"]];
 }
-function Kpi({ label, value, hint, accent, onClick }: { label: string; value: string; hint: string; accent: string; onClick?: () => void }) {
+function Kpi({ label, value, accent, onClick }: { label: string; value: string; accent: string; onClick?: () => void }) {
   const tone: Record<string, string> = { pink: "border-pink-400/25 bg-pink-400/[.06] text-pink-300", amber: "border-amber-300/25 bg-amber-300/[.06] text-amber-200", violet: "border-violet-300/25 bg-violet-300/[.06] text-violet-200", blue: "border-sky-300/25 bg-sky-300/[.06] text-sky-200" };
-  const content = <><p className="text-[11px] text-white/55">{label}</p><p className={`mt-1.5 truncate text-lg font-semibold tracking-tight tabular-nums ${tone[accent]?.split(" ").at(-1) || "text-white"}`}>{value}</p><p className="mt-1 text-[10px] leading-4 text-white/40">{hint}</p></>;
-  return onClick ? <button onClick={onClick} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</button> : <div className={`min-w-0 rounded-xl border p-3 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</div>;
+  const content = <><p className="truncate text-[11px] text-white/55 sm:text-xs">{label}</p><p className={`mt-1.5 truncate text-lg font-semibold tracking-tight tabular-nums sm:text-xl ${tone[accent]?.split(" ").at(-1) || "text-white"}`}>{value}</p></>;
+  return onClick ? <button onClick={onClick} className={`min-w-0 rounded-xl border p-2.5 text-left transition hover:brightness-125 sm:p-3 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</button> : <div className={`min-w-0 rounded-xl border p-2.5 sm:p-3 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</div>;
 }
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   const style = "mt-1 w-full rounded-lg border border-white/10 bg-[#0c0c0f] px-3 py-2 text-sm text-white outline-none focus:border-[#FD52AF]/60";

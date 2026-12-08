@@ -20,6 +20,7 @@ function PracticeLyricsEditor({ value, onChange, title }: { value: string; onCha
   return <textarea ref={textareaRef} aria-label={`Lyrics and practice notes for ${title}`} value={value} onChange={event => onChange(event.target.value)} placeholder="Lyrics load automatically when available. Add practice notes here…" rows={1} className="mt-2 min-h-48 w-full resize-none overflow-hidden rounded-lg border border-white/10 bg-black/20 p-3 text-sm leading-6 text-white placeholder:text-white/25" />;
 }
 const catalogInfo: SongInfo[] = [
+  { title: "A LITTLE SOUL", key: "A#", capo: "3", shape: "G" },
   { title: "ALMOST HUMAN", key: "A#", capo: "3", shape: "G" }, { title: "ALMOST HUMAN (ACOUSTIC)", key: "A#", capo: "3", shape: "G" },
   { title: "ALONE", key: "E", capo: "3", shape: "C" }, { title: "ALONE (ACOUSTIC)", key: "E", capo: "3", shape: "C" },
   { title: "ALWAYS ON MY MIND", key: "D#", capo: "3", shape: "C" }, { title: "ALWAYS ON MY MIND (ACOUSTIC)", key: "D#", capo: "3", shape: "C" }, { title: "ALWAYS ON MY MIND (REMIX)", key: "B", capo: "0", shape: "B" },
@@ -34,6 +35,8 @@ const catalogInfo: SongInfo[] = [
   { title: "EMO GIRL", key: "C", capo: "0", shape: "C" }, { title: "FEELING THIS", key: "C#", capo: "0", shape: "C" },
   { title: "GAME BOY HEART (ゲームボーイの心)", key: "", capo: "", shape: "" },
   { title: "HAPPY MEAL", key: "A#", capo: "3", shape: "G" }, { title: "HAPPY MEAL (ACOUSTIC)", key: "A#", capo: "3", shape: "G" },
+  { title: "IN YOUR DREAMS", key: "C#", capo: "", shape: "" },
+  { title: "PLAY HOUSE", key: "F# Major", capo: "6", shape: "C" },
   { title: "HOLY", key: "F", capo: "4", shape: "C" }, { title: "HOME", key: "D", capo: "2", shape: "C" }, { title: "HOME (ACOUSTIC)", key: "D", capo: "2", shape: "C" },
   { title: "HOUSE PARTY", key: "A", capo: "2", shape: "G" }, { title: "HOUSE PARTY (ACOUSTIC)", key: "A", capo: "2", shape: "G" },
   { title: "HOW TO LOVE", key: "B", capo: "4", shape: "G" },
@@ -50,6 +53,7 @@ const catalogInfo: SongInfo[] = [
   { title: "SUGAR, WE'RE GOING DOWN", key: "C", capo: "0", shape: "C" }, { title: "SUGAR, WE'RE GOING DOWN (REMIX)", key: "", capo: "", shape: "" }, { title: "SUPERSTAR", key: "D#", capo: "3", shape: "C" }, { title: "SUPERSTAR (ACOUSTIC)", key: "D#", capo: "3", shape: "C" },
   { title: "THE AFTER PARTY", key: "", capo: "", shape: "" }, { title: "THREE CHEERS FOR FIVE YEARS", key: "B", capo: "0", shape: "B" }, { title: "TIENES UN AMIGO", key: "E", capo: "0", shape: "E" }, { title: "TIDE IN", key: "D#", capo: "3", shape: "C" },
   { title: "WE’RE JUST FRIENDS", key: "C", capo: "0", shape: "C" }, { title: "WE’RE JUST FRIENDS (ACOUSTIC)", key: "C", capo: "0", shape: "C" }, { title: "WE’RE JUST FRIENDS (DMVRCO Remix)", key: "C", capo: "", shape: "" }, { title: "WE’RE JUST FRIENDS (MICKEY JAS REMIX)", key: "C", capo: "", shape: "" },
+  { title: "WOW NO COW", key: "G minor", capo: "", shape: "" },
   { title: "WHAT'S MY AGE AGAIN", key: "F#", capo: "5", shape: "C" }, { title: "WHO TAUGHT YOU TO LOVE?", key: "D#", capo: "3", shape: "C" },
   { title: "YOU FEEL IT", key: "A#", capo: "3", shape: "G" }, { title: "YOU FEEL IT (ACOUSTIC)", key: "A#", capo: "3", shape: "G" },
 ];

@@ -36,7 +36,7 @@ export default function SongIntrosPage() {
         setRows(nextRows); setReviews(data.needsReview || []);
         setDrafts(Object.fromEntries(nextRows.map(row => [row.id, { oneLiner: row.live_one_liner || "", fullIntro: row.live_intro || "" }])));
         const changed = importResult.updatedRecords || 0;
-        setNotice(changed ? `Filled ${importResult.updatedOneLiners || 0} one-liners and ${importResult.updatedFullIntros || 0} full intros across ${changed} catalog ${changed === 1 ? "record" : "records"}. Existing text was left as-is.` : "Catalog intro fields are up to date. Existing text was left as-is.");
+        setNotice(changed ? `Filled ${importResult.updatedOneLiners || 0} one-liners and ${importResult.updatedFullIntros || 0} full intros across ${changed} catalog ${changed === 1 ? "record" : "records"}. Existing text was left as-is.` : data.schemaMissing ? data.schemaMessage : "Catalog intro fields are up to date. Existing text was left as-is.");
         if (importResult.failures?.length) setError(importResult.failures.join(" · "));
       } catch (reason) { if (current) setError(reason instanceof Error ? reason.message : "Song intros could not be loaded."); }
       finally { if (current) setBusy(false); }
