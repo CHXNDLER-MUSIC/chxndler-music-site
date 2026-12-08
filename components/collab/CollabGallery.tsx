@@ -356,7 +356,7 @@ function CollabGalleryContent({
   return (
     <main className="collab-page">
       {warpActive && <video autoPlay muted playsInline aria-hidden="true" className="pointer-events-none fixed inset-0 z-[10000] h-full w-full object-cover"><source src="/skies/lightspeed.mp4" type="video/mp4" /></video>}
-      <header className="collab-heading">
+      <header className={`collab-heading${showSwitchArtist ? " has-switch" : ""}`}>
         <button type="button" className="collab-wordmark" onClick={() => void returnHome()} disabled={returningHome}>{returningHome ? "PREPARING WARP" : "THE HEARTVERSE"}</button>
         {showSwitchArtist && <button type="button" onClick={async () => { await fetch("/api/collab/logout", { method: "POST" }); window.location.assign("/collab"); }} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold tracking-normal text-white/65 transition hover:border-[#FD52AF]/50 hover:text-white">Switch artist</button>}
       </header>
@@ -514,12 +514,12 @@ function CollabGalleryContent({
 
       <style jsx>{`
         .collab-page{min-height:100vh;overflow-x:clip;background:#08080b;color:#fff;padding:clamp(1rem,3vw,3rem);}
-        .collab-heading{display:flex;justify-content:center;align-items:center;margin:0 auto 1.1rem;max-width:1600px;color:#ff3ea5;font-size:.7rem;font-weight:800;letter-spacing:.28em}
+        .collab-heading{position:relative;display:flex;justify-content:center;align-items:center;margin:0 auto 1.1rem;max-width:1600px;color:#ff3ea5;font-size:.7rem;font-weight:800;letter-spacing:.28em}
         .collab-extra-cta{max-width:1600px;margin:2.5rem auto 0;display:flex;justify-content:center}
         .collab-extra-cta a,.collab-extra-cta button{display:inline-flex;align-items:center;gap:.4rem;border:0;border-radius:0;padding:.3rem;background:transparent;color:#ff77bb;text-decoration:none;font-size:.82rem;font-weight:600;letter-spacing:.025em;text-transform:none;transition:color .2s,transform .2s;box-shadow:none;cursor:pointer}
         .collab-extra-cta a:hover,.collab-extra-cta button:hover{color:#fff;background:transparent;border-color:transparent;transform:translateX(2px);box-shadow:none}
         .collab-extra-cta a:focus-visible,.collab-extra-cta button:focus-visible{outline:2px solid #ff3ea5;outline-offset:3px}
-        .collab-wordmark{border:0;background:transparent;padding:0;color:#ff3ea5;text-decoration:none;font:inherit;font-size:1rem;letter-spacing:.18em;cursor:pointer}.collab-wordmark:disabled{cursor:wait;opacity:.75}
+        .collab-wordmark{border:0;background:transparent;padding:0;color:#ff3ea5;text-decoration:none;font:inherit;font-size:1rem;letter-spacing:.18em;cursor:pointer}.collab-wordmark:disabled{cursor:wait;opacity:.75}.collab-heading>button:not(.collab-wordmark){position:absolute;right:0}
         .collab-category-tabs{display:flex;gap:.5rem;max-width:900px;margin:0 auto 1rem;padding:.25rem;border:1px solid rgba(255,255,255,.09);border-radius:999px;background:rgba(255,255,255,.035)}
         .collab-category-tabs button{flex:1;border:0;border-radius:999px;background:transparent;color:rgba(255,255,255,.58);padding:.8rem;font-size:.7rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
         .collab-category-tabs button[aria-selected="true"]{background:rgba(255,62,165,.14);color:#ff62b0;box-shadow:inset 0 0 0 1px rgba(255,62,165,.38)}
@@ -566,6 +566,11 @@ function CollabGalleryContent({
         .collab-mini-player input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-4.5px;border:2px solid #ffb3d7;border-radius:50%;background:#ff3ea5}
         .collab-mini-player input::-moz-range-track{height:5px;border-radius:999px;background:transparent}
         .collab-mini-player input::-moz-range-thumb{width:12px;height:12px;border:2px solid #ffb3d7;border-radius:50%;background:#ff3ea5}
+        .collab-mini-player{width:100%;box-sizing:border-box;padding:0 .5rem;gap:.5rem}
+        .collab-mini-player>span:not(.collab-mini-seek){flex:0 0 auto;white-space:nowrap}
+        .collab-mini-seek>span{left:7px;right:7px;height:5px;background:#34343a}
+        .collab-mini-seek input::-webkit-slider-thumb{background:#ff3ea5;border-color:#ffb3d7}
+        .collab-mini-seek input::-moz-range-thumb{background:#ff3ea5;border-color:#ffb3d7}
         .collab-cover{position:relative;display:block;width:100%;margin:0;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:3px;overflow:hidden;background:#121216;cursor:pointer;text-align:left}
         .collab-release-date{position:absolute;right:.6rem;bottom:.6rem;padding:.3rem .5rem;border:1px solid #69e0c0;border-radius:999px;background:#69e0c0;color:#111116;font-size:.56rem;font-weight:800;letter-spacing:.025em;text-transform:uppercase;backdrop-filter:blur(6px)}
         .collab-release-date[data-release-status="released"]{border-color:rgba(105,224,192,.48);color:#69e0c0}
@@ -590,8 +595,8 @@ function CollabGalleryContent({
         .collab-modal-scrim{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(16,16,20,.46),rgba(16,16,20,.78) 45%,rgba(16,16,20,.9))}
         @media(min-width:700px){.collab-tabs button{font-size:1.35rem}}
         @media(min-width:760px){.collab-video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-        @media(max-width:520px){.collab-tabs button{font-size:1rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}}
-        @media(max-width:600px){.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.6rem 0}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{margin-top:.75rem}.collab-extra-cta{margin-top:2rem}}
+        @media(max-width:520px){.collab-tabs button{font-size:1rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}.collab-heading.has-switch{margin-bottom:2.8rem}.collab-heading>button:not(.collab-wordmark){top:calc(100% + .35rem);right:0}}
+        @media(max-width:600px){.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.6rem 0}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{margin-top:.65rem}.collab-release-tabs{margin-bottom:2.1rem}.collab-extra-cta{margin-top:2rem}}
         @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}}
       `}</style>
     </main>

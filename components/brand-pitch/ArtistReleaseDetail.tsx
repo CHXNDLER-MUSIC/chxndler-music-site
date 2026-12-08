@@ -253,7 +253,8 @@ export default function ArtistReleaseDetail({
       {/* Cover + title / player / streaming links */}
       <div className={`grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center ${listeningRoom ? "listening-hero" : ""}`}>
         {/* Invitation and listening-room covers open a larger artwork view. */}
-        {onlyAvailableTabs || listeningRoom ? <button
+        {onlyAvailableTabs || listeningRoom ? <div className="mx-auto w-full max-w-[20.5rem]">
+          <button
           type="button"
           onClick={() => { playClick(); setCoverViewerOpen(true); }}
           onMouseEnter={playHover}
@@ -264,7 +265,12 @@ export default function ArtistReleaseDetail({
         >
           <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" />
           <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
-        </button> : <button
+          </button>
+          {listeningRoom && showStreamingLinks && <nav className="mt-4 flex justify-center gap-3" aria-label="Listen on streaming services">
+            <a href={release.spotifyUrl || CHXNDLER_SPOTIFY_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-spotify" aria-label="Listen on Spotify" title="Spotify"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M6.2 9.2c4.3-1.2 8.6-.8 12 1.2M7.2 12.1c3.5-.9 6.8-.5 9.6 1M8.1 14.8c2.5-.6 4.9-.3 7 .7" fill="none" stroke="#09090c" strokeWidth="1.5" strokeLinecap="round"/></svg></a>
+            <a href={release.appleMusicUrl || CHXNDLER_APPLE_MUSIC_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-apple" aria-label="Listen on Apple Music" title="Apple Music"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><path d="M19 3v12.2a3.8 3.8 0 1 1-2-3.35V7.1l-7 1.55v9.05a3.8 3.8 0 1 1-2-3.35V6.95L19 3Z"/></svg></a>
+          </nav>}
+        </div> : <button
           type="button"
           disabled={!audioSrc}
           onClick={() => {
@@ -491,11 +497,6 @@ export default function ArtistReleaseDetail({
               {meaningOpen && <p className="mt-[0.75rem] max-w-prose whitespace-pre-line text-[0.9375rem] leading-relaxed text-white/80">{meaning}</p>}
             </section>
           )}
-          {detailTab === "lyrics" && listeningRoom && showStreamingLinks && <div className="mt-5 flex justify-center gap-3" aria-label="Listen on streaming services">
-            <a href={release.spotifyUrl || CHXNDLER_SPOTIFY_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-spotify" aria-label="Listen on Spotify" title="Spotify"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M6.2 9.2c4.3-1.2 8.6-.8 12 1.2M7.2 12.1c3.5-.9 6.8-.5 9.6 1M8.1 14.8c2.5-.6 4.9-.3 7 .7" fill="none" stroke="#09090c" strokeWidth="1.5" strokeLinecap="round"/></svg></a>
-            <a href={release.appleMusicUrl || CHXNDLER_APPLE_MUSIC_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-apple" aria-label="Listen on Apple Music" title="Apple Music"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><path d="M19 3v12.2a3.8 3.8 0 1 1-2-3.35V7.1l-7 1.55v9.05a3.8 3.8 0 1 1-2-3.35V6.95L19 3Z"/></svg></a>
-          </div>}
-
           {detailTab === "collectible" && release.cardArt && (
             <section aria-label="Collectible card" className="min-w-0">
               <SectionLabel>Collectible Card</SectionLabel>
@@ -538,7 +539,7 @@ export default function ArtistReleaseDetail({
           .listening-collab{width:100%;max-width:40rem;margin:.2rem 0 0}
           .listening-note{text-align:center}
           .listening-instrumental{margin:0 auto}
-          .listening-tabs{margin-top:.5rem}
+          .listening-tabs{margin-top:.25rem}
         }
         @media(max-width:420px){.listening-artwork{width:min(74vw,16rem)}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
         .lyrics-scroll {
