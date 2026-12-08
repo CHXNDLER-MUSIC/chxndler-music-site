@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Clapperboard, FileStack, Link2, ListMusic, UserRound, Cloud } from "lucide-react";
 import Link from "next/link";
 import { songCoverPath } from "@/lib/songCover";
@@ -335,7 +336,7 @@ export default function SongTracker() {
       })}
     </div>}
 
-    {songInfo && <div className="fixed inset-0 z-[100] grid place-items-center bg-black/80 p-2 sm:p-5" onClick={() => setSongInfo(null)}><section role="dialog" aria-modal="true" aria-label={`${songInfo.title} full song workspace`} onClick={event => event.stopPropagation()} className="flex h-[96vh] w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#09090c] text-white shadow-2xl"><header className="flex shrink-0 items-center border-b border-white/10 bg-[#111116] px-4 py-2"><h2 className="min-w-0 flex-1 truncate text-sm font-bold">{songInfo.title} · Song Workspace</h2></header><div className="min-h-0 flex-1 overflow-auto"><SongWorkspace id={songInfo.id} embedded onBack={() => setSongInfo(null)} /></div></section></div>}
+    {songInfo && typeof document !== "undefined" && createPortal(<div className="fixed inset-0 z-[900] grid place-items-center bg-black/80 p-3 backdrop-blur-sm sm:p-6" onClick={() => setSongInfo(null)}><section role="dialog" aria-modal="true" aria-label={`${songInfo.title} full song workspace`} onClick={event => event.stopPropagation()} className="flex h-[95vh] max-h-[95vh] w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#09090c] text-white shadow-2xl"><header className="flex shrink-0 items-center border-b border-white/10 bg-[#111116] px-4 py-2"><h2 className="min-w-0 flex-1 truncate text-sm font-bold">{songInfo.title} · Song Workspace</h2></header><div className="min-h-0 flex-1 overflow-auto"><SongWorkspace id={songInfo.id} embedded onBack={() => setSongInfo(null)} /></div></section></div>, document.body)}
 
     <style jsx>{`
       .song-portfolio button,.song-portfolio a,.song-portfolio select,.song-portfolio input{ -webkit-tap-highlight-color:transparent }

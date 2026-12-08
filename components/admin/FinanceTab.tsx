@@ -99,7 +99,7 @@ export default function FinanceTab() {
 
     <section aria-label="Financial overview">
       <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Financial overview</h3><div className="flex rounded-lg bg-white/[.05] p-1" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button key={v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid max-w-5xl gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label={`Recurring costs · ${recurringView}`} value={activeRecurringCount ? `${cash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} hint={activeRecurringCount ? `${activeRecurringCount} active subscriptions · commitments, not payments` : "Set subscriptions to Active to include them"} accent="pink" />
         <Kpi label="Merch spending" value={cash(totals.merch)} hint={`${periodLabel} · verified payments`} onClick={() => setFilter("Merch")} accent="amber" />
         <Kpi label="Advertising spending" value={cash(totals.advertising)} hint={`${periodLabel} · verified payments`} onClick={() => setFilter("Advertising")} accent="violet" />
@@ -169,8 +169,9 @@ function statusOptions(category: Category): [string, string][] {
   return [["planned", "Planned"], ["running", "Running"], ["completed", "Completed"], ["cancelled", "Cancelled"]];
 }
 function Kpi({ label, value, hint, accent, onClick }: { label: string; value: string; hint: string; accent: string; onClick?: () => void }) {
-  const content = <><p className="text-xs text-white/50">{label}</p><p className={`mt-2 text-xl font-semibold tracking-tight tabular-nums ${accent === "pink" ? "text-[#FD52AF]" : "text-white"}`}>{value}</p><p className="mt-1 text-[10px] leading-4 text-white/40">{hint}</p></>;
-  return onClick ? <button onClick={onClick} className="rounded-xl border border-white/[.08] bg-[#111114] p-4 text-left transition hover:border-white/15 hover:bg-white/[.04]">{content}</button> : <div className="rounded-xl border border-white/[.08] bg-[#111114] p-4">{content}</div>;
+  const tone: Record<string, string> = { pink: "border-pink-400/25 bg-pink-400/[.06] text-pink-300", amber: "border-amber-300/25 bg-amber-300/[.06] text-amber-200", violet: "border-violet-300/25 bg-violet-300/[.06] text-violet-200", blue: "border-sky-300/25 bg-sky-300/[.06] text-sky-200" };
+  const content = <><p className="text-[11px] text-white/55">{label}</p><p className={`mt-1.5 truncate text-lg font-semibold tracking-tight tabular-nums ${tone[accent]?.split(" ").at(-1) || "text-white"}`}>{value}</p><p className="mt-1 text-[10px] leading-4 text-white/40">{hint}</p></>;
+  return onClick ? <button onClick={onClick} className={`min-w-0 rounded-xl border p-3 text-left transition hover:brightness-125 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</button> : <div className={`min-w-0 rounded-xl border p-3 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</div>;
 }
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   const style = "mt-1 w-full rounded-lg border border-white/10 bg-[#0c0c0f] px-3 py-2 text-sm text-white outline-none focus:border-[#FD52AF]/60";

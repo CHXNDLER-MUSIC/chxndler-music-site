@@ -247,6 +247,9 @@ export default function ArtistReleaseDetail({
 
   return (
     <div ref={rootRef} className={`${onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : ""} ${listeningRoom ? "listening-room" : ""}`}>
+      {onlyAvailableTabs && detailTabs.length > 0 && <nav role="tablist" aria-label="Song details" className="mx-auto mb-5 grid w-full gap-1 rounded-full border border-white/10 bg-black/55 p-1" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
+        {detailTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { playClick(); setDetailTab(current => current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: PINK, background: "rgba(255,62,165,.14)", boxShadow: `inset 0 0 0 1px ${PINK}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>)}
+      </nav>}
       {/* Cover + title / player / streaming links */}
       <div className={`grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center ${listeningRoom ? "listening-hero" : ""}`}>
         {/* Invitation and listening-room covers open a larger artwork view. */}
@@ -323,11 +326,7 @@ export default function ArtistReleaseDetail({
               disabled={!instrumentalSrcOverride}
               title={!instrumentalSrcOverride ? "No instrumental audio file was found for this track." : undefined}
               aria-pressed={isInstrumental}
-              onClick={() => {
-                const nextIsInstrumental = !isInstrumental;
-                setIsInstrumental(nextIsInstrumental);
-                play(id, nextIsInstrumental ? instrumentalSrcOverride || mainAudioSrc : mainAudioSrc, nowPlaying);
-              }}
+              onClick={() => isInstrumental ? selectAudioVersion(false) : selectInstrumental()}
               onMouseEnter={playHover}
               className={`inline-flex min-h-[2.5rem] items-center justify-center rounded-full border px-[1rem] py-[0.55rem] text-[0.6875rem] font-extrabold uppercase tracking-[0.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[0.15rem] disabled:cursor-not-allowed disabled:opacity-40 ${isInstrumental ? "border-[#ff3ea5] bg-[#ff3ea5] text-black" : "border-white/20 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white"}`}
               style={{ outlineColor: PINK }}
@@ -431,7 +430,7 @@ export default function ArtistReleaseDetail({
         <img src={displayCover} alt={`${release.title} cover artwork`} className="mx-auto max-h-[75vh] w-full rounded-lg object-contain" />
       </MediaViewerModal>
 
-      {(onlyAvailableTabs || listeningRoom)&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className={`mx-auto mt-6 grid w-full gap-1 rounded-full border border-white/10 bg-black/55 p-1 ${listeningRoom ? "listening-tabs" : "max-w-[640px]"}`} style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
+      {listeningRoom&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mx-auto mt-6 grid w-full gap-1 rounded-full border border-white/10 bg-black/55 p-1 listening-tabs" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
         {detailTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { playClick(); setDetailTab(current => listeningRoom ? key : current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: PINK, background: "rgba(255,62,165,.14)", boxShadow: `inset 0 0 0 1px ${PINK}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>)}
       </nav>}
 

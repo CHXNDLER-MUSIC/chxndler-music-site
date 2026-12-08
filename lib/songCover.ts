@@ -5,6 +5,11 @@ import { getSongBySlug } from "@/lib/songs-consolidated";
 // apostrophe (and lowercase "mickey jas") in the songs table, so the title
 // convention misses them on case-sensitive hosts.
 const COVER_OVERRIDES: Record<string, string> = {
+  "chucks-on": "/covers/CHUCKS ON.webp",
+  "dont-eat-the-homies": "/covers/DON'T EAT THE HOMIES.webp",
+  "love-at-first-swipe": "/covers/LOVE AT FIRST SWIPE.webp",
+  "three-cheers-for-five-years": "/covers/THREE CHEERS FOR FIVE YEARS.webp",
+  "wow-no-cow": "/covers/WOW NO COW.webp",
   "am-i-pretty-when-i-cry": "/covers/AM I PRETTY WHEN I CRY.webp",
   "am-i-pretty-when-i-cry-acoustic": "/covers/AM I PRETTY WHEN I CRY_ (ACOUSTIC).webp",
   "were-just-friends-acoustic": "/covers/WE'RE JUST FRIENDS (Acoustic).webp",

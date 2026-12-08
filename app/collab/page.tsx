@@ -47,7 +47,6 @@ function rawString(value: unknown): string {
 }
 
 const NON_RELEASE_TITLES = ["welcome to the heartverse", "you are home", "space music", "welcome back"];
-const RELEASED_SONG_SLUGS = new Set(["almost-human", "my-mom-thinks-im-famous"]);
 const COLLAB_CATALOG_TITLES = new Set(["IN YOUR DREAMS", "A LITTLE SOUL", "SANTA'S IN MANHATTAN"]);
 const normalizeTitle = (title: string) => title.trim().replace(/[‘’ʼ`]/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 
@@ -134,8 +133,7 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
       .map((row) => {
         const slug = String(row.slug);
         const title = String(row.title);
-        const baseSlug = slug.replace(/-acoustic$/i, "");
-        const released = row.is_released === true || row.audio_status === "Released" || RELEASED_SONG_SLUGS.has(baseSlug);
+        const released = row.is_released === true || row.audio_status === "Released";
         const musicVideoUrl = rawString(row.youtube_music_video_url) || projectVideos.get(String(row.id)) || catalogVideos.get(normalizeTitle(title)) || "";
         const hasVideo = !!musicVideoUrl;
         const savedOpportunities = Array.isArray(row.collaboration_opportunities) ? row.collaboration_opportunities : (Array.isArray(row.collab_interests) ? row.collab_interests.map((value: string) => /video/i.test(value) ? "video" : /remix/i.test(value) ? "remix" : /feature|vocal/i.test(value) ? "feature" : "").filter(Boolean) : []);

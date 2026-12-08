@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { playlistOutreachTemplates } from "@/lib/playlistOutreachTemplates";
+import { supabaseBrowser } from "@/lib/supabase-browser";
 
 type Template = { id: string; name: string; channel: string; subject?: string; previewText?: string; body: string };
 
@@ -63,6 +64,7 @@ const samples: Record<string, string> = {
   recipient_first_name: "Alex", recipient_display_name: "Alex Rivera", song_title: "OCEAN GIRL", playlist_name: "Late Night Indie", playlist_names: "Late Night Indie", personalized_pitch: "I came across your Late Night Indie playlist and thought OCEAN GIRL could be a fit for its late-night alternative pop sound.", release_date_clause: " on August 8.", private_invitation_url: "https://chxndler.world/playlist-invite/sample-preview", match_reason: "Its intimate, atmospheric feel could sit naturally alongside the songs you feature.",
 };
 const inputClass = "w-full rounded-lg border border-white/10 bg-[#101014] px-3 py-2 text-sm text-white";
+type SetlistSong = { id: string; title: string; musical_key: string | null; bpm: number | null; capo_fret: number | null; chord_shape: string | null };
 
 export default function OutreachTemplatesTab() {
   const [selectedId, setSelectedId] = useState(templates[0].id);
@@ -75,7 +77,16 @@ export default function OutreachTemplatesTab() {
   const [testEmail, setTestEmail] = useState("alien@chxndler.world");
   const [sendingTest, setSendingTest] = useState(false);
   const [testNotice, setTestNotice] = useState("");
+  const [catalogSongs, setCatalogSongs] = useState<SetlistSong[]>([]);
+  const [setlistIds, setSetlistIds] = useState<string[]>([]);
+  const [songSearch, setSongSearch] = useState("");
+  const [setlistCopied, setSetlistCopied] = useState(false);
+  const [songLoadError, setSongLoadError] = useState("");
   const template = templates.find(item => item.id === selectedId) || templates[0];
+  useEffect(() => { void supabaseBrowser.from("songs").select("id,title,musical_key,bpm,capo_fret,chord_shape").order("title").then(({ data, error }) => { if (error) setSongLoadError(error.message); else setCatalogSongs((data || []) as SetlistSong[]); }); }, []);
+  const selectedSongs = setlistIds.map(id => catalogSongs.find(song => song.id === id)).filter((song): song is SetlistSong => !!song);
+  const setlistText = selectedSongs.map((song, index) => `${index + 1}. ${song.title} · Key: ${song.musical_key || "—"} · BPM: ${song.bpm ?? "—"} · Capo: ${song.capo_fret ?? "—"} · Shape: ${song.chord_shape || "—"}`).join("\n");
+  const availableSongs = catalogSongs.filter(song => !setlistIds.includes(song.id) && song.title.toLowerCase().includes(songSearch.toLowerCase()));
   useEffect(() => { try { setTemplateOverrides(JSON.parse(localStorage.getItem("chxndler-outreach-template-edits") || "{}")); } catch { setTemplateOverrides({}); } }, []);
   useEffect(() => { const saved = templateOverrides[selectedId] || {}; setSubjectDraft(saved.subject ?? template.subject ?? ""); setBodyDraft(saved.body ?? template.body); setPreviewDraft(saved.previewText ?? template.previewText ?? ""); }, [selectedId, templateOverrides]);
   function editTemplate(field: "subject" | "previewText" | "body", value: string) {
@@ -107,7 +118,11 @@ export default function OutreachTemplatesTab() {
   }
   function resetSample() { setValues(samples); }
 
-  return <section className="grid gap-5 lg:grid-cols-[minmax(15rem,.7fr)_minmax(0,1.3fr)]">
+  return <div className="space-y-5"><section aria-label="Website setlist builder" className="rounded-xl border border-[#86efac]/20 bg-[#86efac]/[.04] p-4 sm:p-5">
+    <div className="flex flex-wrap items-center gap-3"><div className="mr-auto"><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#86efac]">Website</p><h2 className="mt-1 text-lg font-bold">Setlist builder</h2><p className="mt-1 text-xs text-white/45">Choose songs to build a setlist with each song’s key, BPM, capo, and chord shape.</p></div><button type="button" disabled={!selectedSongs.length} onClick={() => { void navigator.clipboard?.writeText(setlistText); setSetlistCopied(true); window.setTimeout(() => setSetlistCopied(false), 1600); }} className="rounded-lg bg-[#86efac] px-3 py-2 text-xs font-bold text-black disabled:opacity-40">{setlistCopied ? "Copied" : "Copy setlist"}</button></div>
+    {songLoadError && <p role="alert" className="mt-3 text-xs text-rose-300">Songs could not be loaded: {songLoadError}</p>}
+    <div className="mt-4 grid gap-4 md:grid-cols-2"><div><label className="block text-xs text-white/50">Add a song<input value={songSearch} onChange={event => setSongSearch(event.target.value)} placeholder="Search songs…" className={`${inputClass} mt-1`}/></label><div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-white/[.08]">{availableSongs.slice(0, 30).map(song => <button key={song.id} type="button" onClick={() => setSetlistIds(ids => [...ids, song.id])} className="flex w-full items-center justify-between border-b border-white/[.05] px-3 py-2 text-left text-sm text-white/75 last:border-0 hover:bg-white/[.05]"><span>{song.title}</span><span className="text-[#86efac]">＋</span></button>)}{!availableSongs.length && <p className="p-3 text-xs text-white/40">{songSearch ? "No matching songs." : "All songs are on the setlist."}</p>}</div></div><div className="space-y-2">{selectedSongs.length ? selectedSongs.map((song, index) => <div key={song.id} className="flex items-center gap-2 rounded-lg border border-white/[.08] bg-black/20 p-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{index + 1}. {song.title}</p><p className="mt-1 text-[.68rem] text-white/45">Key {song.musical_key || "—"} · {song.bpm ?? "—"} BPM · Capo {song.capo_fret ?? "—"} · Shape {song.chord_shape || "—"}</p></div><button type="button" aria-label={`Move ${song.title} up`} disabled={index === 0} onClick={() => setSetlistIds(ids => { const next = [...ids]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })} className="px-1 text-white/60 disabled:opacity-25">↑</button><button type="button" aria-label={`Remove ${song.title}`} onClick={() => setSetlistIds(ids => ids.filter(id => id !== song.id))} className="px-1 text-rose-200">×</button></div>) : <p className="rounded-lg border border-dashed border-white/10 p-5 text-center text-sm text-white/40">Add songs to start your setlist.</p>}</div></div>
+  </section><section className="grid gap-5 lg:grid-cols-[minmax(15rem,.7fr)_minmax(0,1.3fr)]">
     <div className="space-y-4">
       <label className="block text-xs font-semibold text-white/55">MESSAGE TEMPLATE
         <select value={selectedId} onChange={event => setSelectedId(event.target.value)} className={`${inputClass} mt-1`}>
@@ -130,5 +145,5 @@ export default function OutreachTemplatesTab() {
       {subject && <div className="mb-3 rounded-lg bg-white/[.04] px-3 py-2"><p className="text-[.62rem] uppercase tracking-wide text-white/35">Subject</p><p className="mt-1 text-sm font-semibold text-white/85">{subject}</p></div>}
       <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap break-words font-sans text-sm leading-6 text-white/75">{body}</pre>
     </div>
-  </section>;
+  </section></div>;
 }

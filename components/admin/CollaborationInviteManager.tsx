@@ -64,7 +64,7 @@ export default function CollaborationInviteManager() {
 
   return <details open className="group mb-6 rounded-2xl border border-[#ff3ea5]/20 bg-white/[.025] p-4 sm:p-6">
     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
-      <span><span className="block text-xs font-bold uppercase tracking-[.2em] text-[#ff3ea5]">Personal invitations</span><span className="mt-1 block text-xl font-bold">Invite a creative into The Heartverse</span></span>
+      <span><span className="block text-xs font-bold uppercase tracking-[.2em] text-[#ff3ea5]">Personal invitations</span><span className="mt-1 block text-xl font-bold">Invite a creative.</span></span>
       <span aria-hidden="true" className="shrink-0 text-lg text-[#ff80c4] transition-transform group-open:rotate-180">⌄</span>
     </summary>
     <form onSubmit={create} className="mt-4 grid gap-2 sm:grid-cols-2">
