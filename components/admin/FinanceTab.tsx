@@ -128,7 +128,7 @@ export default function FinanceTab() {
     <section aria-label="Financial overview">
       <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Financial overview</h3><div className="flex rounded-lg bg-white/[.05] p-1" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button key={v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
       <div className="grid w-full grid-cols-3 gap-2">
-        <Kpi label={`Recurring costs · ${recurringView}`} value={activeRecurringCount ? `${cash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} accent="pink" />
+        <Kpi label="Recurring costs" value={activeRecurringCount ? `${cash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} accent="pink" />
         <Kpi label="Monthly cost" value={cash(totals.merch)} onClick={() => setFilter("Merch")} accent="amber" />
         <Kpi label="Total spent" value={cash(totals.total)} onClick={() => setFilter("All")} accent="blue" />
       </div>

@@ -41,6 +41,7 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [songFilter, setSongFilter] = useState("");
+  const [songFilterOpen, setSongFilterOpen] = useState(false);
   const [selected, setSelected] = useState<Row | null>(null);
   const [draft, setDraft] = useState<Row>({});
   const [invite, setInvite] = useState("");
@@ -367,7 +368,6 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
 
     <div className="mb-3 flex flex-wrap gap-2">
       <input value={query} onChange={event => setQuery(event.target.value)} aria-label="Search outreach targets" placeholder="Search playlist, curator, song…" className={`${input} min-w-52 flex-1`}/>
-      {!songId && <select value={songFilter} onChange={event => setSongFilter(event.target.value)} aria-label="Filter by song" className={`${input} sm:max-w-56`}><option value="">All songs</option>{data.songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select>}
       <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Filter by status" className={`${input} sm:max-w-48`}><option>All statuses</option>{statuses.map(status => <option key={status}>{status}</option>)}</select>
     </div>
 
@@ -376,7 +376,7 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
 
     <div className="overflow-x-auto rounded-xl border border-white/10">
       <div className="grid min-w-[850px] items-center gap-3 bg-white/[.035] px-4 py-3 text-[.62rem] font-bold uppercase tracking-wider text-white/40" style={{ gridTemplateColumns: tableColumns }}>
-        {(String(category) === "Playlists" || !songId) && <span>Song</span>}<span>{String(category) === "Playlists" ? "Playlist / Contact" : "Target / Contact"}</span><span>Status</span>{String(category) !== "Playlists" && <span>Activity</span>}<span>Follow-up</span><span>Action</span>
+        {(String(category) === "Playlists" || !songId) && <span className="relative">{!songId && String(category) !== "Playlists" ? <><button type="button" aria-expanded={songFilterOpen} onClick={() => setSongFilterOpen(open => !open)} className="inline-flex items-center gap-1.5 rounded px-1 py-1 text-left font-bold uppercase tracking-wider text-white/55 hover:bg-white/[.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]">Song <span aria-hidden="true" className="text-[.55rem]">▾</span></button>{songFilterOpen && <div className="absolute left-0 top-full z-20 mt-2 w-56 rounded-lg border border-white/15 bg-[#15151b] p-2 shadow-xl"><label htmlFor="outreach-song-filter" className="mb-1 block text-[.6rem] text-white/45">Filter by song</label><select id="outreach-song-filter" autoFocus value={songFilter} onChange={event => { setSongFilter(event.target.value); setSongFilterOpen(false); }} className="w-full rounded-md border border-white/10 bg-[#0d0d12] px-2 py-2 text-xs normal-case tracking-normal text-white"><option value="">All songs</option>{data.songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></div>}</> : "Song"}</span>}<span>{String(category) === "Playlists" ? "Playlist / Contact" : "Target / Contact"}</span><span>Status</span>{String(category) !== "Playlists" && <span>Activity</span>}<span>Follow-up</span><span>Action</span>
       </div>
       {busy ? <p className="p-8 text-center text-sm text-white/45">Loading outreach targets…</p> : visible.length ? <div className="divide-y divide-white/[.07]">
         {visible.map(row => {
