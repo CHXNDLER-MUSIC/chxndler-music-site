@@ -70,7 +70,7 @@ export default function CollectibleViewer({
         aria-haspopup="dialog"
         aria-label={`View ${songTitle} collectible card`}
         className="group relative block w-full aspect-[5/7] rounded-[1.5rem] overflow-hidden cursor-pointer shadow-[0_3rem_6rem_-2rem_rgba(0,0,0,0.4)] transition-transform duration-300 ease-out hover:-translate-y-[0.5rem] hover:scale-[1.03] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[0.25rem]"
-        style={{ backgroundColor: `${accent}14`, outlineColor: accent }}
+        style={{ backgroundColor: "transparent", outlineColor: accent }}
       >
         <img
           src={src}
@@ -104,7 +104,7 @@ export default function CollectibleViewer({
         <div className="relative mx-auto w-full max-w-[28rem] collectible-float" style={{ aspectRatio: CARD_ASPECT_RATIO }}>
           <TiltSpinCard
             className="relative w-full h-full"
-            style={{ backgroundColor: `${accent}14` }}
+            style={{ backgroundColor: "transparent" }}
             maxRotateX={10}
             sensitivity={0.3}
             returnDuration={400}
