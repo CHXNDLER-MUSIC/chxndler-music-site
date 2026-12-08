@@ -273,6 +273,17 @@ export default function ArtistReleaseDetail({
           <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" />
           <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
           </button>
+          {listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 grid w-full gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version" style={{gridTemplateColumns:`repeat(${availableAudioVersions.length}, minmax(0,1fr))`}}>
+            {availableAudioVersions.map(version => {
+              const isActive = version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !isAcoustic && !isInstrumental;
+              const activeStyle = version.key === "acoustic"
+                ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
+                : version.key === "instrumental"
+                  ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
+                  : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
+              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => { if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-10 min-w-0 rounded-full px-2 py-2 text-[0.65rem] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+            })}
+          </div>}
           {listeningRoom && showStreamingLinks && <nav className="mt-4 flex justify-center gap-3" aria-label="Listen on streaming services">
             <a href={release.spotifyUrl || CHXNDLER_SPOTIFY_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-spotify" aria-label="Listen on Spotify" title="Spotify"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M6.2 9.2c4.3-1.2 8.6-.8 12 1.2M7.2 12.1c3.5-.9 6.8-.5 9.6 1M8.1 14.8c2.5-.6 4.9-.3 7 .7" fill="none" stroke="#09090c" strokeWidth="1.5" strokeLinecap="round"/></svg></a>
             <a href={release.appleMusicUrl || CHXNDLER_APPLE_MUSIC_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-apple" aria-label="Listen on Apple Music" title="Apple Music"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><path d="M19 3v12.2a3.8 3.8 0 1 1-2-3.35V7.1l-7 1.55v9.05a3.8 3.8 0 1 1-2-3.35V6.95L19 3Z"/></svg></a>
@@ -358,7 +369,7 @@ export default function ArtistReleaseDetail({
           </p>}
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
           {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && (!listeningRoom || detailTab === "about") && <p className={`mx-auto mt-3 max-w-prose text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
-          {availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
+          {!listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !isAcoustic && !isInstrumental;
               const activeStyle = version.key === "acoustic"
@@ -367,12 +378,12 @@ export default function ArtistReleaseDetail({
                   ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
                   : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
               const instrumentalDisabled = version.key === "instrumental" && !instrumentalSrcOverride;
-              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} title={instrumentalDisabled ? "No instrumental audio file is available for this track." : undefined} onClick={() => version.key === "instrumental" ? selectInstrumental() : selectAudioVersion(version.key === "acoustic")} onMouseEnter={playHover} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} title={instrumentalDisabled ? "No instrumental audio file is available for this track." : undefined} onClick={() => { if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
 
           {/* Player */}
-          <div className={`mt-5 flex w-full min-w-0 items-center gap-[0.875rem] ${onlyAvailableTabs ? "mx-auto max-w-[34rem] text-left" : ""} ${listeningRoom ? "listening-player" : ""}`}>
+          <div className={`mt-5 flex w-full min-w-0 items-center gap-[0.875rem] ${onlyAvailableTabs ? "mx-auto max-w-[34rem] text-left" : ""} ${listeningRoom ? "listening-player flex-col" : ""}`}>
             <button
               type="button"
               disabled={!audioSrc}

@@ -18,11 +18,16 @@ export async function GET(request: Request) {
   // "SOMEBODY TOO v3.mp3"). It identifies the audio revision, not another
   // song, so resolve authorization against the base song title.
   const baseStem = stem.replace(/[\s_-]+v\d+$/i, "");
+  const exactKey = slugify(baseStem);
   const fileKey = slugify(baseStem.replace(/[\s_-]*\(?(acoustic|instrumental|remix|demo|live|full|full-version)\)?$/i, ""));
   const titleKey = fileKey.replaceAll("-", " ");
-  const { data: song, error } = await db.from("songs").select("id,slug,title,is_released,ready_for_collab")
+  const exactResult = await db.from("songs").select("id,slug,title,is_released,ready_for_collab")
+    .eq("slug", exactKey).limit(1).maybeSingle();
+  if (exactResult.error) return NextResponse.json({ error: "Audio is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  const baseResult = exactResult.data ? null : await db.from("songs").select("id,slug,title,is_released,ready_for_collab")
     .or(`slug.eq.${fileKey},title.ilike.${titleKey}`).limit(1).maybeSingle();
-  if (error) return NextResponse.json({ error: "Audio is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  if (baseResult?.error) return NextResponse.json({ error: "Audio is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  const song = exactResult.data || baseResult?.data || null;
   if (!song) return NextResponse.json({ error: "Audio file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
   const auth = await getApiUser();
   const invite = await getCollabInviteSession();
@@ -46,7 +51,7 @@ export async function GET(request: Request) {
       const candidateStem = filename.replace(/\.[^.]+$/, "").replace(/[\s_-]+v\d+$/i, "");
       const variant = variantOf(candidateStem);
       const base = slugify(candidateStem.replace(/[\s_-]*\(?(acoustic|instrumental|full|full-version)\)?$/i, ""));
-      return variant === requestedVariant && expectedKeys.has(base);
+      return variant === requestedVariant && (expectedKeys.has(slugify(candidateStem)) || expectedKeys.has(base));
     };
     const walk = async (folder = "", depth = 0): Promise<string | null> => {
       if (depth > 6) return null;

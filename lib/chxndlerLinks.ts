@@ -7,10 +7,27 @@ export const CHXNDLER_YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@chxndlerth
 
 /** Link fields carried on a song object straight from its public.songs row. */
 export type SongLinkFields = {
+  slug?: string | null;
+  title?: string | null;
   spotify_url?: string | null;
   apple_music_url?: string | null;
   youtube_music_video_url?: string | null;
   karaoke_url?: string | null;
+};
+
+const SONG_LINK_OVERRIDES: Record<string, Partial<{ spotify: string; appleMusic: string }>> = {
+  "am-i-pretty-when-i-cry-acoustic": {
+    spotify: "https://open.spotify.com/track/2lIt1mLY1ZLYIUtRyZJoNG",
+    appleMusic: "https://music.apple.com/us/album/am-i-pretty-when-i-cry-acoustic/6802125844?i=6802125845",
+  },
+  playdough: {
+    spotify: "https://open.spotify.com/album/1DKDtmeNek0Db852Rxnmqf",
+    appleMusic: "https://music.apple.com/us/album/playdough-single/6828782174",
+  },
+  "tide-in": {
+    spotify: "https://open.spotify.com/album/1tO7a9Afv1UJJMqU4EQlkf",
+    appleMusic: "https://music.apple.com/us/album/tide-in/6828806873?i=6828806874",
+  },
 };
 
 function present(url: string | null | undefined): string | null {
@@ -25,8 +42,9 @@ function present(url: string | null | undefined): string | null {
  * "no karaoke for this song".
  */
 export function resolveSongLinks(song: SongLinkFields | null | undefined) {
-  const spotify = present(song?.spotify_url);
-  const apple = present(song?.apple_music_url);
+  const overrides = song?.slug ? SONG_LINK_OVERRIDES[song.slug.toLowerCase()] : undefined;
+  const spotify = present(song?.spotify_url) ?? overrides?.spotify ?? null;
+  const apple = present(song?.apple_music_url) ?? overrides?.appleMusic ?? null;
   const youtube = present(song?.youtube_music_video_url);
   return {
     spotifyUrl: spotify ?? CHXNDLER_SPOTIFY_ARTIST_URL,
