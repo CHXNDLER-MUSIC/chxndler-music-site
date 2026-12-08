@@ -49,6 +49,10 @@ export default function ArtistReleaseDetail({
   audioSrcOverride,
   acousticAudioSrc = null,
   acousticCoverSrc = null,
+  acousticCardArt: acousticCardArtOverride = null,
+  acousticSpotifyUrl = null,
+  acousticAppleMusicUrl = null,
+  remixCardVariants = [],
   instrumentalSrcOverride = null,
   audioIdOverride,
   lyricsUrlOverride,
@@ -71,6 +75,10 @@ export default function ArtistReleaseDetail({
   audioSrcOverride?: string;
   acousticAudioSrc?: string | null;
   acousticCoverSrc?: string | null;
+  acousticCardArt?: string | null;
+  acousticSpotifyUrl?: string | null;
+  acousticAppleMusicUrl?: string | null;
+  remixCardVariants?: Array<{ label: string; src: string }>;
   instrumentalSrcOverride?: string | null;
   audioIdOverride?: string;
   lyricsUrlOverride?: string | null;
@@ -99,7 +107,7 @@ export default function ArtistReleaseDetail({
   const detailTabs = ([
     ["about", "About", listeningRoom],
     ["lyrics", "Lyrics", showLyricsSection || lyrics.status !== "missing"],
-    ["collectible", "Collectible", !!release.cardArt],
+    ["collectible", "Collectible", !!release.cardArt || !!acousticAudioSrc || remixCardVariants.length > 0],
     ["video", "Music Video", !hideMusicVideoTab && !!release.videoEmbedUrl],
   ] as const).filter(([key, , available]) => (key !== "video" || (!hideMusicVideoTab && !!release.videoEmbedUrl)) && (!onlyAvailableTabs || available));
   useEffect(() => { if (detailTab && !detailTabs.some(([key]) => key === detailTab)) setDetailTab(onlyAvailableTabs ? null : detailTabs[0]?.[0] || null); }, [detailTab, detailTabs, onlyAvailableTabs]);
@@ -145,6 +153,8 @@ export default function ArtistReleaseDetail({
   const acousticSrc = isAcoustic ? acousticAudioSrc : null;
   const audioSrc = acousticSrc || (isInstrumental && instrumentalSrcOverride ? instrumentalSrcOverride : mainAudioSrc);
   const displayCover = isAcoustic && acousticCoverSrc ? acousticCoverSrc : release.coverArt;
+  const acousticCardArt = acousticCardArtOverride || (acousticAudioSrc ? getCardImageUrl(`${release.title} (ACOUSTIC)`) : null);
+  const collectibleCardArt = isAcoustic && acousticCardArt ? acousticCardArt : release.cardArt;
   const displayTitle = isAcoustic ? `${release.title} (ACOUSTIC)` : release.title;
   const nowPlaying = isAcoustic
     ? { title: `${release.title} (Acoustic)`, artist: release.artist || "CHXNDLER", artwork: displayCover }
@@ -284,10 +294,6 @@ export default function ArtistReleaseDetail({
               return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => { if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-10 min-w-0 rounded-full px-2 py-2 text-[0.65rem] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
-          {listeningRoom && showStreamingLinks && <nav className="mt-4 flex justify-center gap-3" aria-label="Listen on streaming services">
-            <a href={release.spotifyUrl || CHXNDLER_SPOTIFY_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-spotify" aria-label="Listen on Spotify" title="Spotify"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M6.2 9.2c4.3-1.2 8.6-.8 12 1.2M7.2 12.1c3.5-.9 6.8-.5 9.6 1M8.1 14.8c2.5-.6 4.9-.3 7 .7" fill="none" stroke="#09090c" strokeWidth="1.5" strokeLinecap="round"/></svg></a>
-            <a href={release.appleMusicUrl || CHXNDLER_APPLE_MUSIC_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-apple" aria-label="Listen on Apple Music" title="Apple Music"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><path d="M19 3v12.2a3.8 3.8 0 1 1-2-3.35V7.1l-7 1.55v9.05a3.8 3.8 0 1 1-2-3.35V6.95L19 3Z"/></svg></a>
-          </nav>}
         </div>) : <button
           type="button"
           disabled={!audioSrc}
@@ -410,8 +416,9 @@ export default function ArtistReleaseDetail({
                 </svg>
               )}
             </button>
-            <div className="flex-1 min-w-0">
-              <div className="relative flex h-4 min-w-0 flex-1 items-center">
+            <div className={`flex-1 min-w-0 ${listeningRoom ? "w-full" : ""}`}>
+              <div className={`relative flex min-w-0 flex-1 items-center ${listeningRoom ? "h-8 gap-2" : "h-4"}`}>
+                {listeningRoom && <span className="flex-none text-base tabular-nums text-white/50">{formatTime(shownTime)}</span>}
                 <input
                   type="range"
                   min={0}
@@ -425,13 +432,18 @@ export default function ArtistReleaseDetail({
                   className="release-seek relative z-10 w-full min-w-0"
           style={{ background: `linear-gradient(to right, ${PINK} ${shownDuration > 0 ? Math.min(100, (shownTime / shownDuration) * 100) : 0}%, #666 ${shownDuration > 0 ? Math.min(100, (shownTime / shownDuration) * 100) : 0}%)` }}
                 />
+                {listeningRoom && <span className="flex-none text-base tabular-nums text-white/50">{shownDuration > 0 ? formatTime(shownDuration) : "--:--"}</span>}
               </div>
-              <div className="mt-[0.375rem] flex justify-between text-[0.75rem] tabular-nums text-white/50">
+              {!listeningRoom && <div className="mt-[0.375rem] flex justify-between text-[0.75rem] tabular-nums text-white/50">
                 <span>{formatTime(shownTime)}</span>
                 <span>{shownDuration > 0 ? formatTime(shownDuration) : "--:--"}</span>
-              </div>
+              </div>}
             </div>
           </div>
+          {listeningRoom && showStreamingLinks && <nav className="mx-auto mt-1 flex justify-center gap-3" aria-label="Listen on streaming services">
+            <a href={(isAcoustic && acousticSpotifyUrl) || release.spotifyUrl || CHXNDLER_SPOTIFY_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-spotify" aria-label="Listen on Spotify" title="Spotify"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M6.2 9.2c4.3-1.2 8.6-.8 12 1.2M7.2 12.1c3.5-.9 6.8-.5 9.6 1M8.1 14.8c2.5-.6 4.9-.3 7 .7" fill="none" stroke="#09090c" strokeWidth="1.5" strokeLinecap="round"/></svg></a>
+            <a href={(isAcoustic && acousticAppleMusicUrl) || release.appleMusicUrl || CHXNDLER_APPLE_MUSIC_ARTIST_URL} target="_blank" rel="noreferrer" className="streaming-link streaming-link-apple" aria-label="Listen on Apple Music" title="Apple Music"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor"><path d="M19 3v12.2a3.8 3.8 0 1 1-2-3.35V7.1l-7 1.55v9.05a3.8 3.8 0 1 1-2-3.35V6.95L19 3Z"/></svg></a>
+          </nav>}
           {!audioSrc && <p className="mt-[0.5rem] text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white/40">Audio file coming soon</p>}
           {audioSrc && isActive && error && <p className="mt-[0.5rem] text-[0.75rem] text-white/50">{error}</p>}
           {!onlyAvailableTabs&&!listeningRoom&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mt-5 grid gap-2 rounded-full border border-white/10 bg-black/35 p-1" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
@@ -512,17 +524,27 @@ export default function ArtistReleaseDetail({
               {meaningOpen && <p className="mt-[0.75rem] max-w-prose whitespace-pre-line text-[0.9375rem] leading-relaxed text-white/80">{meaning}</p>}
             </section>
           )}
-          {detailTab === "collectible" && release.cardArt && (
+          {detailTab === "collectible" && collectibleCardArt && (
             <section aria-label="Collectible card" className="min-w-0">
               <SectionLabel>Collectible Card</SectionLabel>
               {/* Same tap-to-inspect popout as the pitch's own Collectible
                   section: drag to tilt/spin, tap to flip to the card back. */}
               <div className="mt-[0.75rem] mx-auto w-[70%] max-w-[18rem] md:w-full flex justify-center">
-                <CollectibleViewer src={release.cardArt} songTitle={release.title} accent={PINK} />
+                <CollectibleViewer
+                  src={collectibleCardArt}
+                  songTitle={release.title}
+                  accent={PINK}
+                  activeVariantKey={isAcoustic && acousticCardArt ? "acoustic" : "electric"}
+                  variants={[
+                    ...(release.cardArt ? [{ key: "electric", label: "Electric", src: release.cardArt }] : []),
+                    ...(acousticCardArt ? [{ key: "acoustic", label: "Acoustic", src: acousticCardArt }] : []),
+                    ...remixCardVariants.map((variant, index) => ({ key: `remix-${index}`, label: variant.label, src: variant.src })),
+                  ]}
+                />
               </div>
             </section>
           )}
-          {detailTab === "collectible" && !release.cardArt && <section aria-label={`${release.title} locked collectible`} className="py-5 text-center"><div className="relative mx-auto aspect-[5/7] w-[70%] max-w-[18rem] overflow-hidden rounded-2xl border border-white/15 bg-transparent shadow-[0_1.5rem_4rem_rgba(0,0,.45)]"><img src={getCardImageUrl("BACK")} alt="Back of the CHXNDLER card" className="h-full w-full object-contain"/><div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-2 bg-black/75 px-4 py-3 text-xs font-black uppercase tracking-[.2em] text-white"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Locked</div></div></section>}
+          {detailTab === "collectible" && !collectibleCardArt && <section aria-label={`${release.title} locked collectible`} className="py-5 text-center"><div className="relative mx-auto aspect-[5/7] w-[70%] max-w-[18rem] overflow-hidden rounded-2xl border border-white/15 bg-transparent shadow-[0_1.5rem_4rem_rgba(0,0,.45)]"><img src={getCardImageUrl("BACK")} alt="Back of the CHXNDLER card" className="h-full w-full object-contain"/><div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-2 bg-black/75 px-4 py-3 text-xs font-black uppercase tracking-[.2em] text-white"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Locked</div></div></section>}
           {detailTab === "video" && <div className="space-y-5">
             {!onlyAvailableTabs && (release.videoConcept?.trim() || release.videoPlan?.concept?.trim()) && <section className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>VIDEO CONCEPT</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoConcept?.trim() || release.videoPlan?.concept?.trim()}</p></section>}
             {!onlyAvailableTabs && (release.videoPlan?.locations || release.videoPlan?.performers) && <section className="grid gap-3 sm:grid-cols-2">{release.videoPlan.locations && <div className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>Locations</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoPlan.locations}</p></div>}{release.videoPlan.performers && <div className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>Actors & Performers</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoPlan.performers}</p></div>}</section>}
@@ -542,7 +564,7 @@ export default function ArtistReleaseDetail({
         .listening-tab-content-hidden{display:none}
         .listening-artwork{grid-area:art;width:100%;max-width:min(100%,34rem);border-radius:1rem}
         .listening-info{grid-area:info;max-width:none;text-align:left}
-        .listening-player{max-width:22rem}
+        .listening-player{max-width:27rem}
         .listening-collab{grid-area:collab;width:100%;max-width:none;min-height:3.25rem;margin:.25rem 0 0}
         .listening-note{grid-area:note;margin:.35rem 0 0;text-align:left}
         .listening-instrumental{grid-area:instr}
@@ -553,7 +575,7 @@ export default function ArtistReleaseDetail({
           .listening-hero{grid-template-areas:"art" "info" "collab" "note" "instr";grid-template-columns:minmax(0,1fr);gap:.85rem;justify-items:center}
           .listening-artwork{width:min(76vw,18rem);max-width:18rem}
           .listening-info{width:100%;max-width:40rem;text-align:center}
-          .listening-player{width:min(100%,20.5rem);margin-left:auto;margin-right:auto}
+          .listening-player{width:min(100%,25rem);margin-left:auto;margin-right:auto}
           .listening-info>p:first-child{margin-left:auto;margin-right:auto}
           .listening-collab{width:100%;max-width:40rem;margin:.2rem 0 0}
           .listening-note{text-align:center}
@@ -574,7 +596,7 @@ export default function ArtistReleaseDetail({
           width: 100%;
           -webkit-appearance: none;
           appearance: none;
-          height: 0.25rem;
+          height: 0.4rem;
           border-radius: 9999px;
           cursor: pointer;
           touch-action: pan-y;
@@ -583,12 +605,12 @@ export default function ArtistReleaseDetail({
           cursor: default;
         }
         .release-seek::-webkit-slider-runnable-track {
-          height: 0.25rem;
+          height: 0.4rem;
           border-radius: 9999px;
           background: transparent !important;
         }
         .release-seek::-moz-range-track {
-          height: 0.25rem;
+          height: 0.4rem;
           border-radius: 9999px;
           background: transparent !important;
         }
@@ -598,14 +620,22 @@ export default function ArtistReleaseDetail({
           height: 0.875rem;
           border-radius: 9999px;
           background: #fff;
+          opacity: 0;
+          transition: opacity 0.15s ease;
         }
+        .release-seek:hover::-webkit-slider-thumb,
+        .release-seek:focus-visible::-webkit-slider-thumb { opacity: 1; }
         .release-seek::-moz-range-thumb {
           width: 0.875rem;
           height: 0.875rem;
           border: none;
           border-radius: 9999px;
           background: #fff;
+          opacity: 0;
+          transition: opacity 0.15s ease;
         }
+        .release-seek:hover::-moz-range-thumb,
+        .release-seek:focus-visible::-moz-range-thumb { opacity: 1; }
       `}</style>
     </div>
   );

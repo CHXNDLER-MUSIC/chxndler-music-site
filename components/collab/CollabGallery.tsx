@@ -355,6 +355,23 @@ function CollabGalleryContent({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [category, galleryMode, selected, items, activeItem, audio, activeIndex, moveCarousel, toggleMainPlayback]);
 
+  const availableVersionSongs = [...artistReleases, ...unreleasedSongs];
+  const versionFamilyKey = (title: string) => title
+    .replace(/\s*\([^)]*remix[^)]*\)\s*$/i, "")
+    .replace(/[‘’ʼ`]/g, "'")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const selectedFamilyKey = selected ? versionFamilyKey(selected.release.title) : "";
+  const acousticRelease = selected
+    ? availableVersionSongs.find(song => song.slug.toLowerCase() === `${selected.release.slug.toLowerCase()}-acoustic` || (song.title.toLowerCase().includes("(acoustic)") && versionFamilyKey(song.title) === selectedFamilyKey))
+    : null;
+  const remixCardVariants = selected
+    ? Array.from(new Map(availableVersionSongs
+      .filter(song => song.title.toLowerCase().includes("remix") && versionFamilyKey(song.title) === selectedFamilyKey && song.cardArt)
+      .map(song => [song.slug, song])).values())
+      .map(song => ({ label: song.title.match(/\(([^)]*remix[^)]*)\)\s*$/i)?.[1] || "Remix", src: song.cardArt! }))
+    : [];
+
   const modalBackground = selected?.backgroundUrl ? (
     <div className="collab-modal-background">
       {selected.backgroundIsVideo ? (
@@ -515,8 +532,12 @@ function CollabGalleryContent({
             hideMusicVideoTab={selected.from === "collabs"}
             listeningRoom
             artistLine={selected.from === "collabs" ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}` : selected.release.artist?.trim() || "CHXNDLER"}
-            acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? `/api/audio?path=${encodeURIComponent(`${selected.release.slug}-acoustic.mp3`)}` : null}
-            acousticCoverSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? songCoverPath(`${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
+            acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? releaseAudioSrc(acousticRelease?.slug || `${selected.release.slug}-acoustic`) : null}
+            acousticCoverSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? songCoverPath(acousticRelease?.slug || `${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
+            acousticCardArt={acousticRelease?.cardArt || null}
+            acousticSpotifyUrl={acousticRelease?.spotifyUrl || (selected.release.slug === "am-i-pretty-when-i-cry" ? "https://open.spotify.com/track/2lIt1mLY1ZLYIUtRyZJoNG" : null)}
+            acousticAppleMusicUrl={acousticRelease?.appleMusicUrl || (selected.release.slug === "am-i-pretty-when-i-cry" ? "https://music.apple.com/us/album/am-i-pretty-when-i-cry-acoustic/6802125844?i=6802125845" : null)}
+            remixCardVariants={remixCardVariants}
             invitedName={invitedArtistName || invitedDisplayName || "YOU"}
             invitedEmail={invitedEmail}
           />
@@ -546,7 +567,7 @@ function CollabGalleryContent({
         .collab-tabs button[data-tab="video"]{--tab-color:#ff3ea5}
         .collab-tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--tab-color) 23%,#17171a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tab-color) 38%,transparent);color:var(--tab-color);opacity:1}
         .collab-tabs button:hover:not([aria-selected="true"]){opacity:1}
-        .collab-release-tabs{display:flex;justify-content:center;gap:.65rem;width:min(100%,900px);margin:-.75rem auto 1.5rem}
+        .collab-release-tabs{display:flex;justify-content:center;gap:.65rem;width:min(100%,900px);margin:-.75rem auto .5rem}
         .collab-release-tabs button{flex:1 1 0;max-width:460px;min-width:0;border:1px solid rgba(105,224,192,.3);border-radius:999px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.62);padding:.8rem 1.45rem;font-size:.95rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
         .collab-release-tabs button[aria-selected="true"]:first-child{border-color:rgba(105,224,192,.65);background:rgba(105,224,192,.14);color:#69e0c0}
         .collab-release-tabs button[aria-selected="true"]:last-child{border-color:rgba(131,201,255,.65);background:rgba(131,201,255,.14);color:#83c9ff}
@@ -625,7 +646,7 @@ function CollabGalleryContent({
         @media(min-width:700px){.collab-tabs button{font-size:1.35rem}}
         @media(min-width:760px){.collab-video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:520px){.collab-tabs button{font-size:1rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}.collab-heading.has-switch{margin-bottom:2.8rem}.collab-heading>button:not(.collab-wordmark){top:calc(100% + .35rem);right:0}}
-        @media(max-width:600px){.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.6rem 0}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{margin-top:.65rem}.collab-release-tabs{margin-bottom:2.1rem}.collab-extra-cta{margin-top:.75rem}}
+        @media(max-width:600px){.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.6rem 0}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{margin-top:.65rem}.collab-release-tabs{margin-bottom:.5rem}.collab-extra-cta{margin-top:.75rem}}
         @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}.collab-arrow{animation:none}}
       `}</style>
     </main>

@@ -53,6 +53,7 @@ export async function POST(request: Request) {
   const row: Record<string, unknown> = {
     business_area: body.business_area,
     title: body.title.trim().slice(0, 180),
+    status: taskStatuses.includes(body.status) ? body.status : "todo",
     description: typeof body.description === "string" ? body.description.trim().slice(0, 5000) : "",
     priority: priorities.includes(body.priority) ? body.priority : "normal",
     task_category: ["music", "editing", "admin"].includes(body.task_category) ? body.task_category : (body.business_area === "unreleased_song" ? "music" : "admin"),

@@ -24,17 +24,27 @@ export default function CollectibleViewer({
   songTitle,
   accent,
   onError,
+  variants = [],
+  activeVariantKey = "electric",
 }: {
   src: string;
   songTitle: string;
   accent: string;
   onError?: () => void;
+  variants?: Array<{ key: string; label: string; src: string }>;
+  activeVariantKey?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [cardRotation, setCardRotation] = useState(0);
   const [isAnimatingFlip, setIsAnimatingFlip] = useState(false);
+  const [modalVariantKey, setModalVariantKey] = useState(activeVariantKey);
   const tiltControlsRef = useRef<TiltSpinCardControls | null>(null);
   const { playHover, playClick } = useInteractionSound();
+  const modalSrc = variants.find(variant => variant.key === modalVariantKey)?.src || src;
+
+  useEffect(() => {
+    if (!open) setModalVariantKey(activeVariantKey);
+  }, [activeVariantKey, open]);
 
   // Reset to front-facing, untilted whenever the popout is reopened.
   useEffect(() => {
@@ -101,6 +111,12 @@ export default function CollectibleViewer({
         accent={accent}
         maxWidthClassName="max-w-[34rem]"
       >
+        {variants.length > 1 && <nav className="relative z-20 mx-auto mb-2 flex w-fit max-w-full flex-wrap gap-1 rounded-full border border-white/15 bg-black/70 p-1 backdrop-blur-md" aria-label="Collectible card version">
+          {variants.map(variant => {
+            const variantAccent = variant.key === "acoustic" ? "#38B6FF" : variant.key.startsWith("remix-") ? "#F2EF1D" : accent;
+            return <button key={variant.key} type="button" aria-pressed={modalVariantKey === variant.key} onClick={() => { setModalVariantKey(variant.key); setCardRotation(0); setIsAnimatingFlip(false); playClick(); }} onMouseEnter={playHover} className="rounded-full px-3 py-2 text-[0.65rem] font-extrabold uppercase tracking-wide transition-colors" style={modalVariantKey === variant.key ? { color: variantAccent, backgroundColor: `${variantAccent}24`, boxShadow: `inset 0 0 0 1px ${variantAccent}88` } : { color: "rgba(255,255,255,.72)" }}>{variant.label}</button>;
+          })}
+        </nav>}
         <div className="relative mx-auto w-full max-w-[28rem] collectible-float" style={{ aspectRatio: CARD_ASPECT_RATIO }}>
           <TiltSpinCard
             className="relative w-full h-full"
@@ -115,8 +131,8 @@ export default function CollectibleViewer({
             controlsRef={tiltControlsRef}
           >
             <TradingCardFace
-              src={src}
-              alt={`${songTitle} collectible card`}
+              src={modalSrc}
+              alt={`${songTitle} ${variants.find(variant => variant.key === modalVariantKey)?.label || "Electric"} collectible card`}
               rotation={cardRotation}
               animating={isAnimatingFlip}
             />

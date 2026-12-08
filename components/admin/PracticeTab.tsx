@@ -22,7 +22,7 @@ function PracticeLyricsEditor({ value, onChange, title }: { value: string; onCha
 const catalogInfo: SongInfo[] = [
   { title: "ALMOST HUMAN", key: "A#", capo: "3", shape: "G" }, { title: "ALMOST HUMAN (ACOUSTIC)", key: "A#", capo: "3", shape: "G" },
   { title: "ALONE", key: "E", capo: "3", shape: "C" }, { title: "ALONE (ACOUSTIC)", key: "E", capo: "3", shape: "C" },
-  { title: "ALWAYS ON MY MIND", key: "D#", capo: "3", shape: "C" }, { title: "ALWAYS ON MY MIND (ACOUSTIC)", key: "D#", capo: "3", shape: "C" }, { title: "ALWAYS ON MY MIND (REMIX)", key: "", capo: "", shape: "" },
+  { title: "ALWAYS ON MY MIND", key: "D#", capo: "3", shape: "C" }, { title: "ALWAYS ON MY MIND (ACOUSTIC)", key: "D#", capo: "3", shape: "C" }, { title: "ALWAYS ON MY MIND (REMIX)", key: "B", capo: "0", shape: "B" },
   { title: "AMERICAN DREAM", key: "A#", capo: "3", shape: "G" }, { title: "AMERICAN DREAM (ACOUSTIC)", key: "A#", capo: "3", shape: "G" },
   { title: "AM I PRETTY WHEN I CRY", key: "D", capo: "2", shape: "C" }, { title: "AM I PRETTY WHEN I CRY (ACOUSTIC)", key: "D", capo: "2", shape: "C" },
   { title: "BABY", key: "A#", capo: "3", shape: "G" }, { title: "BAD IDEA", key: "G", capo: "0", shape: "G" },
@@ -45,11 +45,11 @@ const catalogInfo: SongInfo[] = [
   { title: "LOVE ME", key: "D#", capo: "3", shape: "C" }, { title: "LOVE ME (ACOUSTIC)", key: "D#", capo: "3", shape: "C" }, { title: "LOVE ME (REMIX)", key: "", capo: "", shape: "" },
   { title: "MAKE BELIEVE", key: "G", capo: "0", shape: "G" }, { title: "MR.BRIGHTSIDE", key: "C#", capo: "1", shape: "C" }, { title: "MY MOM THINKS I'M FAMOUS", key: "A", capo: "2", shape: "G" }, { title: "MY MOM THINKS I'M FAMOUS (ACOUSTIC)", key: "A", capo: "2", shape: "G" },
   { title: "OCEAN GIRL", key: "C", capo: "0", shape: "C" }, { title: "OCEAN GIRL (ACOUSTIC)", key: "C", capo: "0", shape: "C" }, { title: "OCEAN GIRL (REMIX)", key: "C", capo: "0", shape: "C" },
-  { title: "PARIS", key: "A", capo: "2", shape: "G" }, { title: "PLAYDOUGH", key: "C", capo: "5", shape: "F" }, { title: "POKÉMON", key: "D", capo: "2", shape: "C" }, { title: "POKÉMON (ACOUSTIC)", key: "", capo: "", shape: "" }, { title: "PINK MOON", key: "C", capo: "0", shape: "E" },
+  { title: "PARIS", key: "A", capo: "2", shape: "G" }, { title: "PLAYDOUGH", key: "C", capo: "5", shape: "F" }, { title: "POKÉMON", key: "D", capo: "2", shape: "C" }, { title: "POKÉMON (ACOUSTIC)", key: "D", capo: "2", shape: "C" }, { title: "PINK MOON", key: "C", capo: "0", shape: "E" },
   { title: "SOMEBODY TOO", key: "C", capo: "0", shape: "C" }, { title: "SOMEBODY TOO (ACOUSTIC)", key: "C", capo: "0", shape: "C" }, { title: "SOMEBODY TO LOVE", key: "E", capo: "0", shape: "E" }, { title: "STUDIO", key: "A#", capo: "3", shape: "G" },
   { title: "SUGAR, WE'RE GOING DOWN", key: "C", capo: "0", shape: "C" }, { title: "SUGAR, WE'RE GOING DOWN (REMIX)", key: "", capo: "", shape: "" }, { title: "SUPERSTAR", key: "D#", capo: "3", shape: "C" }, { title: "SUPERSTAR (ACOUSTIC)", key: "D#", capo: "3", shape: "C" },
   { title: "THE AFTER PARTY", key: "", capo: "", shape: "" }, { title: "THREE CHEERS FOR FIVE YEARS", key: "B", capo: "0", shape: "B" }, { title: "TIENES UN AMIGO", key: "E", capo: "0", shape: "E" }, { title: "TIDE IN", key: "D#", capo: "3", shape: "C" },
-  { title: "WE’RE JUST FRIENDS", key: "C", capo: "0", shape: "C" }, { title: "WE’RE JUST FRIENDS (ACOUSTIC)", key: "C", capo: "0", shape: "C" }, { title: "WE’RE JUST FRIENDS (DMVRCO Remix)", key: "", capo: "", shape: "" }, { title: "WE’RE JUST FRIENDS (MICKEY JAS REMIX)", key: "", capo: "", shape: "" },
+  { title: "WE’RE JUST FRIENDS", key: "C", capo: "0", shape: "C" }, { title: "WE’RE JUST FRIENDS (ACOUSTIC)", key: "C", capo: "0", shape: "C" }, { title: "WE’RE JUST FRIENDS (DMVRCO Remix)", key: "C", capo: "", shape: "" }, { title: "WE’RE JUST FRIENDS (MICKEY JAS REMIX)", key: "C", capo: "", shape: "" },
   { title: "WHAT'S MY AGE AGAIN", key: "F#", capo: "5", shape: "C" }, { title: "WHO TAUGHT YOU TO LOVE?", key: "D#", capo: "3", shape: "C" },
   { title: "YOU FEEL IT", key: "A#", capo: "3", shape: "G" }, { title: "YOU FEEL IT (ACOUSTIC)", key: "A#", capo: "3", shape: "G" },
 ];
@@ -62,7 +62,7 @@ const practiceCatalog: SongInfo[] = catalog.map(song => {
 function titleKey(title: string) { return title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 function metadataForTitle(title: string) { return catalogInfoByTitle.get(titleKey(title)) || practiceCatalog.find(info => titleKey(info.title) === titleKey(title)) || null; }
 export function practiceInfoFor(title: string) { return metadataForTitle(title); }
-const storageKey = "chxndler-admin-practice-v1";
+export const PRACTICE_STORAGE_KEY = "chxndler-admin-practice-v1";
 function slugify(title: string) { return title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
 function keyColor(key: string) {
   const colors: Record<string, string> = { C: "#fb7185", "A#": "#f472b6", G: "#4ade80", "D#": "#a78bfa", D: "#38bdf8", A: "#facc15", F: "#2dd4bf", "C#": "#c084fc", E: "#fb923c", B: "#f87171", "F#": "#e879f9" };
@@ -95,7 +95,7 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    try { const all = JSON.parse(localStorage.getItem(storageKey) || "{}"); setEntries(Array.isArray(all[date]) ? all[date] : []); }
+    try { const all = JSON.parse(localStorage.getItem(PRACTICE_STORAGE_KEY) || "{}"); setEntries(Array.isArray(all[date]) ? all[date] : []); }
     catch { setEntries([]); }
     setSaved(false);
   }, [date]);
@@ -120,7 +120,7 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
           if (!content || activeDate.current !== date) return;
           setEntries(current => {
             const next = current.map(item => item.id === entry.id && !item.lyrics.trim() ? { ...item, lyrics: content } : item);
-            try { const all = JSON.parse(localStorage.getItem(storageKey) || "{}"); all[date] = next; localStorage.setItem(storageKey, JSON.stringify(all)); } catch {}
+            try { const all = JSON.parse(localStorage.getItem(PRACTICE_STORAGE_KEY) || "{}"); all[date] = next; localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(all)); } catch {}
             return next;
           });
           setSaved(true);
@@ -151,7 +151,7 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
   }, [songPickerOpen]);
   function persist(next: PracticeEntry[]) {
     setEntries(next); setSaved(false);
-    try { const all = JSON.parse(localStorage.getItem(storageKey) || "{}"); all[date] = next; localStorage.setItem(storageKey, JSON.stringify(all)); setSaved(true); }
+    try { const all = JSON.parse(localStorage.getItem(PRACTICE_STORAGE_KEY) || "{}"); all[date] = next; localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(all)); setSaved(true); }
     catch { setSaved(false); }
   }
   function addSong() {
