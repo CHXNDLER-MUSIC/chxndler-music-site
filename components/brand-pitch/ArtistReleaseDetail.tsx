@@ -100,8 +100,8 @@ export default function ArtistReleaseDetail({
     ["about", "About", listeningRoom],
     ["lyrics", "Lyrics", showLyricsSection || lyrics.status !== "missing"],
     ["collectible", "Collectible", !!release.cardArt],
-    ["video", "Music Video", !hideMusicVideoTab && (!!release.videoEmbedUrl || (!onlyAvailableTabs && (!!release.videoConcept || !!release.videoPlan?.concept)))],
-  ] as const).filter(([key, , available]) => (key !== "video" || !hideMusicVideoTab) && (!onlyAvailableTabs || available));
+    ["video", "Music Video", !hideMusicVideoTab && !!release.videoEmbedUrl],
+  ] as const).filter(([key, , available]) => (key !== "video" || (!hideMusicVideoTab && !!release.videoEmbedUrl)) && (!onlyAvailableTabs || available));
   useEffect(() => { if (detailTab && !detailTabs.some(([key]) => key === detailTab)) setDetailTab(onlyAvailableTabs ? null : detailTabs[0]?.[0] || null); }, [detailTab, detailTabs, onlyAvailableTabs]);
   const [collabOpen, setCollabOpen] = useState(false);
   const [collabChoicesOpen, setCollabChoicesOpen] = useState(false);
@@ -145,6 +145,7 @@ export default function ArtistReleaseDetail({
   const acousticSrc = isAcoustic ? acousticAudioSrc : null;
   const audioSrc = acousticSrc || (isInstrumental && instrumentalSrcOverride ? instrumentalSrcOverride : mainAudioSrc);
   const displayCover = isAcoustic && acousticCoverSrc ? acousticCoverSrc : release.coverArt;
+  const displayTitle = isAcoustic ? `${release.title} (ACOUSTIC)` : release.title;
   const nowPlaying = isAcoustic
     ? { title: `${release.title} (Acoustic)`, artist: release.artist || "CHXNDLER", artwork: displayCover }
     : isInstrumental
@@ -350,7 +351,7 @@ export default function ArtistReleaseDetail({
 
         <div className={`min-w-0 w-full mx-auto ${onlyAvailableTabs ? "max-w-[40rem] text-center" : "max-w-[42rem]"} ${listeningRoom ? "listening-info" : ""}`}>
           <h3 className="font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words" style={{ color: isAcoustic ? "#38B6FF" : "#ff3ea5", textShadow: isAcoustic ? "0 0 22px rgba(56,182,255,.22)" : "0 0 22px rgba(255,62,165,.22)" }}>
-            {release.title}{isAcoustic ? " (ACOUSTIC)" : ""}
+            {displayTitle}
           </h3>
           {(artistLine !== undefined || !listeningRoom) && <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white" style={{ color: "#fff" }}>
             {artistLine !== undefined ? artistLine : privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
@@ -436,6 +437,7 @@ export default function ArtistReleaseDetail({
         label={`${release.title} cover artwork`}
         kind="Cover Art"
         accent={PINK}
+        hideHeader
         maxWidthClassName="max-w-[44rem] sm:max-w-[50rem]"
       >
         <img src={displayCover} alt={`${release.title} cover artwork`} className="mx-auto max-h-[75vh] w-full rounded-lg object-contain" />
@@ -447,6 +449,7 @@ export default function ArtistReleaseDetail({
       {detailTab && !(listeningRoom && detailTab === "about") && <div id={onlyAvailableTabs || listeningRoom ? `invitation-panel-${release.slug}` : undefined} role="tabpanel" className={`mx-auto mt-3 w-full min-h-[9rem] rounded-2xl p-4 sm:p-6 ${listeningRoom && (detailTab === "lyrics" || detailTab === "collectible") ? "border-transparent bg-transparent backdrop-blur-none" : "border border-white/10 bg-black/65 backdrop-blur-md"} ${listeningRoom ? "max-w-none" : "max-w-[640px]"}`}>
           {detailTab === "lyrics" && (showLyricsSection || lyrics.status !== "missing") && (
             <section aria-label="Lyrics" className="min-w-0">
+              <h2 className="mb-5 text-center text-xl font-black uppercase tracking-wide text-[#F2EF1D]">{release.title}</h2>
               <div
                 id={`lyrics-${release.slug}`}
                 className="mt-2"

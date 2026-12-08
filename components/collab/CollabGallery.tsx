@@ -13,7 +13,7 @@ import { useInteractionSound } from "@/components/brand-pitch/useInteractionSoun
 import CollabRequestForm from "@/components/collab/CollabRequestForm";
 import { songCoverPath } from "@/lib/songCover";
 
-const ACOUSTIC_SONG_SLUGS = new Set(["almost-human", "my-mom-thinks-im-famous", "somebody-too", "who-taught-you-to-love"]);
+const ACOUSTIC_SONG_SLUGS = new Set(["almost-human", "american-dream", "am-i-pretty-when-i-cry", "my-mom-thinks-im-famous", "somebody-too", "who-taught-you-to-love"]);
 const INSTRUMENTAL_TRACK_FILES: Record<string, string> = {
   "a-little-soul": "A LITTLE SOUL (INSTRUMENTAL).mp3",
 };
@@ -176,7 +176,8 @@ function CollabGalleryContent({
     const catalog = [...artistReleases, ...unreleasedSongs].filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId) === index);
     const filteredCatalog = filterCollabCatalog(catalog, tab).filter(song => {
       if (tab !== "video") return true;
-      const released = song.isReleased === true || song.audioStatus === "Released";
+      if (/\s*\(acoustic\)$/i.test(song.title) || /-acoustic$/i.test(song.slug)) return false;
+      const released = song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final";
       return videoReleaseTab === "released" ? released : !released && song.readyForCollab !== true;
     });
     const songs = filteredCatalog.sort((a, b) => {
@@ -193,6 +194,18 @@ function CollabGalleryContent({
       release,
     }));
   }, [tab, videoReleaseTab, artistReleases, unreleasedSongs, canViewFeatures, category]);
+  const acousticSongSlugs = useMemo(() => {
+    const slugs = new Set(ACOUSTIC_SONG_SLUGS);
+    for (const song of [...artistReleases, ...unreleasedSongs]) {
+      const slug = song.slug.toLowerCase();
+      if (slug.endsWith("-acoustic")) slugs.add(slug.slice(0, -"-acoustic".length));
+      else if (/\s*\(acoustic\)$/i.test(song.title)) {
+        const baseTitle = song.title.replace(/\s*\(acoustic\)$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        slugs.add(baseTitle);
+      }
+    }
+    return slugs;
+  }, [artistReleases, unreleasedSongs]);
   const activeIndex = Math.max(0, items.findIndex(item => item.id === activeItemId));
   const activeItem = items[activeIndex] || null;
   const collaborationLabel = tab === "collabs"
@@ -237,11 +250,13 @@ function CollabGalleryContent({
       setCarouselPosition(items.length);
     } else {
       const active = items.find(item => item.id === activeItemId);
-      if (active?.audioUrl && audio.activeId !== active.id && audio.activeId !== `${active.id}:acoustic`) {
+      const sameItemIsOpen = selected?.id === active?.id;
+      const acousticIsActive = audio.activeId === `${active?.id}:acoustic`;
+      if (active?.audioUrl && audio.activeId !== active.id && !(acousticIsActive && (tab !== "video" || sameItemIsOpen))) {
         audio.prepare(active.id, active.audioUrl, { title: active.release.title, artist: active.release.artist || "CHXNDLER", artwork: active.release.coverArt });
       }
     }
-  }, [items, activeItemId, audio]);
+  }, [items, activeItemId, audio, tab, selected]);
   const videoSongs = useMemo(() => {
     const catalog = [...artistReleases, ...unreleasedSongs]
       .filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId || other.slug === song.slug) === index)
@@ -437,7 +452,7 @@ function CollabGalleryContent({
             </div>
             <p className="collab-carousel-count">{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</p>
             {activeItem && <div className="collab-song-info" key={activeItem.id}>
-              <h1>{activeItem.release.title}{audio.activeId === `${activeItem.id}:acoustic` ? " (ACOUSTIC)" : ""}</h1>
+              <h1>{activeItem.release.title}{tab === "collabs" && audio.activeId === `${activeItem.id}:acoustic` ? " (ACOUSTIC)" : ""}</h1>
               {collaborationLabel && <p className="collab-song-artist">{collaborationLabel}</p>}
               {activeItem.audioUrl && <div className="collab-mini-player">
                 <button type="button" onClick={() => toggleMainPlayback(activeItem)} aria-label={audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Pause song" : "Play song"}>{audio.playing && (audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic`) ? "Ⅱ" : "▶"}</button>
@@ -500,8 +515,8 @@ function CollabGalleryContent({
             hideMusicVideoTab={selected.from === "collabs"}
             listeningRoom
             artistLine={selected.from === "collabs" ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}` : selected.release.artist?.trim() || "CHXNDLER"}
-            acousticAudioSrc={ACOUSTIC_SONG_SLUGS.has(selected.release.slug) ? `/api/audio?path=${encodeURIComponent(`${selected.release.slug}-acoustic.mp3`)}` : null}
-            acousticCoverSrc={ACOUSTIC_SONG_SLUGS.has(selected.release.slug) ? songCoverPath(`${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
+            acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? `/api/audio?path=${encodeURIComponent(`${selected.release.slug}-acoustic.mp3`)}` : null}
+            acousticCoverSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? songCoverPath(`${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
             invitedName={invitedArtistName || invitedDisplayName || "YOU"}
             invitedEmail={invitedEmail}
           />
