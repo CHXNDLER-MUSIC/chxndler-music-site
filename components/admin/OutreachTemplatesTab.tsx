@@ -2,8 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { playlistOutreachTemplates } from "@/lib/playlistOutreachTemplates";
-import SetlistBuilder from "@/components/admin/SetlistBuilder";
-import SongIntrosPage from "@/components/admin/SongIntrosPage";
 
 type Template = { id: string; name: string; channel: string; subject?: string; previewText?: string; body: string };
 
@@ -67,7 +65,6 @@ const samples: Record<string, string> = {
 const inputClass = "w-full rounded-lg border border-white/10 bg-[#101014] px-3 py-2 text-sm text-white";
 
 export default function OutreachTemplatesTab() {
-  const [websiteView, setWebsiteView] = useState<"setlists" | "intros" | "messages">("setlists");
   const [selectedId, setSelectedId] = useState(templates[0].id);
   const [values, setValues] = useState(samples);
   const [subjectDraft, setSubjectDraft] = useState(templates[0].subject || "");
@@ -110,7 +107,7 @@ export default function OutreachTemplatesTab() {
   }
   function resetSample() { setValues(samples); }
 
-  return <div className="space-y-5"><nav aria-label="Website templates" className="flex gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-[#101014] p-1">{([["setlists", "Setlists"], ["intros", "Song Intros"], ["messages", "Message Templates"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={websiteView === key} onClick={() => setWebsiteView(key)} className={`min-h-11 shrink-0 rounded-lg px-4 text-sm font-semibold ${websiteView === key ? "bg-white/[.08] text-white" : "text-white/50 hover:bg-white/[.04] hover:text-white"}`}>{label}</button>)}</nav>{websiteView === "setlists" ? <SetlistBuilder /> : websiteView === "intros" ? <SongIntrosPage /> : <section className="grid gap-5 lg:grid-cols-[minmax(15rem,.7fr)_minmax(0,1.3fr)]">
+  return <div className="space-y-5"><section className="grid gap-5 lg:grid-cols-[minmax(15rem,.7fr)_minmax(0,1.3fr)]">
     <div className="space-y-4">
       <label className="block text-xs font-semibold text-white/55">MESSAGE TEMPLATE
         <select value={selectedId} onChange={event => setSelectedId(event.target.value)} className={`${inputClass} mt-1`}>
@@ -133,5 +130,5 @@ export default function OutreachTemplatesTab() {
       {subject && <div className="mb-3 rounded-lg bg-white/[.04] px-3 py-2"><p className="text-[.62rem] uppercase tracking-wide text-white/35">Subject</p><p className="mt-1 text-sm font-semibold text-white/85">{subject}</p></div>}
       <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap break-words font-sans text-sm leading-6 text-white/75">{body}</pre>
     </div>
-  </section>}</div>;
+  </section></div>;
 }

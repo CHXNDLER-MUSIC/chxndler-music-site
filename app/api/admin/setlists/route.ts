@@ -15,9 +15,9 @@ const defaultTasks = [
     ["Finalize the setlist and share it with the band", "Set & Rehearsals", 28], ["Schedule Band Practice 1", "Set & Rehearsals", 28], ["Schedule Band Practice 2", "Set & Rehearsals", 28], ["Book a videographer", "Promotion", 28], ["Book a photographer", "Promotion", 28], ["Update the website with the show details", "Promotion", 28], ["Create or update the event page", "Promotion", 28],
     ["Make promo videos", "Promotion", 21], ["Hang flyers", "Promotion", 21], ["Invite people to the event page", "Promotion", 21],
     ["Practice the acoustic set in my room", "Set & Rehearsals", 14], ["Practice the electric set in my room", "Set & Rehearsals", 14], ["Complete Band Practice 1", "Set & Rehearsals", 14],
-    ["Record my acoustic practice", "Recording", 14], ["Record my electric practice", "Recording", 14], ["Record Band Practice 1", "Recording", 14],
-    ["Complete Band Practice 2", "Set & Rehearsals", 7], ["Cut out the CHXNDLER cards", "Cards", 7], ["Record Band Practice 2", "Recording", 7],
-  ].map(([title, category, offset]) => ({ id: crypto.randomUUID(), title, category, offset, dueDate: null, manualDueDate: false, notes: "", done: false, notNeeded: false, recordingUrl: "", rehearsalDate: "" })),
+    ["Practice acoustic in room", "Recording", 14], ["Practice electric in room", "Recording", 14], ["Band practice 1", "Recording", 14],
+    ["Complete Band Practice 2", "Set & Rehearsals", 7], ["Cut out the CHXNDLER cards", "Cards", 7], ["Band practice 2", "Recording", 7], ["Cut cards", "Recording", 7],
+  ].map(([title, category, offset]) => ({ id: crypto.randomUUID(), title, category, offset, dueDate: null, manualDueDate: false, notes: "", done: category === "Recording", notNeeded: false, recordingUrl: "", rehearsalDate: "" })),
   ...[
     ["Gear", ["Laptop", "Laptop charger", "Capo", "Acoustic guitar", "Electric guitar", "Interface", "Interface power cord", "Thunderbolt cord", "USB-to-laptop adapter", "Green cable", "Pink cable", "XLR cable", "Splitter cable for iPhone to sound engineer", "iPhone plug-in connector", "Tripod"]],
     ["Cards", ["CHXNDLER card display", "CHXNDLER cards in bulk", "Shoes for the guys"]],
@@ -86,7 +86,8 @@ export async function GET() {
       profile: primaryProfile,
     };
   });
-  return json({ sets: sets.data || [], catalog, defaults: defaults.data?.tasks || defaultTasks });
+  const savedDefaults = Array.isArray(defaults.data?.tasks) && defaults.data.tasks.length ? defaults.data.tasks : defaultTasks;
+  return json({ sets: sets.data || [], catalog, defaults: savedDefaults });
 }
 
 export async function POST(request: Request) {

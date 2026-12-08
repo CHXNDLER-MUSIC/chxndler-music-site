@@ -13,6 +13,8 @@ async function authorize() {
   return { ok: true as const };
 }
 function normalize(value: unknown) { return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").trim(); }
+const excludedIntroTitles = new Set(["Space Music", "Welcome Back", "Welcome to the Heartverse", "You Are Home"].map(normalize));
+function isExcludedIntroSong(title: string) { return excludedIntroTitles.has(normalize(title)); }
 function canonicalTitle(value: string) {
   return normalize(value.replace(/\s*\([^)]*(?:acoustic|remix|soundtrack)[^)]*\)\s*$/i, ""));
 }
@@ -29,10 +31,15 @@ export async function GET() {
     error = fallback.error;
   }
   if (error) return reply({ error: `Song intros are unavailable: ${error.message}` }, 500);
-  const catalog = data || [];
+  const catalog = (data || []).filter(song => !isExcludedIntroSong(song.title));
   const rows = catalog.map(song => {
     const entry = liveIntroLibrary.find(item => item.group === "catalog" && canonicalTitle(song.title) === normalize(item.title));
-    return { ...song, coverArt: `/covers/${song.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\?+$/, "").toUpperCase()}.webp`, source: entry || null };
+    return {
+      ...song,
+      ...(schemaMissing && entry ? { live_one_liner: entry.oneLiner, live_intro: entry.fullIntro } : {}),
+      coverArt: `/covers/${song.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\?+$/, "").toUpperCase()}.webp`,
+      source: entry || null,
+    };
   });
   const matchedTitles = new Set(rows.filter(row => row.source).map(row => row.source!.title));
   const needsReview = liveIntroLibrary.filter(entry => entry.group === "review" || !matchedTitles.has(entry.title)).map(entry => ({
@@ -54,6 +61,7 @@ export async function POST(request: Request) {
     let updatedRecords = 0, updatedOneLiners = 0, updatedFullIntros = 0;
     const failures: string[] = [];
     for (const song of songs || []) {
+      if (isExcludedIntroSong(song.title)) continue;
       const entry = liveIntroLibrary.find(item => item.group === "catalog" && canonicalTitle(song.title) === normalize(item.title));
       if (!entry) continue;
       const patch: Record<string, string> = {};
