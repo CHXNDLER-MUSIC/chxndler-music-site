@@ -4,7 +4,23 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import CollabInviteExperience from "@/components/collab/CollabInviteExperience";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "An Invitation to Create · CHXNDLER", referrer: "no-referrer", robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: "Invitation to the Heartverse",
+  description: "You're invited to collaborate with CHXNDLER in The Heartverse.",
+  openGraph: {
+    title: "Invitation to the Heartverse",
+    description: "You're invited to collaborate with CHXNDLER in The Heartverse.",
+    siteName: "CHXNDLER",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Invitation to the Heartverse",
+    description: "You're invited to collaborate with CHXNDLER in The Heartverse.",
+  },
+  referrer: "no-referrer",
+  robots: { index: false, follow: false },
+};
 
 export default async function PersonalizedCollabInvite({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

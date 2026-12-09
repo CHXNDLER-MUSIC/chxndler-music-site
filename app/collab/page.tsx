@@ -18,15 +18,18 @@ import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "You're Invited · CHXNDLER",
-  description: "You're invited to create with CHXNDLER in The Heartverse.",
+  title: "Invitation to the Heartverse",
+  description: "You're invited to collaborate with CHXNDLER in The Heartverse.",
   openGraph: {
-    title: "You're Invited · CHXNDLER",
-    description: "You're invited to create with CHXNDLER in The Heartverse.",
+    title: "Invitation to the Heartverse",
+    description: "You're invited to collaborate with CHXNDLER in The Heartverse.",
+    siteName: "CHXNDLER",
+    type: "website",
   },
   twitter: {
-    title: "You're Invited · CHXNDLER",
-    description: "You're invited to create with CHXNDLER in The Heartverse.",
+    card: "summary_large_image",
+    title: "Invitation to the Heartverse",
+    description: "You're invited to collaborate with CHXNDLER in The Heartverse.",
   },
 };
 
