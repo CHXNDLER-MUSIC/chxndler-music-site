@@ -3,14 +3,11 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { createSupabaseServerClientWithJwt } from '@/lib/supabaseServer';
-import { isConfiguredAdmin } from '@/lib/collaborationRules.mjs';
-import { isAdminEmail } from '@/lib/adminAccess';
+import { isAdminSiteEmail } from '@/lib/adminAccess';
 
 // Shared server-side auth checks for API routes.
 // Uses the `sb-access-token` cookie that middleware keeps in sync with the
 // validated Supabase session — the same token every existing route reads.
-
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'info@chxndler-music.com').toLowerCase();
 
 export type ApiUser = { user: User; supabase: SupabaseClient };
 
@@ -43,7 +40,7 @@ export async function getApiUser(): Promise<ApiUser | null> {
 }
 
 export function isAdminUser(user: User): boolean {
-  return isAdminEmail(user.email) || isConfiguredAdmin(user.email, ADMIN_EMAIL);
+  return isAdminSiteEmail(user.email);
 }
 
 export function unauthorized() {

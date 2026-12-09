@@ -6,13 +6,17 @@ export async function GET(request: NextRequest) {
   const code = requestUrl.searchParams.get('code');
   const token_hash = requestUrl.searchParams.get('token_hash');
   const type = requestUrl.searchParams.get('type');
-  const next = requestUrl.searchParams.get('next') ?? '/';
+  const requestedNext = requestUrl.searchParams.get('next') ?? '/';
+  // Only allow same-site relative destinations. The callback URL is user supplied.
+  const next = requestedNext.startsWith('/') && !requestedNext.startsWith('//')
+    ? requestedNext
+    : '/';
+  const isRecovery = next.startsWith('/auth/reset-password') || type === 'recovery';
   const origin = requestUrl.origin;
   const profileSetup = requestUrl.searchParams.get('profileSetup');
 
   if (process.env.NODE_ENV !== "production") {
     console.log('[auth/callback] ========== REQUEST RECEIVED ==========');
-    console.log('[auth/callback] Full URL:', requestUrl.toString());
     console.log('[auth/callback] Parsed:', {
       code: code ? `${code.substring(0, 10)}...` : 'MISSING',
       token_hash: token_hash ? `${token_hash.substring(0, 10)}...` : 'MISSING',
@@ -26,7 +30,9 @@ export async function GET(request: NextRequest) {
   // Handle case where no code is provided (could be token_hash for older flows)
   if (!code && !token_hash) {
     console.error('[auth/callback] Missing both code and token_hash parameters');
-    return NextResponse.redirect(`${origin}/?error=missing_code&details=no_auth_params`);
+    return NextResponse.redirect(isRecovery
+      ? `${origin}/auth/reset-password?error=missing_code`
+      : `${origin}/?error=missing_code&details=no_auth_params`);
   }
 
   // Build redirect URL early so we can set cookies directly on it
@@ -85,7 +91,7 @@ export async function GET(request: NextRequest) {
     if (process.env.NODE_ENV !== "production") console.log('[auth/callback] Verifying token_hash (legacy flow)...');
     const result = await supabase.auth.verifyOtp({
       token_hash,
-      type: type as 'email' | 'magiclink',
+      type: type as 'email' | 'magiclink' | 'recovery',
     });
     sessionData = result.data;
     error = result.error;
@@ -101,13 +107,16 @@ export async function GET(request: NextRequest) {
     // Handle specific error types
     if (error.message?.includes('code verifier') || error.message?.includes('PKCE')) {
       console.error('[auth/callback] PKCE error - user likely clicked link in different browser');
+      if (isRecovery) return NextResponse.redirect(`${origin}/auth/reset-password?error=wrong_browser`);
       return NextResponse.redirect(`${origin}/?error=wrong_browser&details=pkce_mismatch`);
     }
     if (error.message?.includes('expired') || error.message?.includes('invalid')) {
       console.error('[auth/callback] Link expired or invalid');
+      if (isRecovery) return NextResponse.redirect(`${origin}/auth/reset-password?error=link_expired`);
       return NextResponse.redirect(`${origin}/?error=link_expired`);
     }
 
+    if (isRecovery) return NextResponse.redirect(`${origin}/auth/reset-password?error=auth_exchange_failed`);
     return NextResponse.redirect(`${origin}/?error=auth_exchange_failed&details=${encodeURIComponent(error.message)}`);
   }
 
@@ -121,6 +130,7 @@ export async function GET(request: NextRequest) {
   // If we got here without an error but also without a session, something went wrong
   if (!sessionData?.session) {
     console.error('[auth/callback] No session returned despite no error');
+    if (isRecovery) return NextResponse.redirect(`${origin}/auth/reset-password?error=no_session`);
     return NextResponse.redirect(`${origin}/?error=no_session&details=auth_returned_empty`);
   }
 

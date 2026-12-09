@@ -83,6 +83,21 @@ export default function AuthCallbackPage() {
         // 2) Otherwise, handle the PKCE code flow from query string
         const code = searchParams.get("code");
         if (code) {
+          // Recovery links use the server callback so the verifier cookie is
+          // read from the same request that exchanges the PKCE code.
+          const recoveryIntent = window.localStorage.getItem("chx_auth_intent") === "password_recovery";
+          const isRecoveryLink = searchParams.get("next")?.startsWith("/auth/reset-password")
+            || searchParams.get("type") === "recovery"
+            || recoveryIntent;
+          if (isRecoveryLink) {
+            const callbackUrl = new URL("/api/auth/callback", window.location.origin);
+            searchParams.forEach((value, key) => callbackUrl.searchParams.set(key, value));
+            if (!callbackUrl.searchParams.get("next")?.startsWith("/auth/reset-password")) {
+              callbackUrl.searchParams.set("next", "/auth/reset-password?recovery=1");
+            }
+            window.location.replace(callbackUrl.toString());
+            return;
+          }
           const { data, error } = await supabaseBrowser.auth.exchangeCodeForSession(code);
           if (error) throw error;
           if (!data?.session) throw new Error("No session returned after code exchange");

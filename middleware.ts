@@ -1,10 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import type { User } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isAdminSiteEmail } from '@/lib/adminAccess';
 
 // Routes that should bypass auth checks completely
 const AUTH_BYPASS_ROUTES = [
   '/auth/callback',
+  '/api/auth/callback',
   '/auth/confirm',
 ];
 
@@ -106,6 +108,27 @@ export async function middleware(request: NextRequest) {
     } else {
       supabaseResponse.cookies.set('sb-access-token', '', { path: '/', maxAge: 0 });
     }
+  }
+
+  const isAdminApi = pathname === '/api/admin' || pathname.startsWith('/api/admin/');
+  const isAdminPage = pathname === '/admin' || pathname.startsWith('/admin/');
+  const canAccessAdmin = !!user && isAdminSiteEmail(user.email);
+
+  if (isAdminApi && !canAccessAdmin) {
+    const response = NextResponse.json({ error: user ? 'Forbidden' : 'Unauthorized' }, { status: user ? 403 : 401 });
+    supabaseResponse.cookies.getAll().forEach(cookie => response.cookies.set(cookie));
+    return response;
+  }
+
+  // Keep the root admin route available as the password sign-in screen. All
+  // other admin pages require the one authorized account before rendering.
+  if (isAdminPage && !canAccessAdmin && pathname !== '/admin') {
+    const destination = request.nextUrl.clone();
+    destination.pathname = '/admin';
+    destination.search = '';
+    const response = NextResponse.redirect(destination);
+    supabaseResponse.cookies.getAll().forEach(cookie => response.cookies.set(cookie));
+    return response;
   }
 
   return supabaseResponse;

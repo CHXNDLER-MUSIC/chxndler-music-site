@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { isAdminEmail } from "@/lib/adminAccess";
+import { isAdminEmail, isAdminSiteEmail } from "@/lib/adminAccess";
 
 function emailForUsername(username: string) {
   const value = username.trim().toLowerCase();
@@ -18,8 +18,9 @@ function emailForUsername(username: string) {
 export default function SignInPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params?.get("next") || "/dashboard";
-  const [username, setUsername] = useState(next === "/admin" ? "cgpierce@me.com" : "");
+  const requestedNext = params?.get("next") || "/dashboard";
+  const next = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/dashboard";
+  const [username, setUsername] = useState(next.startsWith("/admin") ? "alien" : "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export default function SignInPage() {
     window.localStorage.removeItem("chx_auth_intent");
 
     let destination = next;
-    if (!isAdminEmail(data.user.email) && destination === "/admin") destination = "/";
+    if (!isAdminSiteEmail(data.user.email) && destination.startsWith("/admin")) destination = "/";
     if (!isAdminEmail(data.user.email) && destination === "/dashboard") {
       try {
         const { error: profileError } = await supabaseBrowser.rpc("ensure_profile");

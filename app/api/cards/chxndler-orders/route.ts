@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { getSupabaseAdmin } from '@/lib/supabaseServer';
-
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'info@chxndler-music.com';
+import { isAdminSiteEmail } from '@/lib/adminAccess';
 
 export async function GET() {
   try {
@@ -27,7 +26,7 @@ export async function GET() {
       userEmail = user?.email || null;
     } catch {}
 
-    const isAdmin = userEmail === ADMIN_EMAIL;
+    const isAdmin = isAdminSiteEmail(userEmail);
 
     const admin = getSupabaseAdmin();
     const { data, error } = await admin

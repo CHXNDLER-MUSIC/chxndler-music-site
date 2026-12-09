@@ -5,8 +5,14 @@ export const metadata: Metadata = {
   manifest: "/admin/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "CHXNDLER Admin",
+    title: "CHXNDLER",
     statusBarStyle: "black-translucent",
+  },
+  icons: {
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
   },
 };
 

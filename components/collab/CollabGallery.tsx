@@ -133,6 +133,7 @@ function CollabGalleryContent({
   const openingItemRef = useRef(false);
   const buttonAudioRef = useRef<HTMLAudioElement | null>(null);
   const warpAudioRef = useRef<HTMLAudioElement | null>(null);
+  const warpVideoRef = useRef<HTMLVideoElement | null>(null);
   const audio = useBrandAudio();
   const { playClick: playCoverOpenSound } = useInteractionSound({ clickKey: "close" });
 
@@ -203,10 +204,12 @@ function CollabGalleryContent({
         finished = true;
         window.clearTimeout(timeout);
         sound.removeEventListener("ended", finish);
+        sound.removeEventListener("error", finish);
         resolve();
       };
       const timeout = window.setTimeout(finish, fallbackMs);
       sound.addEventListener("ended", finish, { once: true });
+      sound.addEventListener("error", finish, { once: true });
       try {
         sound.currentTime = 0;
         void sound.play().catch(finish);
@@ -214,13 +217,43 @@ function CollabGalleryContent({
     });
   }
 
+  function playWarpVideoAndWait() {
+    const video = warpVideoRef.current;
+    if (!video) return Promise.resolve();
+    return new Promise<void>(resolve => {
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(timeout);
+        video.removeEventListener("ended", finish);
+        video.removeEventListener("error", finish);
+        resolve();
+      };
+      const timeout = window.setTimeout(finish, 15000);
+      video.addEventListener("ended", finish, { once: true });
+      video.addEventListener("error", finish, { once: true });
+      try {
+        video.currentTime = 0;
+        void video.play().catch(finish);
+      } catch { finish(); }
+    });
+  }
+
+  function playWarpEffect() {
+    setWarpActive(true);
+    return Promise.all([
+      playAndWait(warpAudioRef.current, 15000),
+      playWarpVideoAndWait(),
+    ]);
+  }
+
   async function returnHome() {
     if (returningHome) return;
     setReturningHome(true);
     await playAndWait(buttonAudioRef.current, 900);
-    void playAndWait(warpAudioRef.current, 3000);
-    setWarpActive(true);
-    window.setTimeout(() => router.replace("/"), 2800);
+    await playWarpEffect();
+    router.replace("/");
   }
 
   const items = useMemo<SelectedItem[]>(() => {
@@ -343,8 +376,7 @@ function CollabGalleryContent({
       });
     }
     playCoverOpenSound();
-    setWarpActive(true);
-    void playAndWait(warpAudioRef.current, 1200).then(() => {
+    void playWarpEffect().then(() => {
       setWarpActive(false);
       setActiveItemId(item.id);
       setSelected(item);
@@ -448,7 +480,7 @@ function CollabGalleryContent({
   return (
     <main className="collab-page">
       <div className="collab-shooting-stars" aria-hidden="true">{shootingStars.map(star => <span key={star.id} className={`collab-shooting-star${star.headAtStart ? " head-left" : ""}`} style={{ left: `${star.left}%`, top: `${star.top}%`, width: `${star.width}px`, animationDuration: `${star.duration}ms`, "--meteor-angle": `${star.angle}deg`, "--meteor-x": `${star.travelX}vw`, "--meteor-y": `${star.travelY}vh`, "--meteor-glow": star.glow } as CSSProperties} />)}</div>
-      {warpActive && <video autoPlay muted playsInline aria-hidden="true" className="pointer-events-none fixed inset-0 z-[10000] h-full w-full object-cover"><source src="/skies/lightspeed.mp4" type="video/mp4" /></video>}
+      <video ref={warpVideoRef} muted playsInline preload="auto" aria-hidden="true" className={`pointer-events-none fixed inset-0 h-full w-full object-cover transition-opacity duration-150 ${warpActive ? "z-[10000] opacity-100" : "-z-10 opacity-0"}`}><source src="/skies/lightspeed.mp4" type="video/mp4" /></video>
       <header className={`collab-heading${showSwitchArtist ? " has-switch" : ""}`}>
         <button type="button" className="collab-wordmark" onClick={() => void returnHome()} disabled={returningHome}>{returningHome ? "PREPARING WARP" : "THE HEARTVERSE"}</button>
         {showSwitchArtist && <button type="button" onClick={async () => { await fetch("/api/collab/logout", { method: "POST" }); window.location.assign("/collab"); }} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold tracking-normal text-white/65 transition hover:border-[#FD52AF]/50 hover:text-white">Switch artist</button>}
@@ -647,7 +679,7 @@ function CollabGalleryContent({
         .collab-tabs button:focus-visible,.collab-back:focus-visible{outline:2px solid #ff3ea5;outline-offset:2px}
         .collab-grid{max-width:1600px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.55rem,1vw,1rem)}
         .collab-discovery{max-width:1600px;margin:0 auto}.collab-carousel-shell{position:relative;margin:0 auto;max-width:1100px;padding:0 1rem}.collab-carousel-viewport{position:relative;overflow:hidden;width:100%;outline:none;touch-action:pan-y;user-select:none}.collab-carousel-viewport:focus-visible{outline:1px solid rgba(255,62,165,.45);outline-offset:5px}.collab-carousel-track{display:flex;align-items:center;transition:transform .48s cubic-bezier(.22,.7,.2,1);will-change:transform;padding:1.25rem 0}.collab-carousel-slide{position:relative;flex:0 0 auto;aspect-ratio:1;transition:transform .48s cubic-bezier(.22,.7,.2,1),opacity .35s ease}.collab-carousel-slide.is-active{z-index:2}.collab-artwork-open{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;border:0;border-radius:3px;background:#111;cursor:pointer}.collab-artwork-open img{display:block;width:100%;height:100%;object-fit:contain}.collab-artwork-open img,.collab-grid .collab-cover img,.collab-video-card>img{animation:collab-cover-float 5.8s ease-in-out infinite;transform-origin:center;will-change:transform}.collab-carousel-slide:nth-child(3n+2) .collab-artwork-open img,.collab-grid .collab-cover:nth-child(3n+2) img,.collab-video-card:nth-child(3n+2)>img{animation-delay:-1.9s}.collab-carousel-slide:nth-child(3n) .collab-artwork-open img,.collab-grid .collab-cover:nth-child(3n) img,.collab-video-card:nth-child(3n)>img{animation-delay:-3.7s}.collab-artwork-play{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:3.3rem;height:3.3rem;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.42);border-radius:50%;background:rgba(8,8,11,.58);color:white;font-size:1.1rem;backdrop-filter:blur(8px);cursor:pointer;opacity:.86;transition:opacity .2s,background .2s}.collab-artwork-play:hover{opacity:1;background:rgba(8,8,11,.8)}.collab-arrow{position:absolute;z-index:4;top:50%;display:grid;place-items:center;width:2.7rem;height:2.7rem;transform:translateY(-50%);border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(8,8,11,.75);color:white;font-size:2rem;line-height:1;cursor:pointer}.collab-arrow-left{left:-.2rem}.collab-arrow-right{right:-.2rem}.collab-carousel-count{margin:.25rem auto 0;text-align:center;color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-song-info{max-width:42rem;margin:.15rem auto 0;padding:0 1rem;text-align:center}.collab-song-artist{margin:0 0 .35rem;color:#fff;font-size:.68rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase}.collab-song-info h1{margin:0;color:#ff3ea5;font-size:clamp(1.55rem,4vw,2.5rem);font-weight:900;letter-spacing:-.035em;line-height:1.1}.collab-song-description{max-width:34rem;margin:.55rem auto 0;color:rgba(255,255,255,.64);font-size:.9rem;line-height:1.5}.collab-mini-player{display:flex;align-items:center;gap:.65rem;max-width:29rem;margin:1rem auto 0;color:rgba(255,255,255,.65);font-size:.7rem;font-variant-numeric:tabular-nums}.collab-mini-player>button{display:grid;place-items:center;width:2.25rem;height:2.25rem;flex:0 0 auto;border:0;border-radius:50%;background:#ff3ea5;color:#09090c;font-size:.9rem;font-weight:900;cursor:pointer}.collab-mini-player input{flex:1;min-width:0;height:3px;accent-color:#ff3ea5;cursor:pointer}.collab-song-actions{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem}.collab-explore{border:0;border-radius:999px;background:#ff3ea5;padding:.75rem 1.2rem;color:#09090c;font-size:.72rem;font-weight:900;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}.collab-song-count{color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-view-toggle,.collab-grid-tools button{display:grid;place-items:center;width:2rem;height:2rem;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:transparent;color:rgba(255,255,255,.65);font-size:1rem;cursor:pointer}.collab-grid-tools{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;max-width:1600px;margin:0 auto .65rem;color:rgba(255,255,255,.45);font-size:.65rem;font-variant-numeric:tabular-nums}.collab-grid .collab-cover img{height:100%;object-fit:contain}.collab-grid .collab-cover{aspect-ratio:1}
-        @keyframes collab-cover-float{0%,100%{transform:translateY(0) scale(1.015)}50%{transform:translateY(-3px) scale(1.015)}}
+        @keyframes collab-cover-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1)}}
         .collab-carousel-shell{width:min(100%,1100px)}
         .collab-carousel-slide{transition:transform .48s cubic-bezier(.22,.7,.2,1),filter .25s ease}
         .collab-mini-player>button{width:2.75rem;height:2.75rem}

@@ -15,6 +15,17 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    const callbackError = params.get("error");
+    if (callbackError) {
+      const messages: Record<string, string> = {
+        wrong_browser: "Open the reset link in the same browser where you requested it, then try again.",
+        link_expired: "That reset link has expired. Request a new one and open the latest email.",
+        missing_code: "The reset link is incomplete. Request a new password reset email.",
+        auth_exchange_failed: "We couldn’t verify that reset link. Request a new password reset email.",
+        no_session: "The reset link could not start a password reset session. Request a new one.",
+      };
+      setError(messages[callbackError] || "We couldn’t verify that reset link. Request a new one.");
+    }
     const { data: listener } = supabaseBrowser.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") setStage("change");
     });
@@ -31,7 +42,7 @@ export default function ResetPasswordPage() {
   async function sendReset(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
     window.localStorage.setItem("chx_auth_intent", "password_recovery");
-    const { error: resetError } = await supabaseBrowser.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback?next=%2Fauth%2Freset-password` });
+    const { error: resetError } = await supabaseBrowser.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback?next=%2Fauth%2Freset-password%3Frecovery%3D1` });
     if (resetError) window.localStorage.removeItem("chx_auth_intent");
     if (resetError) setError("We couldn’t send a password reset email. Check the address and try again.");
     else { setStage("sent"); setMessage("If an account exists for that address, a password reset link is on its way."); }
