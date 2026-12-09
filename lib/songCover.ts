@@ -11,6 +11,10 @@ const COVER_OVERRIDES: Record<string, string> = {
   "love-at-first-swipe": "/covers/LOVE AT FIRST SWIPE.webp",
   "three-cheers-for-five-years": "/covers/THREE CHEERS FOR FIVE YEARS.webp",
   "wow-no-cow": "/covers/WOW NO COW.webp",
+  // Pin both Happy Meal versions to their matching artwork. The live collab
+  // catalog can serve cached/default artwork when relying on title fallback.
+  "happy-meal": "/covers/HAPPY MEAL.webp?v=2",
+  "happy-meal-acoustic": "/covers/HAPPY MEAL (ACOUSTIC).webp?v=2",
   "am-i-pretty-when-i-cry": "/covers/AM I PRETTY WHEN I CRY.webp",
   "am-i-pretty-when-i-cry-acoustic": "/covers/AM I PRETTY WHEN I CRY_ (ACOUSTIC).webp",
   "were-just-friends-acoustic": "/covers/WE'RE JUST FRIENDS (Acoustic).webp",
