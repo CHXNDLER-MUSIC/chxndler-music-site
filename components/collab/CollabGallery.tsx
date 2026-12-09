@@ -18,10 +18,15 @@ const isRemixVersion = (song: Pick<ArtistRelease, "slug" | "title">) => /\bremix
 const remixButtonLabel = (title: string) => /bluma game soundtrack/i.test(title)
   ? "Bluma Game Edition"
   : title.match(/\(([^)]*remix[^)]*)\)\s*$/i)?.[1] || "Remix";
-const INSTRUMENTAL_TRACK_FILES: Record<string, string> = {
-  "a-little-soul": "A LITTLE SOUL (INSTRUMENTAL).mp3",
-};
-
+const versionFamilyKey = (title: string) => title
+  .replace(/\s*\([^)]*\)\s*$/i, "")
+  .replace(/[‘’ʼ`]/g, "'")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const acousticVersionFor = (release: ArtistRelease, songs: ArtistRelease[]) => songs.find(song =>
+  song.slug.toLowerCase() === `${release.slug.toLowerCase()}-acoustic` ||
+  (song.title.toLowerCase().includes("(acoustic)") && versionFamilyKey(song.title) === versionFamilyKey(release.title))
+);
 type Tab = "collabs" | "video";
 type VideoReleaseTab = "released" | "unreleased";
 type SelectedItem = {
@@ -284,7 +289,7 @@ function CollabGalleryContent({
     if (item.audioUrl) {
       const acoustic = audio.activeId === `${item.id}:acoustic`;
       const id = acoustic ? `${item.id}:acoustic` : item.id;
-      const acousticRelease = acoustic ? acousticReleaseFor(item.release) : null;
+      const acousticRelease = acoustic ? acousticVersionFor(item.release, [...artistReleases, ...unreleasedSongs, ...(item.release.relatedVersions || [])]) : null;
       const src = acoustic ? acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`) : item.audioUrl;
       audio.play(id, src, {
         title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title,
@@ -323,7 +328,7 @@ function CollabGalleryContent({
     if (!item.audioUrl) return;
     const acoustic = audio.activeId === `${item.id}:acoustic`;
     const id = acoustic ? `${item.id}:acoustic` : item.id;
-    const acousticRelease = acoustic ? acousticReleaseFor(item.release) : null;
+    const acousticRelease = acoustic ? acousticVersionFor(item.release, [...artistReleases, ...unreleasedSongs, ...(item.release.relatedVersions || [])]) : null;
     const src = acoustic ? acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`) : item.audioUrl;
     audio.toggle(id, src, { title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
   };
@@ -357,26 +362,25 @@ function CollabGalleryContent({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [category, galleryMode, selected, items, activeItem, audio, activeIndex, moveCarousel, toggleMainPlayback]);
 
-  const availableVersionSongs = [...artistReleases, ...unreleasedSongs];
-  const acousticReleaseFor = (release: ArtistRelease) => availableVersionSongs.find(song =>
-    song.slug.toLowerCase() === `${release.slug.toLowerCase()}-acoustic` ||
-    (song.title.toLowerCase().includes("(acoustic)") && versionFamilyKey(song.title) === versionFamilyKey(release.title))
-  );
-  const versionFamilyKey = (title: string) => title
-    .replace(/\s*\([^)]*remix[^)]*\)\s*$/i, "")
-    .replace(/[‘’ʼ`]/g, "'")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const availableVersionSongs = [...artistReleases, ...unreleasedSongs, ...(selected?.release.relatedVersions || [])]
+    .filter((song, index, rows) => rows.findIndex(other => other.slug === song.slug) === index);
   const selectedFamilyKey = selected ? versionFamilyKey(selected.release.title) : "";
   const acousticRelease = selected
-    ? acousticReleaseFor(selected.release)
+    ? acousticVersionFor(selected.release, availableVersionSongs)
     : null;
-  const remixCardVariants = selected
-    ? Array.from(new Map(availableVersionSongs
-      .filter(song => song.title.toLowerCase().includes("remix") && versionFamilyKey(song.title) === selectedFamilyKey && song.cardArt)
-      .map(song => [song.slug, song])).values())
-      .map(song => ({ label: song.title.match(/\(([^)]*remix[^)]*)\)\s*$/i)?.[1] || "Remix", src: song.cardArt! }))
+  const remixAudioVariants = selected
+    ? availableVersionSongs
+      .filter(song => song.slug !== selected.release.slug && isRemixVersion(song) && versionFamilyKey(song.title) === selectedFamilyKey && song.audioAvailable !== false)
+      .map(song => ({
+        key: song.slug,
+        label: remixButtonLabel(song.title),
+        title: song.title,
+        audioSrc: song.audioUrl || releaseAudioSrc(song.slug),
+        coverArt: song.coverArt,
+        cardArt: song.cardArt,
+      }))
     : [];
+  const remixCardVariants = remixAudioVariants.filter(variant => variant.cardArt).map(variant => ({ label: variant.label, src: variant.cardArt! }));
 
   const modalBackground = selected?.backgroundUrl ? (
     <div className="collab-modal-background">
@@ -526,11 +530,9 @@ function CollabGalleryContent({
             key={selected.id}
             release={selected.release}
             audioSrcOverride={selected.release.audioAvailable === false ? "" : selected.audioUrl}
-            instrumentalSrcOverride={selected.from === "collabs" && INSTRUMENTAL_TRACK_FILES[selected.release.slug] ? `/api/audio?path=${encodeURIComponent(INSTRUMENTAL_TRACK_FILES[selected.release.slug])}` : null}
             audioIdOverride={selected.id}
             lyricsUrlOverride={undefined}
             showLyricsSection={false}
-            showInstrumentalControl={selected.from === "collabs"}
             meaningUrlOverride={null}
             showCollabRequest={selected.from === "collabs"}
             showStreamingLinks={selected.release.isReleased === true}
@@ -543,6 +545,7 @@ function CollabGalleryContent({
             acousticCardArt={acousticRelease?.cardArt || null}
             acousticSpotifyUrl={acousticRelease?.spotifyUrl || (selected.release.slug === "am-i-pretty-when-i-cry" ? "https://open.spotify.com/track/2lIt1mLY1ZLYIUtRyZJoNG" : null)}
             acousticAppleMusicUrl={acousticRelease?.appleMusicUrl || (selected.release.slug === "am-i-pretty-when-i-cry" ? "https://music.apple.com/us/album/am-i-pretty-when-i-cry-acoustic/6802125844?i=6802125845" : null)}
+            remixAudioVariants={remixAudioVariants}
             remixCardVariants={remixCardVariants}
             invitedName={invitedArtistName || invitedDisplayName || "YOU"}
             invitedEmail={invitedEmail}

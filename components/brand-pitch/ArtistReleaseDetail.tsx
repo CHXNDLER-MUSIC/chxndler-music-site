@@ -65,6 +65,7 @@ export default function ArtistReleaseDetail({
   acousticCardArt: acousticCardArtOverride = null,
   acousticSpotifyUrl = null,
   acousticAppleMusicUrl = null,
+  remixAudioVariants = [],
   remixCardVariants = [],
   instrumentalSrcOverride = null,
   audioIdOverride,
@@ -91,6 +92,7 @@ export default function ArtistReleaseDetail({
   acousticCardArt?: string | null;
   acousticSpotifyUrl?: string | null;
   acousticAppleMusicUrl?: string | null;
+  remixAudioVariants?: Array<{ key: string; label: string; title: string; audioSrc: string; coverArt: string; cardArt: string | null }>;
   remixCardVariants?: Array<{ label: string; src: string }>;
   instrumentalSrcOverride?: string | null;
   audioIdOverride?: string;
@@ -120,7 +122,7 @@ export default function ArtistReleaseDetail({
   const detailTabs = ([
     ["about", "About", listeningRoom],
     ["lyrics", "Lyrics", showLyricsSection || lyrics.status !== "missing"],
-    ["collectible", "Collectible", !!release.cardArt || !!acousticAudioSrc || remixCardVariants.length > 0],
+    ["collectible", "Collectible", !!release.cardArt || !!acousticAudioSrc || remixCardVariants.length > 0 || remixAudioVariants.length > 0],
     ["video", "Music Video", !hideMusicVideoTab && !!release.videoEmbedUrl],
   ] as const).filter(([key, , available]) => (key !== "video" || (!hideMusicVideoTab && !!release.videoEmbedUrl)) && (!onlyAvailableTabs || available));
   useEffect(() => { if (detailTab && !detailTabs.some(([key]) => key === detailTab)) setDetailTab(onlyAvailableTabs ? null : detailTabs[0]?.[0] || null); }, [detailTab, detailTabs, onlyAvailableTabs]);
@@ -131,6 +133,7 @@ export default function ArtistReleaseDetail({
   const [collabChoiceNotice, setCollabChoiceNotice] = useState("");
   const [isInstrumental, setIsInstrumental] = useState(false);
   const [isAcoustic, setIsAcoustic] = useState(false);
+  const [activeRemixKey, setActiveRemixKey] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const videoFrameRef = useRef<HTMLIFrameElement>(null);
   // Latest toggle for the Space shortcut below (its listener is bound once).
@@ -161,25 +164,35 @@ export default function ArtistReleaseDetail({
   }, []);
 
   const baseId = audioIdOverride || releaseAudioId(release.slug);
-  const id = isAcoustic ? `${baseId}:acoustic` : isInstrumental ? `${baseId}:instrumental` : baseId;
+  const activeRemix = remixAudioVariants.find(variant => variant.key === activeRemixKey) || null;
+  const id = activeRemix ? `${baseId}:remix:${activeRemix.key}` : isAcoustic ? `${baseId}:acoustic` : isInstrumental ? `${baseId}:instrumental` : baseId;
   const mainAudioSrc = audioSrcOverride !== undefined ? audioSrcOverride : releaseAudioSrc(release.slug);
   const acousticSrc = isAcoustic ? acousticAudioSrc : null;
-  const audioSrc = acousticSrc || (isInstrumental && instrumentalSrcOverride ? instrumentalSrcOverride : mainAudioSrc);
-  const displayCover = isAcoustic && acousticCoverSrc ? acousticCoverSrc : release.coverArt;
+  const audioSrc = activeRemix?.audioSrc || acousticSrc || (isInstrumental && instrumentalSrcOverride ? instrumentalSrcOverride : mainAudioSrc);
+  const displayCover = activeRemix?.coverArt || (isAcoustic && acousticCoverSrc ? acousticCoverSrc : release.coverArt);
   const acousticCardArt = acousticCardArtOverride || (acousticAudioSrc ? getCardImageUrl(`${release.title} (ACOUSTIC)`) : null);
-  const collectibleCardArt = isAcoustic && acousticCardArt ? acousticCardArt : release.cardArt;
-  const displayTitle = isAcoustic ? `${release.title} (ACOUSTIC)` : release.title;
-  const nowPlaying = isAcoustic
+  const collectibleCardArt = activeRemix?.cardArt || (isAcoustic && acousticCardArt ? acousticCardArt : release.cardArt);
+  const activeRemixCardIndex = activeRemix ? remixCardVariants.findIndex(variant => variant.label === activeRemix.label) : -1;
+  const displayTitle = activeRemix?.title || (isAcoustic ? `${release.title} (ACOUSTIC)` : release.title);
+  const nowPlaying = activeRemix
+    ? { title: activeRemix.title, artist: release.artist || "CHXNDLER", artwork: displayCover }
+    : isAcoustic
     ? { title: `${release.title} (Acoustic)`, artist: release.artist || "CHXNDLER", artwork: displayCover }
     : isInstrumental
       ? { title: `${release.title} (Instrumental)`, artist: release.artist || "CHXNDLER", artwork: displayCover }
       : releaseNowPlaying(release);
   useEffect(() => {
-    if (activeId === `${baseId}:acoustic`) setIsAcoustic(true);
-    else if (activeId === baseId || activeId === `${baseId}:instrumental`) setIsAcoustic(false);
-    if (activeId === `${baseId}:instrumental`) setIsInstrumental(true);
-    else if (activeId === baseId || activeId === `${baseId}:acoustic`) setIsInstrumental(false);
-  }, [activeId, baseId]);
+    const playingRemix = remixAudioVariants.find(variant => activeId === `${baseId}:remix:${variant.key}`);
+    if (playingRemix) {
+      setActiveRemixKey(playingRemix.key);
+      setIsAcoustic(false);
+      setIsInstrumental(false);
+    } else if (activeId === `${baseId}:acoustic` || activeId === baseId || activeId === `${baseId}:instrumental`) {
+      setActiveRemixKey(null);
+      setIsAcoustic(activeId === `${baseId}:acoustic`);
+      setIsInstrumental(activeId === `${baseId}:instrumental`);
+    }
+  }, [activeId, baseId, remixAudioVariants]);
   togglePlaybackRef.current = () => {
     if (audioSrc) toggle(id, audioSrc, nowPlaying);
   };
@@ -203,13 +216,15 @@ export default function ArtistReleaseDetail({
     window.addEventListener("message", onVideoMessage);
     return () => window.removeEventListener("message", onVideoMessage);
   }, [isActive, onlyAvailableTabs, pause, playing]);
-  const availableAudioVersions = [
+  const availableAudioVersions: Array<{ key: string; label: string; variant?: (typeof remixAudioVariants)[number] }> = [
     ...(mainAudioSrc ? [{ key: "electric" as const, label: "Electric" }] : []),
     ...(acousticAudioSrc && acousticCoverSrc ? [{ key: "acoustic" as const, label: "Acoustic" }] : []),
-    ...((instrumentalSrcOverride || showInstrumentalControl) ? [{ key: "instrumental" as const, label: "Instrumental" }] : []),
+    ...remixAudioVariants.map(variant => ({ key: `remix:${variant.key}`, label: variant.label, variant })),
+    ...(instrumentalSrcOverride ? [{ key: "instrumental" as const, label: "Instrumental" }] : []),
   ];
   const selectAudioVersion = (acoustic: boolean) => {
-    if (acoustic === isAcoustic && !isInstrumental) return;
+    if (acoustic === isAcoustic && !isInstrumental && !activeRemixKey) return;
+    setActiveRemixKey(null);
     setIsAcoustic(acoustic);
     setIsInstrumental(false);
     const nextId = acoustic ? `${baseId}:acoustic` : baseId;
@@ -221,9 +236,20 @@ export default function ArtistReleaseDetail({
   };
   const selectInstrumental = () => {
     if (!instrumentalSrcOverride || isInstrumental) return;
+    setActiveRemixKey(null);
     setIsInstrumental(true);
     setIsAcoustic(false);
     play(`${baseId}:instrumental`, instrumentalSrcOverride, { title: `${release.title} (Instrumental)`, artist: release.artist || "CHXNDLER", artwork: release.coverArt });
+  };
+  const selectRemixVersion = (variant: (typeof remixAudioVariants)[number]) => {
+    setActiveRemixKey(variant.key);
+    setIsAcoustic(false);
+    setIsInstrumental(false);
+    play(`${baseId}:remix:${variant.key}`, variant.audioSrc, {
+      title: variant.title,
+      artist: release.artist || "CHXNDLER",
+      artwork: variant.coverArt,
+    });
   };
 
 
@@ -296,15 +322,18 @@ export default function ArtistReleaseDetail({
           <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" />
           <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
           </button>
-          {listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 grid w-full min-w-0 gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version" style={{gridTemplateColumns:`repeat(${availableAudioVersions.length}, minmax(0,1fr))`}}>
+          {listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 flex w-full min-w-0 flex-wrap justify-center gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
-              const isActive = version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !isAcoustic && !isInstrumental;
-              const activeStyle = version.key === "acoustic"
+              const isActive = version.variant ? activeRemixKey === version.variant.key : version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !activeRemixKey && !isAcoustic && !isInstrumental;
+              const activeStyle = version.variant
+                ? "bg-violet-400/20 text-violet-200 shadow-[inset_0_0_0_1px_rgba(196,181,253,.55)]"
+                : version.key === "acoustic"
                 ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
                 : version.key === "instrumental"
                   ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
                   : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
-              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => { if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 min-w-0 whitespace-nowrap rounded-full px-1.5 py-2 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              const instrumentalDisabled = version.key === "instrumental" && !instrumentalSrcOverride;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 min-w-0 whitespace-nowrap rounded-full px-1.5 py-2 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
         </div>) : <button
@@ -387,17 +416,19 @@ export default function ArtistReleaseDetail({
             {artistLine !== undefined ? artistLine : privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>}
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
-          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && (!listeningRoom || detailTab === "about") && <p className={`mx-auto mt-3 max-w-[34rem] px-3 text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
-          {!listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
+          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && (!listeningRoom || detailTab === "about") && <p className={`mx-auto mt-3 max-w-[34rem] px-3 text-sm leading-6 text-white ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
+          {!listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 inline-flex flex-wrap items-center justify-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
-              const isActive = version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !isAcoustic && !isInstrumental;
-              const activeStyle = version.key === "acoustic"
+              const isActive = version.variant ? activeRemixKey === version.variant.key : version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !activeRemixKey && !isAcoustic && !isInstrumental;
+              const activeStyle = version.variant
+                ? "bg-violet-400/20 text-violet-200 shadow-[inset_0_0_0_1px_rgba(196,181,253,.55)]"
+                : version.key === "acoustic"
                 ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
                 : version.key === "instrumental"
                   ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
                   : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
               const instrumentalDisabled = version.key === "instrumental" && !instrumentalSrcOverride;
-              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} title={instrumentalDisabled ? "No instrumental audio file is available for this track." : undefined} onClick={() => { if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} title={instrumentalDisabled ? "No instrumental audio file is available for this track." : undefined} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
 
@@ -507,8 +538,8 @@ export default function ArtistReleaseDetail({
                         splitVerses(removeLeadingTitleLine(lyrics.text, release.title)).map((verse, i) => (
                           <p
                             key={i}
-                            className={`mx-auto max-w-[42rem] whitespace-pre-line text-[1rem] sm:text-[1.0625rem] [&:not(:last-child)]:mb-[2.125em] ${i === 0 && verse.toUpperCase() === release.title.toUpperCase() ? "font-bold text-[#ff3ea5]" : "text-white/90"}`}
-                            style={{ lineHeight: 1.9, letterSpacing: "0.012em", ...(i === 0 && verse.toUpperCase() === release.title.toUpperCase() ? { textShadow: "0 0 10px #ff3ea588" } : {}) }}
+                            className={`mx-auto max-w-[42rem] whitespace-pre-line text-[1rem] sm:text-[1.0625rem] [&:not(:last-child)]:mb-[2.125em] text-[#F2EF1D]/90 ${i === 0 && verse.toUpperCase() === release.title.toUpperCase() ? "font-bold text-[#F2EF1D]" : ""}`}
+                            style={{ lineHeight: 1.9, letterSpacing: "0.012em", ...(i === 0 && verse.toUpperCase() === release.title.toUpperCase() ? { textShadow: "0 0 10px #F2EF1D88" } : {}) }}
                           >
                             {verse.split(/(\[YOUR VERSE\])/gi).map((part, partIndex) => part.toUpperCase() === "[YOUR VERSE]" ? <span key={partIndex} className="font-black tracking-[0.12em] text-[#ff3ea5]" style={{ textShadow: "0 0 7px #ff3ea5, 0 0 18px #ff3ea588" }}>{part}</span> : part)}
                           </p>
@@ -547,7 +578,7 @@ export default function ArtistReleaseDetail({
                   src={collectibleCardArt}
                   songTitle={release.title}
                   accent={PINK}
-                  activeVariantKey={isAcoustic && acousticCardArt ? "acoustic" : "electric"}
+                  activeVariantKey={activeRemixCardIndex >= 0 ? `remix-${activeRemixCardIndex}` : isAcoustic && acousticCardArt ? "acoustic" : "electric"}
                   variants={[
                     ...(release.cardArt ? [{ key: "electric", label: "Electric", src: release.cardArt }] : []),
                     ...(acousticCardArt ? [{ key: "acoustic", label: "Acoustic", src: acousticCardArt }] : []),

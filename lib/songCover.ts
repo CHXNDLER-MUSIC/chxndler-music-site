@@ -7,6 +7,7 @@ import { getSongBySlug } from "@/lib/songs-consolidated";
 const COVER_OVERRIDES: Record<string, string> = {
   "chucks-on": "/covers/CHUCKS ON.webp",
   "dont-eat-the-homies": "/covers/DON'T EAT THE HOMIES.webp",
+  "don-t-eat-the-homies": "/covers/DON'T EAT THE HOMIES.webp",
   "love-at-first-swipe": "/covers/LOVE AT FIRST SWIPE.webp",
   "three-cheers-for-five-years": "/covers/THREE CHEERS FOR FIVE YEARS.webp",
   "wow-no-cow": "/covers/WOW NO COW.webp",
