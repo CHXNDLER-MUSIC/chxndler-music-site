@@ -46,9 +46,10 @@ function rawString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-const NON_RELEASE_TITLES = ["welcome to the heartverse", "you are home", "space music", "welcome back"];
-const COLLAB_CATALOG_TITLES = new Set(["IN YOUR DREAMS", "A LITTLE SOUL", "SANTA'S IN MANHATTAN"]);
+const NON_RELEASE_TITLES = ["welcome to the heartverse", "you are home", "space music", "welcome back", "a little soul"];
+const COLLAB_CATALOG_TITLES = new Set(["IN YOUR DREAMS", "SANTA'S IN MANHATTAN"]);
 const normalizeTitle = (title: string) => title.trim().replace(/[‘’ʼ`]/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+const versionFamilyKey = (title: string) => normalizeTitle(title.replace(/\s*\([^)]*\)\s*$/i, "")).replace(/[^A-Z0-9]+/g, " ").trim();
 
 async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: ArtistRelease[]; unreleased: ArtistRelease[] }> {
   try {
@@ -129,7 +130,7 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
     }
 
     const songs = songRows
-      .filter((row) => !!row.slug && !!row.title && !NON_RELEASE_TITLES.includes(String(row.title).toLowerCase()))
+      .filter((row) => !!row.slug && !!row.title && !NON_RELEASE_TITLES.includes(String(row.title).trim().toLowerCase()))
       .map((row) => {
         const slug = String(row.slug);
         const title = String(row.title);
@@ -275,9 +276,18 @@ export default async function CollabPage({ searchParams }: { searchParams: Promi
       : inviteSession.scope === "video"
         ? allCatalogSongs
         : [];
+  const catalogWithAcousticSources = permittedCatalog.map(song => ({
+    ...song,
+    acousticAudioUrl: allCatalogSongs.find(candidate => candidate.slug.toLowerCase() === `${song.slug.toLowerCase()}-acoustic`)?.audioUrl,
+    relatedVersions: allCatalogSongs.filter(candidate =>
+      candidate.databaseId !== song.databaseId &&
+      versionFamilyKey(candidate.title) === versionFamilyKey(song.title) &&
+      (candidate.title !== song.title || candidate.slug !== song.slug)
+    ),
+  }));
   // The explicit release flag is authoritative when older audio-status values
   // have not been normalized (for example, a released song marked "Mastered").
-  const released = permittedCatalog.filter(song => song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final");
-  const unreleased = permittedCatalog.filter(song => song.isReleased !== true && song.audioStatus !== "Released" && song.audioStatus !== "Final");
+  const released = catalogWithAcousticSources.filter(song => song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final");
+  const unreleased = catalogWithAcousticSources.filter(song => song.isReleased !== true && song.audioStatus !== "Released" && song.audioStatus !== "Final");
   return <CollabGallery artistReleases={released} unreleasedSongs={unreleased} invitedSongSlug={inviteSession.scope === "song" ? invitedSong?.slug || null : null} defaultView={inviteSession.scope === "video" ? "video" : "collabs"} invitedDisplayName={inviteSession.display_name} invitedArtistName={inviteSession.artist_name || ""} invitedEmail={inviteSession.email || ""} musicVideos={musicVideos} canViewFeatures showSwitchArtist={showSwitchArtist} />;
 }

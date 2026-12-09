@@ -36,6 +36,19 @@ function splitVerses(text: string): string[] {
     .filter(Boolean);
 }
 
+function removeLeadingTitleLine(text: string, title: string): string {
+  const normalize = (value: string) => value
+    .replace(/^\s*#+\s*/, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]/g, "");
+  const lines = text.split(/\r?\n/);
+  const firstContentLine = lines.findIndex(line => line.trim());
+  if (firstContentLine >= 0 && normalize(lines[firstContentLine]) === normalize(title)) {
+    lines.splice(firstContentLine, 1);
+  }
+  return lines.join("\n").replace(/^\s*\n+/, "");
+}
+
 type LyricsState = { status: "loading" } | { status: "ready"; text: string } | { status: "missing" };
 
 /**
@@ -283,7 +296,7 @@ export default function ArtistReleaseDetail({
           <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" />
           <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
           </button>
-          {listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 grid w-full gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version" style={{gridTemplateColumns:`repeat(${availableAudioVersions.length}, minmax(0,1fr))`}}>
+          {listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 grid w-full min-w-0 gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version" style={{gridTemplateColumns:`repeat(${availableAudioVersions.length}, minmax(0,1fr))`}}>
             {availableAudioVersions.map(version => {
               const isActive = version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !isAcoustic && !isInstrumental;
               const activeStyle = version.key === "acoustic"
@@ -291,7 +304,7 @@ export default function ArtistReleaseDetail({
                 : version.key === "instrumental"
                   ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
                   : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
-              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => { if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 min-w-0 rounded-full px-3 py-2 text-sm font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} onClick={() => { if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 min-w-0 whitespace-nowrap rounded-full px-1.5 py-2 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
         </div>) : <button
@@ -374,7 +387,7 @@ export default function ArtistReleaseDetail({
             {artistLine !== undefined ? artistLine : privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>}
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
-          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && (!listeningRoom || detailTab === "about") && <p className={`mx-auto mt-3 max-w-prose text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
+          {release.oneLiner && !/^Title-based estimate:/i.test(release.oneLiner) && (!listeningRoom || detailTab === "about") && <p className={`mx-auto mt-3 max-w-[34rem] px-3 text-sm leading-6 text-white/75 ${onlyAvailableTabs ? "text-center" : ""}`}>{release.oneLiner}</p>}
           {!listeningRoom && availableAudioVersions.length > 1 && <div className="mt-4 inline-flex items-center rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !isAcoustic && !isInstrumental;
@@ -469,7 +482,7 @@ export default function ArtistReleaseDetail({
       {collabChoicesOpen && <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCollabChoicesOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="collab-options-title" className="w-full max-w-2xl rounded-t-3xl border border-white/10 bg-[#101014] p-5 text-white shadow-2xl sm:rounded-2xl sm:p-7"><div><p className="text-xs font-black uppercase tracking-[.2em] text-[#ff3ea5]">{release.title}{isAcoustic ? " · ACOUSTIC" : " · ELECTRIC"}</p><h2 id="collab-options-title" className="mt-2 text-2xl font-black">How would you like to collaborate?</h2>{release.videoConcept && release.collaborationOpportunities?.includes("video") && <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">Video vision: {release.videoConcept}</p>}</div><div className="mt-5 grid gap-2 sm:grid-cols-2">{([["feature", "SING / FEATURE", "Sing or rap a verse, or add a vocal feature.", "Vocals / Feature"], ["remix", "REMIX", "Shape the production, arrangement, or a remix.", "Production / Remix"], ["video", "CREATE MUSIC VIDEO", "Pitch a visual treatment or video collaboration.", "Music Video"]] as const).filter(([key]) => key === "remix" || (!release.isReleased && ((key === "feature" && (release.collaborationOpportunities?.includes("feature") || release.readyForCollab)) || (key === "video" && release.collaborationOpportunities?.includes("video"))))).map(([key, label, description, contribution]) => <button key={label} type="button" onClick={() => { playCollabClickSound(); setContributionType(contribution); setCollabChoiceNotice(""); }} aria-pressed={contributionType === contribution} className={`rounded-xl border p-4 text-left transition ${contributionType === contribution ? "border-[#ff3ea5] bg-[#ff3ea5]/10" : "border-white/10 bg-white/[.03] hover:border-white/25"}`}><span className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff", backgroundColor: key === "feature" ? "rgba(255,117,186,.12)" : key === "remix" ? "rgba(125,211,252,.12)" : "rgba(196,161,255,.12)" }}><ContributionIcon type={key} /></span><span className="font-bold" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff" }}>{label}</span></span><span className="mt-1 block text-xs leading-5 text-white/60">{description}</span></button>)}</div>{collabChoiceNotice && <p role="status" className="mt-4 rounded-lg border border-[#38B6FF]/25 bg-[#38B6FF]/[.08] p-3 text-sm text-white/80">{collabChoiceNotice}</p>}<div className="mt-5 flex flex-wrap justify-end gap-3"><button type="button" onClick={() => setCollabChoicesOpen(false)} className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/75">Cancel</button><button type="button" disabled={!contributionType} onClick={() => { playCollabClickSound(); if (!release.databaseId) { setCollabChoiceNotice("This opportunity is not connected to a song request workspace yet. Your choice has not been sent."); return; } setCollabChoicesOpen(false); setCollabOpen(true); }} className="rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button></div></section></div>}
       {collabOpen && release.databaseId && <CollabRequestForm songId={release.databaseId} title={isAcoustic ? `${release.title} (Acoustic)` : release.title} artwork={displayCover} invitedName={invitedName} invitedEmail={invitedEmail} initialContributionType={contributionType} initialMessage={collabInitialMessage} close={() => setCollabOpen(false)} />}
 
-      {detailTab && !(listeningRoom && detailTab === "about") && <div id={onlyAvailableTabs || listeningRoom ? `invitation-panel-${release.slug}` : undefined} role="tabpanel" className={`mx-auto mt-3 w-full min-h-[9rem] rounded-2xl p-4 sm:p-6 ${listeningRoom && (detailTab === "lyrics" || detailTab === "collectible") ? "border-transparent bg-transparent backdrop-blur-none" : "border border-white/10 bg-black/65 backdrop-blur-md"} ${listeningRoom ? "max-w-none" : "max-w-[640px]"}`}>
+      {detailTab && !(listeningRoom && detailTab === "about") && <div id={onlyAvailableTabs || listeningRoom ? `invitation-panel-${release.slug}` : undefined} role="tabpanel" className={`mx-auto mt-3 w-full min-h-[9rem] rounded-2xl p-4 sm:p-6 ${listeningRoom && (detailTab === "lyrics" || detailTab === "collectible" || detailTab === "video") ? "border-transparent bg-transparent backdrop-blur-none" : "border border-white/10 bg-black/65 backdrop-blur-md"} ${listeningRoom ? "max-w-none" : "max-w-[640px]"}`}>
           {detailTab === "lyrics" && (showLyricsSection || lyrics.status !== "missing") && (
             <section aria-label="Lyrics" className="min-w-0">
               <h2 className="mb-5 text-center text-xl font-black uppercase tracking-wide text-[#F2EF1D]">{release.title}</h2>
@@ -491,7 +504,7 @@ export default function ArtistReleaseDetail({
                       ) : lyrics.status === "missing" ? (
                         <p className="text-[0.9375rem] text-white/50">Lyrics are not available yet.</p>
                       ) : (
-                        splitVerses(lyrics.text).map((verse, i) => (
+                        splitVerses(removeLeadingTitleLine(lyrics.text, release.title)).map((verse, i) => (
                           <p
                             key={i}
                             className={`mx-auto max-w-[42rem] whitespace-pre-line text-[1rem] sm:text-[1.0625rem] [&:not(:last-child)]:mb-[2.125em] ${i === 0 && verse.toUpperCase() === release.title.toUpperCase() ? "font-bold text-[#ff3ea5]" : "text-white/90"}`}
@@ -548,7 +561,7 @@ export default function ArtistReleaseDetail({
           {detailTab === "video" && <div className="space-y-5">
             {!onlyAvailableTabs && (release.videoConcept?.trim() || release.videoPlan?.concept?.trim()) && <section className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>VIDEO CONCEPT</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoConcept?.trim() || release.videoPlan?.concept?.trim()}</p></section>}
             {!onlyAvailableTabs && (release.videoPlan?.locations || release.videoPlan?.performers) && <section className="grid gap-3 sm:grid-cols-2">{release.videoPlan.locations && <div className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>Locations</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoPlan.locations}</p></div>}{release.videoPlan.performers && <div className="rounded-xl border border-white/10 bg-white/[.03] p-4"><SectionLabel>Actors & Performers</SectionLabel><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/75">{release.videoPlan.performers}</p></div>}</section>}
-            {release.videoEmbedUrl && <section aria-label="Music video"><SectionLabel>Music Video</SectionLabel><div className="mt-3 w-full overflow-hidden rounded-xl border border-white/10 bg-black" style={{ aspectRatio: "16 / 9" }}><iframe ref={videoFrameRef} src={`${release.videoEmbedUrl}?rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(typeof window === "undefined" ? "" : window.location.origin)}`} title={`${release.title} music video`} allow="encrypted-media; picture-in-picture" referrerPolicy="origin" allowFullScreen loading="lazy" className="h-full w-full" /></div><a href={release.youtubeUrl || release.videoEmbedUrl.replace("/embed/", "/watch?v=")} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-pink-200 hover:text-white">Watch on YouTube <span aria-hidden="true">↗</span></a></section>}
+            {release.videoEmbedUrl && <section aria-label="Music video"><SectionLabel>Music Video</SectionLabel><div className="mt-3 w-full overflow-hidden rounded-xl border border-white/10 bg-black" style={{ aspectRatio: "16 / 9" }}><iframe ref={videoFrameRef} src={`${release.videoEmbedUrl}?rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(typeof window === "undefined" ? "" : window.location.origin)}`} title={`${release.title} music video`} allow="encrypted-media; picture-in-picture" referrerPolicy="origin" allowFullScreen loading="lazy" className="h-full w-full" /></div></section>}
             {!release.videoEmbedUrl && <p className="text-sm font-black uppercase tracking-[0.18em] text-[#ff3ea5] drop-shadow-[0_0_12px_rgba(255,62,165,.75)]">No music video yet</p>}
             {showCollabRequest && <div className="grid gap-3">
               <button type="button" onClick={() => { playClick(); setContributionType("Music Video"); setCollabInitialMessage(""); setCollabChoiceNotice(""); setCollabOpen(true); }} className="group flex items-center gap-3 rounded-xl border border-[#ff3ea5] bg-[#ff3ea5] p-4 text-left shadow-[0_0_24px_rgba(255,62,165,.25)] transition hover:-translate-y-0.5 hover:bg-[#ff66b8]"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/15 text-black"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span><span className="min-w-0 flex-1"><span className="block text-sm font-black uppercase tracking-[.06em] text-[#170d14]">Collaborate as Videographer</span><span className="mt-1 block text-xs leading-5 text-black/75">Help plan or create the music video.</span></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 text-black"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
@@ -565,7 +578,7 @@ export default function ArtistReleaseDetail({
         .listening-artwork{grid-area:art;width:100%;max-width:min(100%,34rem);border-radius:1rem}
         .listening-info{grid-area:info;max-width:none;text-align:left}
         .listening-player{max-width:27rem}
-        .listening-collab{grid-area:collab;width:100%;max-width:none;min-height:3.25rem;margin:.25rem 0 0}
+        .listening-collab{grid-area:collab;width:94%;max-width:38rem;min-height:3.25rem;margin:.25rem auto 0}
         .listening-note{grid-area:note;margin:.35rem 0 0;text-align:left}
         .listening-instrumental{grid-area:instr}
         .listening-tabs{margin-top:.5rem}
@@ -577,7 +590,7 @@ export default function ArtistReleaseDetail({
           .listening-info{width:100%;max-width:40rem;text-align:center}
           .listening-player{width:min(100%,25rem);margin-left:auto;margin-right:auto}
           .listening-info>p:first-child{margin-left:auto;margin-right:auto}
-          .listening-collab{width:100%;max-width:40rem;margin:.2rem 0 0}
+          .listening-collab{width:94%;max-width:38rem;margin:.2rem auto 0}
           .listening-note{text-align:center}
           .listening-instrumental{margin:0 auto}
           .listening-tabs{margin-top:.25rem}

@@ -30,6 +30,10 @@ export type ArtistRelease = {
   audioAvailable?: boolean;
   /** Public URL resolved from the actual uploaded storage object, preserving its filename casing. */
   audioUrl?: string;
+  /** Resolved acoustic sibling track URL for song-scoped collaboration invites. */
+  acousticAudioUrl?: string;
+  /** Related versions kept available when an invite only exposes its parent song. */
+  relatedVersions?: ArtistRelease[];
   artist?: string;
   coverArt: string;
   spotifyUrl: string;

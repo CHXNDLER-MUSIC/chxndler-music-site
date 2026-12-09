@@ -14,6 +14,10 @@ import CollabRequestForm from "@/components/collab/CollabRequestForm";
 import { songCoverPath } from "@/lib/songCover";
 
 const ACOUSTIC_SONG_SLUGS = new Set(["almost-human", "american-dream", "am-i-pretty-when-i-cry", "my-mom-thinks-im-famous", "somebody-too", "who-taught-you-to-love"]);
+const isRemixVersion = (song: Pick<ArtistRelease, "slug" | "title">) => /\bremix\b|bluma game soundtrack/i.test(song.title) || /-remix$|-bluma-game-soundtrack$/i.test(song.slug);
+const remixButtonLabel = (title: string) => /bluma game soundtrack/i.test(title)
+  ? "Bluma Game Edition"
+  : title.match(/\(([^)]*remix[^)]*)\)\s*$/i)?.[1] || "Remix";
 const INSTRUMENTAL_TRACK_FILES: Record<string, string> = {
   "a-little-soul": "A LITTLE SOUL (INSTRUMENTAL).mp3",
 };
@@ -173,20 +177,16 @@ function CollabGalleryContent({
 
   const items = useMemo<SelectedItem[]>(() => {
     if (!canViewFeatures || category !== "features") return [];
-    const catalog = [...artistReleases, ...unreleasedSongs].filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId) === index);
+    const catalog = [...artistReleases, ...unreleasedSongs].filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId) === index && !isRemixVersion(song));
     const filteredCatalog = filterCollabCatalog(catalog, tab).filter(song => {
       if (tab !== "video") return true;
       if (/\s*\(acoustic\)$/i.test(song.title) || /-acoustic$/i.test(song.slug)) return false;
       const released = song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final";
       return videoReleaseTab === "released" ? released : !released && song.readyForCollab !== true;
     });
-    const songs = filteredCatalog.sort((a, b) => {
-      // Put the closest release first; titles break ties for same-day drops.
-      // Unscheduled songs share the temporary 12/31/27 date and naturally
-      // collect at the end of the unreleased list.
-      const dateOrder = (a.releaseDate || "9999-12-31").localeCompare(b.releaseDate || "9999-12-31");
-      return dateOrder || a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }) || a.slug.localeCompare(b.slug);
-    });
+    const songs = filteredCatalog.sort((a, b) =>
+      a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }) || a.slug.localeCompare(b.slug)
+    );
     return songs.map((release) => ({
       id: `${tab}:${release.slug}`,
       from: tab,
@@ -259,7 +259,7 @@ function CollabGalleryContent({
   }, [items, activeItemId, audio, tab, selected]);
   const videoSongs = useMemo(() => {
     const catalog = [...artistReleases, ...unreleasedSongs]
-      .filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId || other.slug === song.slug) === index)
+      .filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId || other.slug === song.slug) === index && !isRemixVersion(song))
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }));
     return catalog.map(release => {
       const project = musicVideos.find(item => item.song_id === release.databaseId || item.songs?.slug === release.slug);
@@ -284,7 +284,8 @@ function CollabGalleryContent({
     if (item.audioUrl) {
       const acoustic = audio.activeId === `${item.id}:acoustic`;
       const id = acoustic ? `${item.id}:acoustic` : item.id;
-      const src = acoustic ? `/api/audio?path=${encodeURIComponent(`${item.release.slug}-acoustic.mp3`)}` : item.audioUrl;
+      const acousticRelease = acoustic ? acousticReleaseFor(item.release) : null;
+      const src = acoustic ? acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`) : item.audioUrl;
       audio.play(id, src, {
         title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title,
         artist: item.release.artist || "CHXNDLER",
@@ -322,7 +323,8 @@ function CollabGalleryContent({
     if (!item.audioUrl) return;
     const acoustic = audio.activeId === `${item.id}:acoustic`;
     const id = acoustic ? `${item.id}:acoustic` : item.id;
-    const src = acoustic ? `/api/audio?path=${encodeURIComponent(`${item.release.slug}-acoustic.mp3`)}` : item.audioUrl;
+    const acousticRelease = acoustic ? acousticReleaseFor(item.release) : null;
+    const src = acoustic ? acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`) : item.audioUrl;
     audio.toggle(id, src, { title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
   };
 
@@ -356,6 +358,10 @@ function CollabGalleryContent({
   }, [category, galleryMode, selected, items, activeItem, audio, activeIndex, moveCarousel, toggleMainPlayback]);
 
   const availableVersionSongs = [...artistReleases, ...unreleasedSongs];
+  const acousticReleaseFor = (release: ArtistRelease) => availableVersionSongs.find(song =>
+    song.slug.toLowerCase() === `${release.slug.toLowerCase()}-acoustic` ||
+    (song.title.toLowerCase().includes("(acoustic)") && versionFamilyKey(song.title) === versionFamilyKey(release.title))
+  );
   const versionFamilyKey = (title: string) => title
     .replace(/\s*\([^)]*remix[^)]*\)\s*$/i, "")
     .replace(/[‘’ʼ`]/g, "'")
@@ -363,7 +369,7 @@ function CollabGalleryContent({
     .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const selectedFamilyKey = selected ? versionFamilyKey(selected.release.title) : "";
   const acousticRelease = selected
-    ? availableVersionSongs.find(song => song.slug.toLowerCase() === `${selected.release.slug.toLowerCase()}-acoustic` || (song.title.toLowerCase().includes("(acoustic)") && versionFamilyKey(song.title) === selectedFamilyKey))
+    ? acousticReleaseFor(selected.release)
     : null;
   const remixCardVariants = selected
     ? Array.from(new Map(availableVersionSongs
@@ -532,7 +538,7 @@ function CollabGalleryContent({
             hideMusicVideoTab={selected.from === "collabs"}
             listeningRoom
             artistLine={selected.from === "collabs" ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}` : selected.release.artist?.trim() || "CHXNDLER"}
-            acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? releaseAudioSrc(acousticRelease?.slug || `${selected.release.slug}-acoustic`) : null}
+            acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? acousticRelease?.audioUrl || selected.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${selected.release.slug}-acoustic`) : null}
             acousticCoverSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? songCoverPath(acousticRelease?.slug || `${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
             acousticCardArt={acousticRelease?.cardArt || null}
             acousticSpotifyUrl={acousticRelease?.spotifyUrl || (selected.release.slug === "am-i-pretty-when-i-cry" ? "https://open.spotify.com/track/2lIt1mLY1ZLYIUtRyZJoNG" : null)}
