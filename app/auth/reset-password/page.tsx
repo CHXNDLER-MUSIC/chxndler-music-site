@@ -2,7 +2,24 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
 import { supabaseBrowser } from "@/lib/supabase/client";
+
+// Recovery links need to work when opened from a separate mail app/browser
+// context. Use Supabase's implicit recovery token for this request only, so it
+// doesn't require the PKCE verifier cookie from the browser that requested it.
+const passwordRecoveryClient = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  {
+    auth: {
+      flowType: "implicit",
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  },
+);
 
 export default function ResetPasswordPage() {
   const params = useSearchParams();
@@ -42,7 +59,7 @@ export default function ResetPasswordPage() {
   async function sendReset(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
     window.localStorage.setItem("chx_auth_intent", "password_recovery");
-    const { error: resetError } = await supabaseBrowser.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback?next=%2Fauth%2Freset-password%3Frecovery%3D1` });
+    const { error: resetError } = await passwordRecoveryClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback?next=%2Fauth%2Freset-password%3Frecovery%3D1` });
     if (resetError) window.localStorage.removeItem("chx_auth_intent");
     if (resetError) setError("We couldn’t send a password reset email. Check the address and try again.");
     else { setStage("sent"); setMessage("If an account exists for that address, a password reset link is on its way."); }

@@ -41,7 +41,7 @@ type SelectedItem = {
   backgroundIsVideo?: boolean;
   from: Tab;
 };
-type ShootingStar = { id: number; left: number; top: number; width: number; duration: number; angle: number; travelX: number; travelY: number; glow: number; headAtStart: boolean };
+type ShootingStar = { id: number; left: number; top: number; width: number; thickness: number; duration: number; angle: number; travelX: number; travelY: number; glow: number; headAtStart: boolean };
 
 const TAB_LABELS: Record<Tab, string> = { collabs: "Open for Collab", video: "CHXNDLER" };
 
@@ -145,15 +145,19 @@ function CollabGalleryContent({
     const scheduleMeteor = () => {
       if (cancelled) return;
       const id = Date.now() + Math.random();
-      const duration = 1100 + Math.random() * 900;
-      const travelX = (Math.random() < 0.5 ? -1 : 1) * (65 + Math.random() * 80);
-      const travelY = (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 62);
+      const duration = 1450 + Math.random() * 1250;
+      const directionX = Math.random() < 0.5 ? -1 : 1;
+      const directionY = Math.random() < 0.5 ? -1 : 1;
+      const travelX = directionX * (78 + Math.random() * 42);
+      const slope = (18 + Math.random() * 20) * Math.PI / 180;
+      const travelY = directionY * Math.tan(slope) * Math.abs(travelX) * window.innerWidth / Math.max(1, window.innerHeight);
       const angle = Math.atan2(travelY * window.innerHeight / 100, travelX * window.innerWidth / 100) * 180 / Math.PI;
       const star = {
         id,
-        left: travelX < 0 ? 45 + Math.random() * 65 : -10 + Math.random() * 55,
-        top: travelY > 0 ? 2 + Math.random() * 42 : 48 + Math.random() * 50,
-        width: 100 + Math.random() * 190,
+        left: travelX < 0 ? 100 + Math.random() * 15 : -15 + Math.random() * 15,
+        top: travelY > 0 ? -10 + Math.random() * 20 : 90 + Math.random() * 20,
+        width: 130 + Math.random() * 140,
+        thickness: 0.8 + Math.random() * 0.9,
         duration,
         angle,
         travelX,
@@ -228,9 +232,13 @@ function CollabGalleryContent({
         window.clearTimeout(timeout);
         video.removeEventListener("ended", finish);
         video.removeEventListener("error", finish);
+        video.pause();
+        // Keep the lightspeed visual to a short burst; the warp audio can
+        // finish naturally while the artwork details are being prepared.
+        setWarpActive(false);
         resolve();
       };
-      const timeout = window.setTimeout(finish, 15000);
+      const timeout = window.setTimeout(finish, 3200);
       video.addEventListener("ended", finish, { once: true });
       video.addEventListener("error", finish, { once: true });
       try {
@@ -479,7 +487,7 @@ function CollabGalleryContent({
 
   return (
     <main className="collab-page">
-      <div className="collab-shooting-stars" aria-hidden="true">{shootingStars.map(star => <span key={star.id} className={`collab-shooting-star${star.headAtStart ? " head-left" : ""}`} style={{ left: `${star.left}%`, top: `${star.top}%`, width: `${star.width}px`, animationDuration: `${star.duration}ms`, "--meteor-angle": `${star.angle}deg`, "--meteor-x": `${star.travelX}vw`, "--meteor-y": `${star.travelY}vh`, "--meteor-glow": star.glow } as CSSProperties} />)}</div>
+      <div className="collab-shooting-stars" aria-hidden="true">{shootingStars.map(star => <span key={star.id} className={`collab-shooting-star${star.headAtStart ? " head-left" : ""}`} style={{ left: `${star.left}%`, top: `${star.top}%`, width: `${star.width}px`, animationDuration: `${star.duration}ms`, "--meteor-angle": `${star.angle}deg`, "--meteor-x": `${star.travelX}vw`, "--meteor-y": `${star.travelY}vh`, "--meteor-glow": star.glow, "--meteor-thickness": `${star.thickness}px` } as CSSProperties} />)}</div>
       <video ref={warpVideoRef} muted playsInline preload="auto" aria-hidden="true" className={`pointer-events-none fixed inset-0 h-full w-full object-cover transition-opacity duration-150 ${warpActive ? "z-[10000] opacity-100" : "-z-10 opacity-0"}`}><source src="/skies/lightspeed.mp4" type="video/mp4" /></video>
       <header className={`collab-heading${showSwitchArtist ? " has-switch" : ""}`}>
         <button type="button" className="collab-wordmark" onClick={() => void returnHome()} disabled={returningHome}>{returningHome ? "PREPARING WARP" : "THE HEARTVERSE"}</button>
@@ -646,12 +654,12 @@ function CollabGalleryContent({
         .collab-page{position:relative;isolation:isolate;min-height:100vh;overflow-x:clip;background:transparent;color:#fff;padding:clamp(1rem,3vw,3rem);}
         .collab-page::before{content:"";position:fixed;inset:0;z-index:-2;background:#08080b url('/elements/chxndler-studio-background.png') center top / cover no-repeat;pointer-events:none}
         .collab-shooting-stars{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-        .collab-shooting-star{position:absolute;display:block;height:1.25px;border-radius:999px;opacity:0;background:linear-gradient(90deg,transparent 0%,rgba(215,232,255,.08) 48%,rgba(232,243,255,.68) 88%,#fff 100%);box-shadow:0 0 calc(4px * var(--meteor-glow)) rgba(218,235,255,.72),0 0 calc(10px * var(--meteor-glow)) rgba(135,184,255,.5);transform-origin:right center;filter:drop-shadow(0 0 3px rgba(177,212,255,.72));animation:collabMeteorTravel cubic-bezier(.15,.72,.35,1) forwards}
+        .collab-shooting-star{position:absolute;display:block;height:var(--meteor-thickness);border-radius:999px;opacity:0;background:linear-gradient(90deg,transparent 0%,rgba(198,220,255,.04) 48%,rgba(218,234,255,.5) 84%,#fff 100%);box-shadow:0 0 calc(3px * var(--meteor-glow)) rgba(218,235,255,.58),0 0 calc(8px * var(--meteor-glow)) rgba(135,184,255,.4);transform-origin:right center;filter:drop-shadow(0 0 2px rgba(177,212,255,.62));mix-blend-mode:screen;will-change:transform,opacity;animation:collabMeteorTravel linear forwards}
         .collab-shooting-star.head-left{background:linear-gradient(90deg,#fff 0%,rgba(232,243,255,.68) 12%,rgba(215,232,255,.08) 52%,transparent 100%);transform-origin:left center}
         .collab-shooting-star::before{content:"";position:absolute;inset:-1px 0;border-radius:inherit;background:inherit;filter:blur(2px);opacity:.48}
-        .collab-shooting-star::after{content:"";position:absolute;right:-1px;top:50%;width:2.5px;height:2.5px;border-radius:50%;background:#fff;box-shadow:0 0 5px 2px rgba(235,245,255,.95),0 0 13px 4px rgba(145,195,255,.72),0 0 22px 6px rgba(107,164,255,.34);transform:translateY(-50%)}
+        .collab-shooting-star::after{content:"";position:absolute;right:-1px;top:50%;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:0 0 3px 1px rgba(235,245,255,.88),0 0 8px 2px rgba(145,195,255,.58),0 0 15px 3px rgba(107,164,255,.26);transform:translateY(-50%)}
         .collab-shooting-star.head-left::after{right:auto;left:-1px}
-        @keyframes collabMeteorTravel{0%{opacity:0;transform:translate3d(0,0,0) rotate(var(--meteor-angle)) scaleX(.3)}8%{opacity:.92}38%{opacity:.72}68%{opacity:.42}100%{opacity:0;transform:translate3d(var(--meteor-x),var(--meteor-y),0) rotate(var(--meteor-angle)) scaleX(1)}}
+        @keyframes collabMeteorTravel{0%{opacity:0;transform:translate3d(0,0,0) rotate(var(--meteor-angle))}4%{opacity:.85}12%{opacity:1}56%{opacity:.78}82%{opacity:.24}100%{opacity:0;transform:translate3d(var(--meteor-x),var(--meteor-y),0) rotate(var(--meteor-angle))}}
         @media(prefers-reduced-motion:reduce){.collab-shooting-stars{display:none}}
         .collab-heading{position:relative;display:flex;justify-content:center;align-items:center;margin:0 auto 1.1rem;max-width:1600px;color:#ff3ea5;font-size:.7rem;font-weight:800;letter-spacing:.28em}
         .collab-extra-cta{max-width:1600px;margin:1rem auto 0;display:flex;justify-content:center}
@@ -679,7 +687,7 @@ function CollabGalleryContent({
         .collab-tabs button:focus-visible,.collab-back:focus-visible{outline:2px solid #ff3ea5;outline-offset:2px}
         .collab-grid{max-width:1600px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.55rem,1vw,1rem)}
         .collab-discovery{max-width:1600px;margin:0 auto}.collab-carousel-shell{position:relative;margin:0 auto;max-width:1100px;padding:0 1rem}.collab-carousel-viewport{position:relative;overflow:hidden;width:100%;outline:none;touch-action:pan-y;user-select:none}.collab-carousel-viewport:focus-visible{outline:1px solid rgba(255,62,165,.45);outline-offset:5px}.collab-carousel-track{display:flex;align-items:center;transition:transform .48s cubic-bezier(.22,.7,.2,1);will-change:transform;padding:1.25rem 0}.collab-carousel-slide{position:relative;flex:0 0 auto;aspect-ratio:1;transition:transform .48s cubic-bezier(.22,.7,.2,1),opacity .35s ease}.collab-carousel-slide.is-active{z-index:2}.collab-artwork-open{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;border:0;border-radius:3px;background:#111;cursor:pointer}.collab-artwork-open img{display:block;width:100%;height:100%;object-fit:contain}.collab-artwork-open img,.collab-grid .collab-cover img,.collab-video-card>img{animation:collab-cover-float 5.8s ease-in-out infinite;transform-origin:center;will-change:transform}.collab-carousel-slide:nth-child(3n+2) .collab-artwork-open img,.collab-grid .collab-cover:nth-child(3n+2) img,.collab-video-card:nth-child(3n+2)>img{animation-delay:-1.9s}.collab-carousel-slide:nth-child(3n) .collab-artwork-open img,.collab-grid .collab-cover:nth-child(3n) img,.collab-video-card:nth-child(3n)>img{animation-delay:-3.7s}.collab-artwork-play{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:3.3rem;height:3.3rem;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.42);border-radius:50%;background:rgba(8,8,11,.58);color:white;font-size:1.1rem;backdrop-filter:blur(8px);cursor:pointer;opacity:.86;transition:opacity .2s,background .2s}.collab-artwork-play:hover{opacity:1;background:rgba(8,8,11,.8)}.collab-arrow{position:absolute;z-index:4;top:50%;display:grid;place-items:center;width:2.7rem;height:2.7rem;transform:translateY(-50%);border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(8,8,11,.75);color:white;font-size:2rem;line-height:1;cursor:pointer}.collab-arrow-left{left:-.2rem}.collab-arrow-right{right:-.2rem}.collab-carousel-count{margin:.25rem auto 0;text-align:center;color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-song-info{max-width:42rem;margin:.15rem auto 0;padding:0 1rem;text-align:center}.collab-song-artist{margin:0 0 .35rem;color:#fff;font-size:.68rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase}.collab-song-info h1{margin:0;color:#ff3ea5;font-size:clamp(1.55rem,4vw,2.5rem);font-weight:900;letter-spacing:-.035em;line-height:1.1}.collab-song-description{max-width:34rem;margin:.55rem auto 0;color:rgba(255,255,255,.64);font-size:.9rem;line-height:1.5}.collab-mini-player{display:flex;align-items:center;gap:.65rem;max-width:29rem;margin:1rem auto 0;color:rgba(255,255,255,.65);font-size:.7rem;font-variant-numeric:tabular-nums}.collab-mini-player>button{display:grid;place-items:center;width:2.25rem;height:2.25rem;flex:0 0 auto;border:0;border-radius:50%;background:#ff3ea5;color:#09090c;font-size:.9rem;font-weight:900;cursor:pointer}.collab-mini-player input{flex:1;min-width:0;height:3px;accent-color:#ff3ea5;cursor:pointer}.collab-song-actions{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem}.collab-explore{border:0;border-radius:999px;background:#ff3ea5;padding:.75rem 1.2rem;color:#09090c;font-size:.72rem;font-weight:900;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}.collab-song-count{color:rgba(255,255,255,.48);font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em}.collab-view-toggle,.collab-grid-tools button{display:grid;place-items:center;width:2rem;height:2rem;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:transparent;color:rgba(255,255,255,.65);font-size:1rem;cursor:pointer}.collab-grid-tools{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;max-width:1600px;margin:0 auto .65rem;color:rgba(255,255,255,.45);font-size:.65rem;font-variant-numeric:tabular-nums}.collab-grid .collab-cover img{height:100%;object-fit:contain}.collab-grid .collab-cover{aspect-ratio:1}
-        @keyframes collab-cover-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1)}}
+        @keyframes collab-cover-float{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(0,-7px,0) scale(1.012)}}
         .collab-carousel-shell{width:min(100%,1100px)}
         .collab-carousel-slide{transition:transform .48s cubic-bezier(.22,.7,.2,1),filter .25s ease}
         .collab-mini-player>button{width:2.75rem;height:2.75rem}
