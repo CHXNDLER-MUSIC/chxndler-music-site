@@ -60,7 +60,7 @@ export default function AdminLoginForm({ signedInEmail = "" }: { signedInEmail?:
       <label className="block text-xs font-bold uppercase tracking-[.14em] text-white/60">Password<input required type="password" autoComplete="current-password" enterKeyHint="go" value={password} onChange={event => setPassword(event.target.value)} className={field} placeholder="Password" /></label>
       {error && <p className="rounded-xl border border-red-300/25 bg-red-300/5 p-3 text-sm text-red-200" role="alert">{error}</p>}
       <button disabled={busy} className="w-full rounded-xl bg-[#ff3ea5] px-5 py-4 text-sm font-black uppercase tracking-widest text-black disabled:opacity-50">{busy ? "Signing in…" : "Sign in"}</button>
-      <a href={`/auth/reset-password?email=${encodeURIComponent(accountEmail(username))}`} className="block text-center text-xs text-white/45 underline underline-offset-4 hover:text-white">Set or reset password</a>
+      <a href={`/auth/reset-password?email=${encodeURIComponent(accountEmail(username))}&next=%2Fadmin`} className="block text-center text-xs text-white/45 underline underline-offset-4 hover:text-white">Set or reset password</a>
     </form>}
     {error && signedInEmail && <p className="mt-4 rounded-xl border border-red-300/25 bg-red-300/5 p-3 text-sm text-red-200" role="alert">{error}</p>}
   </section></main>;

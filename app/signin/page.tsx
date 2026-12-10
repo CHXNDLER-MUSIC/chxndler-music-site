@@ -38,10 +38,15 @@ export default function SignInPage() {
       setLoading(false);
       return;
     }
+    if (destination.startsWith("/admin") && !isAdminSiteEmail(data.user.email)) {
+      await supabaseBrowser.auth.signOut();
+      setError("Only the authorized admin account can sign in to the admin site.");
+      setLoading(false);
+      return;
+    }
     window.localStorage.removeItem("chx_auth_intent");
 
     let destination = next;
-    if (!isAdminSiteEmail(data.user.email) && destination.startsWith("/admin")) destination = "/";
     if (!isAdminEmail(data.user.email) && destination === "/dashboard") {
       try {
         const { error: profileError } = await supabaseBrowser.rpc("ensure_profile");
@@ -83,7 +88,7 @@ export default function SignInPage() {
           <button type="submit" disabled={loading} className="w-full rounded-xl bg-[#ff3ea5] px-5 py-4 text-sm font-black uppercase tracking-[0.14em] text-black shadow-[0_0_22px_rgba(255,62,165,.3)] transition hover:bg-[#ff70bb] disabled:cursor-wait disabled:opacity-55">
             {loading ? "Signing in…" : "Sign in"}
           </button>
-          <div className="text-center"><a href={`/auth/reset-password?email=${encodeURIComponent(username.includes("@") ? username : emailForUsername(username))}`} className="text-xs font-bold uppercase tracking-[0.12em] text-white/55 underline decoration-[#ff3ea5]/60 underline-offset-4 hover:text-[#ff86c5]">Set or reset password</a></div>
+          <div className="text-center"><a href={`/auth/reset-password?email=${encodeURIComponent(username.includes("@") ? username : emailForUsername(username))}${next.startsWith("/admin") ? "&next=%2Fadmin" : ""}`} className="text-xs font-bold uppercase tracking-[0.12em] text-white/55 underline decoration-[#ff3ea5]/60 underline-offset-4 hover:text-[#ff86c5]">Set or reset password</a></div>
         </form>
       </section>
     </main>

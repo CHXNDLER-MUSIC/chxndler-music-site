@@ -23,6 +23,7 @@ const passwordRecoveryClient = createClient(
 
 export default function ResetPasswordPage() {
   const params = useSearchParams();
+  const adminReset = params.get("next")?.startsWith("/admin") || false;
   const [email, setEmail] = useState(params.get("email") || "");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -32,6 +33,7 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     const callbackError = params.get("error");
     if (callbackError) {
       const messages: Record<string, string> = {
@@ -46,18 +48,45 @@ export default function ResetPasswordPage() {
     const { data: listener } = supabaseBrowser.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") setStage("change");
     });
-    if (params.get("recovery") === "1" || window.location.hash.includes("type=recovery")) {
-      setStage("change");
-    } else {
-      supabaseBrowser.auth.getSession().then(({ data }) => {
-        if (data.session && window.localStorage.getItem("chx_auth_intent") === "password_recovery") setStage("change");
-      });
-    }
-    return () => listener.subscription.unsubscribe();
+    void (async () => {
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const tokenHash = params.get("token_hash");
+      if (hash.get("type") === "recovery" && hash.get("access_token") && hash.get("refresh_token")) {
+        const { error } = await supabaseBrowser.auth.setSession({ access_token: hash.get("access_token")!, refresh_token: hash.get("refresh_token")! });
+        if (cancelled) return;
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        if (error) setError("That reset link is invalid or expired. Request a new one and open the latest email.");
+        else setStage("change");
+        return;
+      }
+      if (tokenHash && params.get("type") === "recovery") {
+        const { error } = await supabaseBrowser.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+        if (cancelled) return;
+        if (error) setError("That reset link is invalid or expired. Request a new one and open the latest email.");
+        else {
+          window.history.replaceState(null, "", `${window.location.pathname}?recovery=1`);
+          setStage("change");
+        }
+        return;
+      }
+      const { data } = await supabaseBrowser.auth.getSession();
+      if (cancelled) return;
+      if (data.session && (params.get("recovery") === "1" || window.localStorage.getItem("chx_auth_intent") === "password_recovery")) {
+        setStage("change");
+      } else if (params.get("recovery") === "1") {
+        setError("The reset link did not start a password reset session. Request a new email and open its latest link.");
+      }
+    })();
+    return () => { cancelled = true; listener.subscription.unsubscribe(); };
   }, [params]);
 
   async function sendReset(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    if (adminReset && email.trim().toLowerCase() !== "alien@chxndler.world") {
+      setError("Only alien@chxndler.world can reset the admin account password.");
+      setBusy(false);
+      return;
+    }
     window.localStorage.setItem("chx_auth_intent", "password_recovery");
     const { error: resetError } = await passwordRecoveryClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback?next=%2Fauth%2Freset-password%3Frecovery%3D1` });
     if (resetError) window.localStorage.removeItem("chx_auth_intent");
