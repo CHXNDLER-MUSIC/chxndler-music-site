@@ -80,7 +80,13 @@ export async function GET() {
   if (denied) return denied;
   const { data, error } = await getSupabaseAdmin().from("finance_records").select("*").order("category").order("name");
   if (error) return NextResponse.json({ error: "Finance storage is unavailable. Apply the finance tracker migration, then refresh." }, { status: 503 });
-  return NextResponse.json({ records: data || [] });
+  const records = data || [];
+  if (!records.length) return NextResponse.json({ records });
+  const { data: payments, error: paymentsError } = await getSupabaseAdmin().from("finance_purchase_instances").select("*").in("finance_record_id", records.map(record => record.id));
+  if (paymentsError) return NextResponse.json({ error: "Payment history is unavailable. Apply the finance purchase instances migration, then refresh." }, { status: 503 });
+  const byRecord = new Map<string, typeof payments>();
+  for (const payment of payments || []) byRecord.set(payment.finance_record_id, [...(byRecord.get(payment.finance_record_id) || []), payment]);
+  return NextResponse.json({ records: records.map(record => ({ ...record, payment_instances: byRecord.get(record.id) || [] })) });
 }
 
 export async function POST(request: Request) {

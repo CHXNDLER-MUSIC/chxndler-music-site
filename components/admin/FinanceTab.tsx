@@ -1,7 +1,7 @@
 "use client";
 
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Paperclip, Plus } from "lucide-react";
+import { ChevronDown, Paperclip, Plus } from "lucide-react";
 
 type Category = "Software" | "Merch" | "Advertising";
 type FinanceRecord = {
@@ -10,15 +10,17 @@ type FinanceRecord = {
   quantity: number | null; status: string; payment_status: "unknown" | "unpaid" | "paid";
   actual_amount: number | null; paid_on: string | null; renewal_date: string | null;
   campaign_start: string | null; campaign_end: string | null; related_song_id: string | null;
-  receipt_paths?: string[];
+  receipt_paths?: string[]; payment_instances?: PaymentInstance[];
   website: string; purchase_url: string; thumbnail_url: string; description: string; notes: string;
 };
 type Draft = Omit<FinanceRecord, "id">;
+type PaymentInstance = { id: string; finance_record_id: string; amount: number; purchased_on: string | null; quantity: number | null; notes: string };
 const categories: (Category | "All")[] = ["All", "Software", "Merch", "Advertising"];
 const emptyDraft = (): Draft => ({ category: "Software", name: "", vendor: "", amount: null, amount_kind: "recurring_rate", frequency: "monthly", quantity: null, status: "active", payment_status: "unknown", actual_amount: null, paid_on: null, renewal_date: null, campaign_start: null, campaign_end: null, related_song_id: null, website: "", purchase_url: "", thumbnail_url: "", description: "", notes: "" });
 const cash = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.ceil(value));
 const dateLabel = (date: string | null) => date ? new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
 const actual = (r: FinanceRecord) => r.payment_status === "paid" && r.paid_on && r.actual_amount !== null ? r.actual_amount : null;
+const trackedAmount = (r: FinanceRecord) => r.payment_instances?.length ? r.payment_instances.reduce((sum, payment) => sum + payment.amount, 0) : actual(r) ?? r.amount ?? 0;
 const categoryTone: Record<Category, string> = { Software: "text-sky-300 bg-sky-300/10", Merch: "text-amber-300 bg-amber-300/10", Advertising: "text-violet-300 bg-violet-300/10" };
 const statusTone: Record<string, string> = { active: "text-emerald-300", running: "text-emerald-300", received: "text-emerald-300", paid: "text-emerald-300", ordered: "text-sky-300", planned: "text-amber-200", needs_review: "text-amber-200", unknown: "text-white/50", unpaid: "text-white/60", cancelled: "text-white/35", completed: "text-white/60" };
 
@@ -26,7 +28,6 @@ export default function FinanceTab() {
   const [records, setRecords] = useState<FinanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [period, setPeriod] = useState<"month" | "year" | "all">("month");
   const [recurringView, setRecurringView] = useState<"monthly" | "annual">("monthly");
   const [filter, setFilter] = useState<Category | "All">("All");
   const [query, setQuery] = useState("");
@@ -35,6 +36,11 @@ export default function FinanceTab() {
   const [notice, setNotice] = useState("");
   const [receiptBusyId, setReceiptBusyId] = useState("");
   const [receiptViewer, setReceiptViewer] = useState<{ title: string; receipts: Array<{ path: string; url: string }> } | null>(null);
+  const [expandedId, setExpandedId] = useState("");
+  const [paymentRows, setPaymentRows] = useState<Record<string, PaymentInstance[]>>({});
+  const [paymentDrafts, setPaymentDrafts] = useState<Record<string, { amount: string; date: string; quantity: string }>>({});
+  const [paymentSaving, setPaymentSaving] = useState("");
+  const [chartCategory, setChartCategory] = useState<Category | null>(null);
   const receiptInputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const load = useCallback(async () => {
@@ -49,20 +55,17 @@ export default function FinanceTab() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const inPeriod = useCallback((date: string | null) => {
-    if (!date || period === "all") return Boolean(date);
-    const d = new Date(`${date}T12:00:00`), now = new Date();
-    return period === "month" ? d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() : d.getFullYear() === now.getFullYear();
-  }, [period]);
-  const paidRecords = useMemo(() => records.filter(r => actual(r) !== null && inPeriod(r.paid_on)), [records, inPeriod]);
+  // The finance list contains estimates, budgets, and recurring rates as well
+  // as confirmed payments. Use the recorded amount so the overview reflects
+  // the costs users can see and edit below, even before a payment is logged.
   const totals = useMemo(() => {
-    const software = records.filter(r => r.category === "Software" && r.status === "active" && r.amount_kind === "recurring_rate" && r.amount !== null);
+    const software = records.filter(r => r.category === "Software" && r.status !== "cancelled" && r.amount_kind === "recurring_rate" && r.amount !== null);
     const monthly = software.reduce((sum, r) => sum + (r.frequency === "monthly" ? r.amount! : r.frequency === "annual" ? r.amount! / 12 : 0), 0);
     const annual = software.reduce((sum, r) => sum + (r.frequency === "monthly" ? r.amount! * 12 : r.frequency === "annual" ? r.amount! : 0), 0);
-    const spent = (category?: Category) => paidRecords.filter(r => !category || r.category === category).reduce((sum, r) => sum + (actual(r) || 0), 0);
-    return { monthly, annual, merch: spent("Merch"), advertising: spent("Advertising"), total: spent() };
-  }, [records, paidRecords]);
-  const breakdown = useMemo(() => ([{ category: "Software" as Category, value: paidRecords.filter(r => r.category === "Software").reduce((s, r) => s + (actual(r) || 0), 0) }, { category: "Merch" as Category, value: totals.merch }, { category: "Advertising" as Category, value: totals.advertising }]), [paidRecords, totals]);
+    const byCategory = (category: Category) => records.filter(r => r.category === category).reduce((sum, r) => sum + trackedAmount(r), 0);
+    return { monthly, annual, software: byCategory("Software"), merch: byCategory("Merch"), advertising: byCategory("Advertising"), total: records.reduce((sum, r) => sum + trackedAmount(r), 0) };
+  }, [records]);
+  const breakdown = useMemo(() => ([{ category: "Software" as Category, value: totals.software }, { category: "Merch" as Category, value: totals.merch }, { category: "Advertising" as Category, value: totals.advertising }]), [totals]);
   const maxBreakdown = Math.max(...breakdown.map(x => x.value), 0);
   const filtered = useMemo(() => records.filter(r => {
     const emptyAdPlaceholder = r.category === "Advertising" && r.amount === null && r.actual_amount === null && !r.campaign_start && !r.campaign_end && !r.notes && !r.description;
@@ -94,6 +97,33 @@ export default function FinanceTab() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to load receipts."); }
   }
 
+  async function togglePayments(record: FinanceRecord) {
+    if (expandedId === record.id) { setExpandedId(""); return; }
+    setExpandedId(record.id);
+    if (paymentRows[record.id]) return;
+    try {
+      const response = await fetch(`/api/admin/finance/${record.id}/payments`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to load payment history.");
+      setPaymentRows(rows => ({ ...rows, [record.id]: result.payments || [] }));
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to load payment history."); }
+  }
+
+  async function addPayment(record: FinanceRecord) {
+    const draft = paymentDrafts[record.id];
+    if (!draft?.amount || !Number.isFinite(Number(draft.amount))) return;
+    setPaymentSaving(record.id); setNotice("");
+    try {
+      const response = await fetch(`/api/admin/finance/${record.id}/payments`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: Number(draft.amount), purchased_on: draft.date || null, quantity: draft.quantity || null }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save this payment.");
+      setPaymentRows(rows => ({ ...rows, [record.id]: [result.payment, ...(rows[record.id] || [])] }));
+      setRecords(rows => rows.map(row => row.id === record.id ? { ...row, payment_instances: [result.payment, ...(row.payment_instances || [])] } : row));
+      setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: "", date: "", quantity: "" } }));
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to save this payment."); }
+    finally { setPaymentSaving(""); }
+  }
+
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!editor) return;
     setSaving(true); setNotice("");
@@ -113,10 +143,9 @@ export default function FinanceTab() {
     finally { setSaving(false); }
   }
 
-  const activeRecurringCount = records.filter(r => r.category === "Software" && r.status === "active" && r.amount_kind === "recurring_rate" && r.frequency && r.amount !== null).length;
+  const activeRecurringCount = records.filter(r => r.category === "Software" && r.status !== "cancelled" && r.amount_kind === "recurring_rate" && r.frequency && r.amount !== null).length;
   const today = new Date().toISOString().slice(0, 10);
   const upcomingRenewals = records.filter(r => r.category === "Software" && r.status === "active" && r.renewal_date && r.renewal_date >= today).sort((a, b) => a.renewal_date!.localeCompare(b.renewal_date!));
-  const periodLabel = period === "month" ? "This month" : period === "year" ? "This year" : "All time";
   const recurringDisplay = recurringView === "monthly" ? totals.monthly : totals.annual;
 
   return <section className="space-y-7 text-white">
@@ -129,14 +158,15 @@ export default function FinanceTab() {
       <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Financial overview</h3><div className="flex rounded-lg bg-white/[.05] p-1" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button key={v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
       <div className="grid w-full grid-cols-3 gap-2">
         <Kpi label="Recurring costs" value={activeRecurringCount ? `${cash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} accent="pink" />
-        <Kpi label="Monthly cost" value={cash(totals.merch)} onClick={() => setFilter("Merch")} accent="amber" />
-        <Kpi label="Total spent" value={cash(totals.total)} onClick={() => setFilter("All")} accent="blue" />
+        <Kpi label="Merch costs" value={cash(totals.merch)} onClick={() => setFilter("Merch")} accent="amber" />
+        <Kpi label="Tracked costs" value={cash(totals.total)} onClick={() => setFilter("All")} accent="blue" />
       </div>
     </section>
 
     <section className="rounded-xl border border-white/[.08] bg-[#111114] p-4 sm:p-5" aria-label="Spending breakdown">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Spend by category</h3><p className="mt-1 text-xs text-white/45">{periodLabel}</p></div><div className="flex gap-1 rounded-lg bg-white/[.04] p-1">{(["month", "year", "all"] as const).map(v => <button key={v} onClick={() => setPeriod(v)} className={`rounded-md px-2.5 py-1.5 text-xs ${period === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v === "month" ? "This Month" : v === "year" ? "This Year" : "All Time"}</button>)}</div></div>
-      <div role="img" aria-label={`Vertical bar chart of spending by category for ${periodLabel.toLowerCase()}`} className="grid h-60 grid-cols-3 gap-4 border-b border-white/[.08] px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = category === "Software" ? "#7dd3fc" : category === "Merch" ? "#fcd34d" : "#c4b5fd"; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; return <div key={category} className="flex min-w-0 flex-col items-center justify-end gap-2"><span className="text-xs font-semibold tabular-nums text-white/75 sm:text-sm">{cash(value)}</span><div className="relative h-40 w-full max-w-28 overflow-hidden rounded-t-lg bg-white/[.04]"><div className="absolute inset-x-0 bottom-0 rounded-t-lg transition-[height] duration-300" style={{ height: `${height}%`, backgroundColor: color, boxShadow: value ? `0 0 18px ${color}44` : undefined }}/></div><span className="pb-2 text-center text-xs font-semibold text-white/65 sm:text-sm">{category}</span></div>; })}</div>
+      <div className="mb-4"><h3 className="text-sm font-semibold">Spend by category</h3><p className="mt-1 text-xs text-white/45">All listed amounts, using actual spend when recorded</p></div>
+      <div aria-label="Tracked costs by category; select a category to see its expenses" className="grid h-60 grid-cols-3 gap-4 border-b border-white/[.08] px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = category === "Software" ? "#7dd3fc" : category === "Merch" ? "#fcd34d" : "#c4b5fd"; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setChartCategory(selected ? null : category)} className={`flex min-w-0 flex-col items-center justify-end gap-2 rounded-md outline-none transition focus-visible:ring-2 focus-visible:ring-[#FD52AF] ${selected ? "bg-white/[.035]" : "hover:bg-white/[.02]"}`}><div className="flex h-40 w-full max-w-28 flex-col justify-end"><span className="mb-2 text-center text-xs font-semibold tabular-nums text-white/75 sm:text-sm">{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter]" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value ? `0 0 18px ${color}44` : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="pb-2 text-center text-xs font-semibold text-white/65 sm:text-sm">{category}</span></button>; })}</div>
+      {chartCategory && <div className="mt-4 overflow-hidden rounded-lg border border-white/[.07]" aria-live="polite"><div className="flex items-center justify-between border-b border-white/[.07] bg-white/[.025] px-3 py-2.5"><h4 className="text-xs font-semibold">{chartCategory} expenses</h4><span className="text-xs tabular-nums text-white/55">{cash(breakdown.find(item => item.category === chartCategory)?.value || 0)}</span></div>{records.filter(record => record.category === chartCategory).length ? <div className="divide-y divide-white/[.06]">{records.filter(record => record.category === chartCategory).map(record => <div key={record.id} className="flex items-start justify-between gap-3 px-3 py-2.5"><div className="min-w-0"><p className="truncate text-xs font-medium">{record.name}</p><p className="mt-0.5 text-[10px] text-white/40">{record.vendor || (record.category === "Software" ? `${record.frequency || "Recurring"} subscription` : "")}{record.category === "Software" && record.frequency ? ` · ${record.frequency}` : ""}</p>{record.payment_instances?.length ? <ul className="mt-2 space-y-1 border-l border-white/10 pl-2.5">{record.payment_instances.map(payment => <li key={payment.id} className="flex justify-between gap-4 text-[10px] text-white/45"><span>{payment.purchased_on ? dateLabel(payment.purchased_on) : "Date not set"}{payment.quantity ? ` · ${payment.quantity} units` : ""}</span><span className="shrink-0 tabular-nums">{cash(payment.amount)}</span></li>)}</ul> : null}</div><span className="shrink-0 text-xs font-semibold tabular-nums">{cash(trackedAmount(record))}</span></div>)}</div> : <p className="px-3 py-4 text-xs text-white/45">No {chartCategory.toLowerCase()} expenses are recorded.</p>}</div>}
     </section>
 
     {upcomingRenewals.length > 0 && <details className="rounded-xl border border-white/[.08] bg-[#111114] px-4 py-3"><summary className="cursor-pointer text-xs font-semibold text-white/75">Upcoming renewals <span className="ml-1 font-normal text-white/40">{upcomingRenewals.length}</span></summary><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{upcomingRenewals.map(r => <button key={r.id} onClick={() => openEdit(r)} className="flex items-center justify-between gap-3 rounded-lg bg-white/[.03] px-3 py-2 text-left text-xs hover:bg-white/[.06]"><span className="truncate">{r.vendor || r.name}</span><span className="shrink-0 text-white/50">{dateLabel(r.renewal_date)}</span></button>)}</div></details>}
@@ -149,13 +179,21 @@ export default function FinanceTab() {
       </div>
       {notice && <p role="status" className="mb-3 text-xs text-[#FD52AF]">{notice}</p>}
       {loadError ? <div role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[.06] p-4 text-sm text-rose-100">{loadError}<button className="ml-3 underline" onClick={() => void load()}>Try again</button></div> : loading ? <div className="rounded-xl border border-white/[.08] bg-[#111114] p-6 text-sm text-white/50">Loading expenses…</div> : filtered.length === 0 ? <div className="rounded-xl border border-white/[.08] bg-[#111114] p-6 text-sm text-white/50">{records.length ? "No expenses match your search." : "No expenses yet. Add one to start tracking."}</div> : <div className="overflow-hidden rounded-xl border border-white/[.08] bg-[#111114]">
-        <div>{filtered.map(record => <div key={record.id} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 border-b border-white/[.06] px-3 py-3 transition last:border-0 hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:gap-4 sm:px-5">
-          <button type="button" onClick={() => openEdit(record)} className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]">
+        <div>{filtered.map(record => <div key={record.id} className="border-b border-white/[.06] last:border-0">
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-3 transition hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:gap-4 sm:px-5">
+          <button type="button" onClick={() => record.category === "Merch" || record.category === "Software" ? void togglePayments(record) : openEdit(record)} aria-expanded={record.category === "Merch" || record.category === "Software" ? expandedId === record.id : undefined} className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]">
           <span className="flex min-w-0 items-center gap-2.5">{record.thumbnail_url && <img src={record.thumbnail_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" loading="lazy" />}<span className="min-w-0"><span className="block truncate text-sm font-semibold">{record.name}</span><span className="block truncate text-xs text-white/45">{record.vendor || "Vendor not set"}</span></span></span>
+          {(record.category === "Merch" || record.category === "Software") && <ChevronDown size={15} className={`shrink-0 text-white/40 transition-transform ${expandedId === record.id ? "rotate-180" : ""}`}/>}
           </button>
           <span className={`inline-flex justify-self-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${categoryTone[record.category]}`}>{record.category}</span>
-          <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{actual(record) !== null ? cash(actual(record)!) : record.amount !== null ? cash(record.amount) : "—"}</span>
+          <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{record.payment_instances?.length ? cash(trackedAmount(record)) : actual(record) !== null ? cash(actual(record)!) : record.amount !== null ? cash(record.amount) : "—"}</span>
           <span className="flex items-center gap-1"><input ref={node => { receiptInputs.current[record.id] = node; }} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" aria-label={`Choose receipt for ${record.name}`} onChange={event => void uploadReceipt(record, event.currentTarget.files?.[0])}/>{Boolean(record.receipt_paths?.length) && <button type="button" title="View receipts" aria-label={`View ${record.receipt_paths?.length} receipts for ${record.name}`} onClick={() => void showReceipts(record)} className="relative grid h-8 w-8 place-items-center rounded-lg text-white/55 hover:bg-white/[.08] hover:text-white"><Paperclip size={15}/><span className="absolute -right-0.5 -top-0.5 text-[9px] font-bold text-[#ff9dcd]">{record.receipt_paths?.length}</span></button>}<button type="button" title="Add receipt" aria-label={`Add receipt to ${record.name}`} disabled={receiptBusyId === record.id} onClick={() => receiptInputs.current[record.id]?.click()} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-[#ff9dcd] transition hover:border-[#FD52AF]/50 hover:bg-[#FD52AF]/10 disabled:opacity-40"><Plus size={16}/></button></span>
+        </div>
+        {(record.category === "Merch" || record.category === "Software") && expandedId === record.id && <div className="border-t border-white/[.06] bg-black/20 px-4 py-3 sm:px-6">
+          <div className="mb-3 flex items-center justify-between gap-3"><p className="text-xs font-semibold text-white/70">{record.category === "Software" ? "Payment history" : "Purchase history"}<span className="ml-2 font-normal text-white/40">{paymentRows[record.id]?.length || 0} entries</span></p><button type="button" onClick={() => openEdit(record)} className="text-xs text-[#ff9dcd] hover:text-white">Edit item</button></div>
+          {paymentRows[record.id] ? paymentRows[record.id].length ? <div className="mb-3 divide-y divide-white/[.06] rounded-lg border border-white/[.07]">{paymentRows[record.id].map(payment => <div key={payment.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs"><span className="text-white/55">{payment.purchased_on ? dateLabel(payment.purchased_on) : "Date not set"}{payment.quantity ? ` · ${payment.quantity} units` : ""}{payment.notes ? ` · ${payment.notes}` : ""}</span><span className="font-semibold tabular-nums">{cash(payment.amount)}</span></div>)}</div> : <p className="mb-3 text-xs text-white/40">No individual payments recorded yet.</p> : <p className="mb-3 text-xs text-white/40">Loading payment history…</p>}
+          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]"><label className="text-[10px] text-white/45">Amount<input type="number" min="0" step="0.01" value={paymentDrafts[record.id]?.amount || ""} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: e.target.value, date: rows[record.id]?.date || "", quantity: rows[record.id]?.quantity || "" } }))} placeholder="$0.00" className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label><label className="text-[10px] text-white/45">{record.category === "Software" ? "Paid on" : "Purchased on"}<input type="date" value={paymentDrafts[record.id]?.date || ""} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: rows[record.id]?.amount || "", date: e.target.value, quantity: rows[record.id]?.quantity || "" } }))} className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label>{record.category === "Merch" ? <label className="text-[10px] text-white/45">Quantity<input type="number" min="0" step="1" value={paymentDrafts[record.id]?.quantity || ""} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: rows[record.id]?.amount || "", date: rows[record.id]?.date || "", quantity: e.target.value } }))} className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label> : <div/>}<button type="button" disabled={paymentSaving === record.id || !paymentDrafts[record.id]?.amount} onClick={() => void addPayment(record)} className="self-end rounded-md bg-[#FD52AF] px-3 py-2 text-xs font-semibold text-black disabled:opacity-40">{paymentSaving === record.id ? "Saving…" : "+ Add entry"}</button></div>
+        </div>}
         </div>)}</div>
       </div>}
       <p className="mt-2 text-[11px] text-white/35">Only payments with a recorded amount and date count toward actual spending.</p>
