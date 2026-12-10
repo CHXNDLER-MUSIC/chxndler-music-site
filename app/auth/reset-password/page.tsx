@@ -88,7 +88,7 @@ export default function ResetPasswordPage() {
       return;
     }
     window.localStorage.setItem("chx_auth_intent", "password_recovery");
-    const { error: resetError } = await passwordRecoveryClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback?next=%2Fauth%2Freset-password%3Frecovery%3D1` });
+    const { error: resetError } = await passwordRecoveryClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/reset-password?recovery=1` });
     if (resetError) window.localStorage.removeItem("chx_auth_intent");
     if (resetError) setError("We couldn’t send a password reset email. Check the address and try again.");
     else { setStage("sent"); setMessage("If an account exists for that address, a password reset link is on its way."); }

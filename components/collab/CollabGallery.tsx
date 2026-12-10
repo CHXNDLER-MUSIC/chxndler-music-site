@@ -376,7 +376,7 @@ function CollabGalleryContent({
       const acoustic = audio.activeId === `${item.id}:acoustic`;
       const id = acoustic ? `${item.id}:acoustic` : item.id;
       const acousticRelease = acoustic ? acousticVersionFor(item.release, [...artistReleases, ...unreleasedSongs, ...(item.release.relatedVersions || [])]) : null;
-      const src = acoustic ? acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`) : item.audioUrl;
+    const src = acoustic ? (acousticRelease?.audioAvailable === false ? "" : acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`)) : item.audioUrl;
       if (audio.activeId !== id) audio.play(id, src, {
         title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title,
         artist: item.release.artist || "CHXNDLER",
@@ -419,7 +419,7 @@ function CollabGalleryContent({
     const acoustic = audio.activeId === `${item.id}:acoustic`;
     const id = acoustic ? `${item.id}:acoustic` : item.id;
     const acousticRelease = acoustic ? acousticVersionFor(item.release, [...artistReleases, ...unreleasedSongs, ...(item.release.relatedVersions || [])]) : null;
-    const src = acoustic ? acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`) : item.audioUrl;
+      const src = acoustic ? (acousticRelease?.audioAvailable === false ? "" : acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`)) : item.audioUrl;
     audio.toggle(id, src, { title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
   };
 
@@ -631,7 +631,7 @@ function CollabGalleryContent({
             hideMusicVideoTab={selected.from === "collabs"}
             listeningRoom
             artistLine={selected.from === "collabs" ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}` : selected.release.artist?.trim() || "CHXNDLER"}
-            acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? acousticRelease?.audioUrl || selected.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${selected.release.slug}-acoustic`) : null}
+            acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) && acousticRelease?.audioAvailable !== false ? acousticRelease?.audioUrl || selected.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${selected.release.slug}-acoustic`) : null}
             acousticCoverSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? songCoverPath(acousticRelease?.slug || `${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
             acousticCardArt={acousticRelease?.cardArt || null}
             acousticSpotifyUrl={acousticRelease?.spotifyUrl || (selected.release.slug === "am-i-pretty-when-i-cry" ? "https://open.spotify.com/track/2lIt1mLY1ZLYIUtRyZJoNG" : null)}

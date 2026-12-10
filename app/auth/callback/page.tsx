@@ -55,8 +55,14 @@ export default function AuthCallbackPage() {
 
         // 1) If the URL contains hash tokens (implicit), consume them purely on client
         const { access_token, refresh_token, type: hashType } = parseHashParams(window.location.hash || "");
-        const isPasswordRecovery = hashType === "recovery" || searchParams.get("type") === "recovery" || window.localStorage.getItem("chx_auth_intent") === "password_recovery" || searchParams.get("next") === "/auth/reset-password";
+        const isPasswordRecovery = hashType === "recovery" || searchParams.get("type") === "recovery" || window.localStorage.getItem("chx_auth_intent") === "password_recovery" || searchParams.get("next")?.startsWith("/auth/reset-password");
         if (access_token && refresh_token) {
+          // Let the reset page consume recovery tokens. Keeping the fragment
+          // intact avoids a second session exchange in this generic callback.
+          if (isPasswordRecovery) {
+            window.location.replace(`/auth/reset-password?recovery=1${window.location.hash}`);
+            return;
+          }
           const { data, error } = await supabaseBrowser.auth.setSession({
             access_token,
             refresh_token,
@@ -69,10 +75,6 @@ export default function AuthCallbackPage() {
           }
           if (!cancelled) setStatus({ state: "success" });
           if (!cancelled) {
-            if (isPasswordRecovery) {
-              router.replace("/auth/reset-password?recovery=1");
-              return;
-            }
             try { sessionStorage.setItem('chx_login_warp', '1'); } catch {}
             const dest = await resolveDestination(data.session, nextPath || "/");
             if (!cancelled) router.replace(dest);
