@@ -24,23 +24,6 @@ export default function LoginPage() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
 
-  async function signInWithGoogle() {
-    setError(null);
-    setInfoMessage(null);
-    setLoading(true);
-    try {
-      const { error } = await supabaseClient.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth/callback` },
-      });
-      if (error) throw error;
-    } catch (e: any) {
-      setError(e?.message || "Failed to start sign-in");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   // Step 1: request code
   async function requestCode(e?: React.FormEvent) {
     e?.preventDefault();
@@ -236,20 +219,6 @@ export default function LoginPage() {
         )}
 
         <div className="relative space-y-4">
-          <button
-            onClick={signInWithGoogle}
-            disabled={loading}
-            className="w-full inline-flex items-center justify-center rounded-lg bg-[#FC54AF] px-4 py-3 text-sm font-semibold text-black hover:brightness-110 transition disabled:opacity-50"
-          >
-            Sign in with Google
-          </button>
-
-          <div className="relative flex items-center text-white/50">
-            <div className="flex-grow border-t border-white/20" />
-            <span className="mx-3 text-xs uppercase">or</span>
-            <div className="flex-grow border-t border-white/20" />
-          </div>
-
           <div className="space-y-3">
             {step === "request" && (
               <form onSubmit={requestCode} className="space-y-3">

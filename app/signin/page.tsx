@@ -1,44 +1,58 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { isAdminEmail, isAdminSiteEmail } from "@/lib/adminAccess";
 
-function emailForUsername(username: string) {
-  const value = username.trim().toLowerCase();
-  if (value.includes("@")) return value;
-  const usernames: Record<string, string> = {
-    cgpierce: "cgpierce@me.com",
-    alien: "alien@chxndler.world",
-  };
-  return usernames[value] || `${value}@chxndler.world`;
-}
-
 export default function SignInPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const requestedNext = params?.get("next") || "/dashboard";
+  const requestedNext = params.get("next") || "/dashboard";
   const next = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/dashboard";
-  const [username, setUsername] = useState(next.startsWith("/admin") ? "alien" : "");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const codeDigits = useMemo(() => code.replace(/\D/g, "").slice(0, 6), [code]);
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
+  async function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setError(null);
-    const { data, error: authError } = await supabaseBrowser.auth.signInWithPassword({
-      email: emailForUsername(username),
-      password,
+    const normalizedEmail = email.trim().toLowerCase();
+    const { error: authError } = await supabaseBrowser.auth.signInWithOtp({
+      email: normalizedEmail,
+      options: { shouldCreateUser: false },
     });
-    if (authError || !data.user) {
-      setError("Username or password is incorrect.");
+    if (authError) {
+      setError(authError.message || "We couldn’t send a sign-in code. Try again.");
       setLoading(false);
       return;
     }
-    if (destination.startsWith("/admin") && !isAdminSiteEmail(data.user.email)) {
+    setEmail(normalizedEmail);
+    setSent(true);
+    setLoading(false);
+  }
+
+  async function verifyCode(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (codeDigits.length !== 6 || loading) return;
+    setLoading(true);
+    setError(null);
+    const { data, error: authError } = await supabaseBrowser.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: codeDigits,
+      type: "email",
+    });
+    if (authError || !data.user) {
+      setError(authError?.message || "That code is invalid or expired. Request a new one.");
+      setLoading(false);
+      return;
+    }
+
+    if (next.startsWith("/admin") && !isAdminSiteEmail(data.user.email)) {
       await supabaseBrowser.auth.signOut();
       setError("Only the authorized admin account can sign in to the admin site.");
       setLoading(false);
@@ -50,7 +64,7 @@ export default function SignInPage() {
     if (!isAdminEmail(data.user.email) && destination === "/dashboard") {
       try {
         const { error: profileError } = await supabaseBrowser.rpc("ensure_profile");
-        if (profileError && data.user.id) {
+        if (profileError) {
           await supabaseBrowser.from("profiles").upsert(
             { id: data.user.id, email: data.user.email },
             { onConflict: "id", ignoreDuplicates: true },
@@ -62,33 +76,42 @@ export default function SignInPage() {
         destination = "/onboarding?entry=start";
       }
     }
-
+    // The shared Supabase browser client persists this session in auth cookies
+    // and refreshes it automatically, so the user stays signed in across visits.
     router.replace(destination);
     router.refresh();
   }
 
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-[#050507] px-5 py-10 text-white">
-      <div className="fixed inset-0 -z-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(255,62,165,.13),transparent_48%)]" />
-      <section className="relative z-10 w-full max-w-md rounded-3xl border border-[#ff3ea5]/35 bg-[#101014]/95 p-7 shadow-[0_0_70px_rgba(255,62,165,.12)] sm:p-9">
-        <p className="text-center text-[0.68rem] font-black uppercase tracking-[0.35em] text-[#ff3ea5]" style={{ textShadow: "0 0 12px rgba(255,62,165,.8)" }}>CHXNDLER</p>
-        <h1 className="mt-3 text-center text-3xl font-black tracking-tight">Sign in</h1>
-        <p className="mt-2 text-center text-sm text-white/55">Enter your username and password to continue.</p>
+  useEffect(() => {
+    if (sent && codeDigits.length === 6 && !loading) void verifyCode();
+    // verify when a complete code is entered; avoid restarting for unrelated renders
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sent, codeDigits]);
 
-        <form onSubmit={signIn} className="mt-8 space-y-5">
-          <label className="block text-xs font-bold uppercase tracking-[0.16em] text-[#ff86c5]" htmlFor="username">
-            Username or email
-            <input id="username" name="username" autoComplete="username" required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Username or email" className="mt-2 block w-full rounded-xl border border-white/15 bg-black/60 px-4 py-3.5 text-base normal-case tracking-normal text-white outline-none transition placeholder:text-white/30 focus:border-[#ff3ea5] focus:shadow-[0_0_18px_rgba(255,62,165,.24)]" />
-          </label>
-          <label className="block text-xs font-bold uppercase tracking-[0.16em] text-[#ff86c5]" htmlFor="password">
-            Password
-            <input id="password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" className="mt-2 block w-full rounded-xl border border-white/15 bg-black/60 px-4 py-3.5 text-base normal-case tracking-normal text-white outline-none transition placeholder:text-white/30 focus:border-[#ff3ea5] focus:shadow-[0_0_18px_rgba(255,62,165,.24)]" />
-          </label>
+  return (
+    <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-[#08080b] px-5 py-10 text-white">
+      <div aria-hidden="true" className="fixed inset-0 z-[-1] bg-cover bg-center" style={{ backgroundImage: "linear-gradient(rgba(5,7,12,.48),rgba(5,7,12,.72)), url('/elements/chxndler-studio-background.png')" }} />
+      <section className="relative z-10 w-full max-w-md rounded-3xl border border-[#ff3ea5]/35 bg-[#101014]/95 p-7 shadow-[0_0_70px_rgba(255,62,165,.12)] sm:p-9">
+        <p className="text-center text-[0.68rem] font-black uppercase tracking-[0.35em] text-[#ff3ea5]">CHXNDLER</p>
+        <h1 className="mt-3 text-center text-3xl font-black tracking-tight">Sign in</h1>
+        <p className="mt-2 text-center text-sm text-white/55">{sent ? `Enter the six-digit code sent to ${email}.` : "We’ll email you a one-time sign-in code."}</p>
+        <form onSubmit={sent ? verifyCode : sendCode} className="mt-8 space-y-5">
+          {!sent ? (
+            <label className="block text-xs font-bold uppercase tracking-[0.16em] text-[#ff86c5]" htmlFor="email">
+              Email address
+              <input id="email" name="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="mt-2 block w-full rounded-xl border border-white/15 bg-black/60 px-4 py-3.5 text-base normal-case tracking-normal text-white outline-none placeholder:text-white/30 focus:border-[#ff3ea5]" />
+            </label>
+          ) : (
+            <label className="block text-xs font-bold uppercase tracking-[0.16em] text-[#ff86c5]" htmlFor="code">
+              Six-digit email code
+              <input id="code" name="one-time-code" type="text" inputMode="numeric" autoComplete="one-time-code" enterKeyHint="done" pattern="[0-9]*" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} onPaste={(event) => { const digits = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6); if (digits.length === 6) { event.preventDefault(); setCode(digits); } }} placeholder="123456" className="mt-2 block w-full rounded-xl border border-white/15 bg-black/60 px-4 py-3.5 text-center text-xl tracking-[0.5em] text-white outline-none placeholder:text-white/30 focus:border-[#ff3ea5]" />
+            </label>
+          )}
           {error && <p role="alert" className="rounded-xl border border-red-400/35 bg-red-950/40 px-4 py-3 text-sm text-red-200">{error}</p>}
-          <button type="submit" disabled={loading} className="w-full rounded-xl bg-[#ff3ea5] px-5 py-4 text-sm font-black uppercase tracking-[0.14em] text-black shadow-[0_0_22px_rgba(255,62,165,.3)] transition hover:bg-[#ff70bb] disabled:cursor-wait disabled:opacity-55">
-            {loading ? "Signing in…" : "Sign in"}
+          <button type="submit" disabled={loading || (sent && codeDigits.length !== 6)} className="w-full rounded-xl bg-[#ff3ea5] px-5 py-4 text-sm font-black uppercase tracking-[0.14em] text-black disabled:cursor-wait disabled:opacity-55">
+            {loading ? "Please wait…" : sent ? "Verify code" : "Email me a sign-in code"}
           </button>
-          <div className="text-center"><a href={`/auth/reset-password?email=${encodeURIComponent(username.includes("@") ? username : emailForUsername(username))}${next.startsWith("/admin") ? "&next=%2Fadmin" : ""}`} className="text-xs font-bold uppercase tracking-[0.12em] text-white/55 underline decoration-[#ff3ea5]/60 underline-offset-4 hover:text-[#ff86c5]">Set or reset password</a></div>
+          {sent && <button type="button" onClick={() => { setSent(false); setCode(""); setError(null); }} className="w-full text-center text-xs font-bold uppercase tracking-[0.12em] text-white/55 underline underline-offset-4 hover:text-white">Use a different email</button>}
         </form>
       </section>
     </main>
