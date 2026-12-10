@@ -88,9 +88,16 @@ export default function ResetPasswordPage() {
       return;
     }
     window.localStorage.setItem("chx_auth_intent", "password_recovery");
-    const { error: resetError } = await passwordRecoveryClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/reset-password?recovery=1` });
+    // Use the configured public site URL for email links. A localhost origin
+    // is commonly absent from Supabase's redirect allowlist, which makes the
+    // reset request fail before Supabase sends an email.
+    const siteOrigin = (process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/$/, "");
+    const { error: resetError } = await passwordRecoveryClient.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${siteOrigin}/auth/reset-password?recovery=1` });
     if (resetError) window.localStorage.removeItem("chx_auth_intent");
-    if (resetError) setError("We couldn’t send a password reset email. Check the address and try again.");
+    if (resetError) {
+      console.error("[reset-password] Supabase rejected the reset request:", resetError.message);
+      setError(`We couldn’t send a password reset email. ${resetError.message}`);
+    }
     else { setStage("sent"); setMessage("If an account exists for that address, a password reset link is on its way."); }
     setBusy(false);
   }
