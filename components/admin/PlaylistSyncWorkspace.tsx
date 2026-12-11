@@ -361,7 +361,7 @@ export default function PlaylistSyncWorkspace({ category, songId = "", contactId
 
   return <section>
     <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{songId ? scopedSong?.title || "Song outreach" : "All songs"}</p><h2 className="mt-1 text-lg font-bold">{String(category) === "Playlists" ? "Playlists" : "Sync Outreach"}</h2></div>
+      <div>{String(category) !== "Playlists" && <p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#FD52AF]">{songId ? scopedSong?.title || "Song outreach" : "All songs"}</p>}<h2 className={`${String(category) === "Playlists" ? "text-lg" : "mt-1 text-lg"} font-bold`}>{String(category) === "Playlists" ? "Playlists" : "Sync Outreach"}</h2></div>
     </header>
 
     {String(category) === "Playlists" ? <>{error && <p role="alert" className="mb-3 rounded-lg border border-red-400/25 bg-red-400/[.08] px-3 py-2 text-sm text-red-200">Playlist data could not load: {error}</p>}<PlaylistDirectory data={data} loading={busy} fixedSongId={songId} onReload={load} refreshPlaylist={refreshPlaylist} findMatches={matchingPlaylists} findSongsForPlaylist={matchingSongsForPlaylist} onOpenContact={onOpenContact} onOpenOutreach={row => void openTarget(row)} onPitch={(playlistId, chosenSongId, contactId, reason) => void beginPlaylistOutreach(playlistId, chosenSongId, contactId, reason)} /></> : <>

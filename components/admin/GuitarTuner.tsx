@@ -44,6 +44,7 @@ export default function GuitarTuner() {
   const contextRef = useRef<AudioContext | null>(null);
   const frameRef = useRef<number | null>(null);
   const requestRef = useRef(0);
+  const inTuneRef = useRef(false);
 
   async function start() {
     const request = ++requestRef.current;
@@ -79,7 +80,9 @@ export default function GuitarTuner() {
       const update = () => {
         if (frame++ % 3 === 0) {
           analyser.getFloatTimeDomainData(samples);
-          setPitch(detectPitch(samples, context.sampleRate));
+          const detectedPitch = detectPitch(samples, context.sampleRate);
+          // Keep the last note on screen through the quiet gaps between plucks.
+          if (detectedPitch !== null) setPitch(detectedPitch);
         }
         frameRef.current = requestAnimationFrame(update);
       };
@@ -105,20 +108,52 @@ export default function GuitarTuner() {
   const cents = pitch && midi !== null ? Math.round(1200 * Math.log2(pitch / (440 * 2 ** ((midi - 69) / 12)))) : null;
   const inTune = cents !== null && Math.abs(cents) <= 5;
 
+  useEffect(() => {
+    if (cents === null) return;
+    if (inTune && !inTuneRef.current) {
+      const context = contextRef.current;
+      if (context && context.state === "running") {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const now = context.currentTime;
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(now);
+        oscillator.stop(now + 0.17);
+        oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+      }
+    }
+    // A small hysteresis prevents repeated chimes while the string wavers
+    // around the in-tune threshold.
+    if (!inTune && Math.abs(cents) > 12) inTuneRef.current = false;
+    else if (inTune) inTuneRef.current = true;
+  }, [cents, inTune]);
+
   return <section aria-label="Guitar tuner" className="mb-5 rounded-xl border border-[#ff66b4]/20 bg-[#111116] p-4 sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-[.65rem] font-bold uppercase tracking-[.18em] text-[#ff9dcd]">Tuner</h2>
       <div className="flex items-center gap-3">
         {error && <button type="button" onClick={() => void start()} className="text-xs font-bold text-white underline underline-offset-4">Try again</button>}
-        <button type="button" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)} className="rounded-lg border border-[#ff66b4]/40 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#ff66b4]/10">{collapsed ? "Expand" : "Collapse"}</button>
+        <button type="button" aria-expanded={!collapsed} aria-label={collapsed ? "Expand tuner" : "Collapse tuner"} onClick={() => setCollapsed(value => !value)} className="grid h-9 w-9 place-items-center rounded-full border-0 bg-transparent text-white/70 transition hover:bg-white/10 hover:text-white">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-5 w-5 transition-transform ${collapsed ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
       </div>
     </div>
     {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
-    {!collapsed && !error && <div className="mt-4 flex items-center gap-4">
+    {!collapsed && !error && <div className="mt-4 flex flex-col items-center gap-3 text-center">
       <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-xl border text-2xl font-black ${inTune ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-200" : "border-white/10 bg-black/20 text-white"}`}>{note ? <>{note}<sub className="ml-0.5 text-xs">{octave}</sub></> : <span className="text-white/30">—</span>}</div>
-      <div className="min-w-0 flex-1">
-        <div className="flex justify-between text-[.65rem] text-white/40"><span>♭</span><span>{cents === null ? (active ? "Listening…" : "") : `${cents > 0 ? "+" : ""}${cents} cents${inTune ? " · In tune" : ""}`}</span><span>♯</span></div>
-        <div className="relative mt-2 h-2 rounded-full bg-white/10"><div className="absolute left-1/2 top-[-4px] h-4 w-px bg-emerald-300/70" />{cents !== null && <div className={`absolute top-[-3px] h-3.5 w-3.5 rounded-full shadow ${inTune ? "bg-emerald-300" : "bg-[#ff9dcd]"}`} style={{ left: `calc(${Math.max(0, Math.min(100, 50 + cents / 2))}% - 7px)` }} />}</div>
+      <div className="w-full max-w-sm">
+        <p className="text-xs font-semibold text-white/55">{cents === null ? (active ? "Listening…" : "") : `${cents > 0 ? "+" : ""}${cents} cents${inTune ? " · In tune" : ""}`}</p>
+        <div className="mt-2 flex justify-between text-[.65rem] text-white/40"><span>♭</span><span>♯</span></div>
+        <div className="relative h-2 rounded-full bg-white/10">
+          {[-50, -25, -10, 0, 10, 25, 50].map(mark => <span key={mark} aria-hidden="true" className={`absolute top-1/2 w-px -translate-x-1/2 -translate-y-1/2 ${mark === 0 ? "h-4 bg-emerald-300/80" : Math.abs(mark) === 25 ? "h-3 bg-white/40" : "h-2 bg-white/25"}`} style={{ left: `${50 + mark / 2}%` }} />)}
+          {cents !== null && <div className={`absolute top-[-3px] h-3.5 w-3.5 rounded-full shadow ${inTune ? "bg-emerald-300" : "bg-[#ff9dcd]"}`} style={{ left: `calc(${Math.max(0, Math.min(100, 50 + cents / 2))}% - 7px)` }} />}
+        </div>
         <p className="mt-2 text-xs text-white/50">{pitch ? `${pitch.toFixed(1)} Hz` : ""}</p>
       </div>
     </div>}

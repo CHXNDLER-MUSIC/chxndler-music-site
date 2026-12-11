@@ -633,6 +633,10 @@ export default function ArtistReleaseDetail({
           .listening-instrumental{margin:0 auto}
           .listening-tabs{margin-top:.25rem}
           .listening-tabs .listening-back{font-size:1.1rem}
+          .listening-room{padding-bottom:calc(6rem + env(safe-area-inset-bottom))}
+          .listening-player{position:fixed;z-index:10000;left:0;right:0;bottom:0;box-sizing:border-box;width:100%;max-width:none;flex-direction:row!important;align-items:center;gap:.75rem;margin:0;padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom));border-top:1px solid rgba(255,62,165,.34);background:rgba(10,10,15,.97);backdrop-filter:blur(16px)}
+          .listening-player>button{width:2.75rem;height:2.75rem}
+          .listening-player>div{flex:1;min-width:0}
         }
         @media(max-width:420px){.listening-artwork{width:min(62vw,14rem);max-width:14rem}.listening-audio-versions{max-width:14rem}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
         .lyrics-scroll {

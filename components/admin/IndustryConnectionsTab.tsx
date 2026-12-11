@@ -185,9 +185,10 @@ export default function IndustryConnectionsTab({ onPitchContact, onPitchSyncCont
   }
   return <section>
     <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-stretch">
-      <div className="rounded-xl border px-4 py-3 lg:w-56 lg:shrink-0" style={{ borderColor: `${contactKpiColor}55`, backgroundColor: `${contactKpiColor}10` }}>
-        <p className="text-4xl font-black leading-none" style={{ color: contactKpiColor }}>{loading ? "—" : visible.filter(contact => canonicalCategory(contact.industry_category || "Other").toLocaleLowerCase() !== "guest profile").length.toLocaleString()}</p>
-        <p className="mt-2 text-sm font-bold uppercase tracking-[.14em] text-white/65">Contacts</p>
+      <div className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 lg:w-56 lg:shrink-0" style={{ borderColor: `${contactKpiColor}55`, backgroundColor: `${contactKpiColor}10` }}>
+        <div><p className="text-4xl font-black leading-none" style={{ color: contactKpiColor }}>{loading ? "—" : visible.filter(contact => canonicalCategory(contact.industry_category || "Other").toLocaleLowerCase() !== "guest profile").length.toLocaleString()}</p>
+        <p className="mt-2 text-sm font-bold uppercase tracking-[.14em] text-white/65">Contacts</p></div>
+        <button type="button" aria-label={adding ? "Close add connection form" : "Add connection"} title={adding ? "Close" : "Add connection"} onClick={() => setAdding(value => !value)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#ff3ea5] text-2xl font-semibold leading-none text-black transition hover:bg-[#ff77c0]">{adding ? "×" : "+"}</button>
       </div>
       <section aria-label="Contacts by category" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[.025] px-4 py-3">
         <h3 className="text-xs font-bold uppercase tracking-[.14em] text-white/55">Contacts by category</h3>
@@ -200,7 +201,6 @@ export default function IndustryConnectionsTab({ onPitchContact, onPitchSyncCont
         </div> : <p className="mt-3 text-xs text-white/40">{loading ? "Loading categories…" : "No categories yet."}</p>}
       </section>
     </div>
-    <div className="mb-4 flex justify-end"><button onClick={() => setAdding(value => !value)} className="rounded-lg bg-[#ff3ea5] px-4 py-2.5 text-sm font-bold text-black">{adding ? "Close" : "+ Add connection"}</button></div>
     {error && <p className="mb-4 rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">{error}</p>}
     {adding && <form onSubmit={addContact} className="mb-5 grid gap-3 rounded-xl border border-[#ff3ea5]/25 bg-white/[.03] p-4 sm:grid-cols-2">{(["first_name","last_name","display_name","email","phone","venue","role_title","contact_type","website_url","source_url","industry_category","relationship","referred_by"] as const).map(field => <label key={field} className="text-xs capitalize text-white/60">{field.replaceAll("_", " ")}<input required={field === "first_name"} type={field === "email" ? "email" : "text"} value={draft[field]} onChange={event => setDraft(current => ({ ...current, [field]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2.5 text-sm text-white"/></label>)}<label className="text-xs text-white/60 sm:col-span-2">Contact categories<ContactCategoryPicker value={draft.categories} onChange={categories => setDraft(current => ({ ...current, categories }))}/></label><label className="flex items-center gap-2 text-xs text-white/60 sm:col-span-2"><input type="checkbox" checked={draft.outreach_eligible} onChange={event => setDraft(current => ({ ...current, outreach_eligible: event.target.checked }))} className="accent-[#FD52AF]"/>Eligible for outreach</label><label className="text-xs text-white/60 sm:col-span-2">Notes<textarea value={draft.note} onChange={event => setDraft(current => ({ ...current, note: event.target.value }))} rows={3} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2.5 text-sm text-white"/></label><button className="justify-self-start rounded-lg border border-white/20 px-4 py-2 text-sm sm:col-span-2">Save connection</button></form>}
     {loading ? <p className="p-8 text-center text-white/45">Loading connections…</p> : <div className="overflow-x-auto divide-y divide-white/[.07]">

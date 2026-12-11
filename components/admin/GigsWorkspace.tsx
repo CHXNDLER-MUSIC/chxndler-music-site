@@ -6,7 +6,7 @@ import SetlistBuilder from "@/components/admin/SetlistBuilder";
 import SongIntrosPage from "@/components/admin/SongIntrosPage";
 
 type View = "gigs" | "setlists" | "intros";
-const views: Array<[View, string]> = [["gigs", "Gig Outreach"], ["setlists", "Setlists"], ["intros", "Song Intros"]];
+const views: Array<[View, string]> = [["gigs", "GIGS"], ["setlists", "SETLISTS"], ["intros", "INTROS"]];
 
 export default function GigsWorkspace() {
   const [view, setView] = useState<View>("gigs");
