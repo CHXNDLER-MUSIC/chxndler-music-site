@@ -31,6 +31,7 @@ function formatTime(seconds: number): string {
 /** Lyrics files separate verses with blank lines; trailing spaces vary. */
 function splitVerses(text: string): string[] {
   return text
+    .replace(/[\u2028\u2029]/g, "\n")
     .split(/\n\s*\n/)
     .map((verse) => verse.split("\n").map((line) => line.trimEnd()).join("\n").trim())
     .filter(Boolean);

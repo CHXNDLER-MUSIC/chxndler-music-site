@@ -54,14 +54,13 @@ export default function SignInPage() {
       return;
     }
 
-    try { void new Audio("/audio/warp.mp3").play().catch(() => {}); } catch {}
-
     if (next.startsWith("/admin") && !isAdminSiteEmail(data.user.email)) {
       await supabaseBrowser.auth.signOut();
       setError("Only the authorized admin account can sign in to the admin site.");
       setLoading(false);
       return;
     }
+    try { void new Audio("/audio/warp.mp3").play().catch(() => {}); } catch {}
     window.localStorage.removeItem("chx_auth_intent");
 
     let destination = next;

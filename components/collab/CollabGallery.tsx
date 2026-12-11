@@ -134,6 +134,7 @@ function CollabGalleryContent({
   const buttonAudioRef = useRef<HTMLAudioElement | null>(null);
   const warpAudioRef = useRef<HTMLAudioElement | null>(null);
   const warpVideoRef = useRef<HTMLVideoElement | null>(null);
+  const finishWarpVideoRef = useRef<(() => void) | null>(null);
   const audio = useBrandAudio();
   const { playClick: playCoverOpenSound } = useInteractionSound({ clickKey: "close" });
 
@@ -233,12 +234,12 @@ function CollabGalleryContent({
         video.removeEventListener("ended", finish);
         video.removeEventListener("error", finish);
         video.pause();
-        // Keep the lightspeed visual to a short burst; the warp audio can
-        // finish naturally while the artwork details are being prepared.
+        if (finishWarpVideoRef.current === finish) finishWarpVideoRef.current = null;
         setWarpActive(false);
         resolve();
       };
-      const timeout = window.setTimeout(finish, 3200);
+      finishWarpVideoRef.current = finish;
+      const timeout = window.setTimeout(finish, 5000);
       video.addEventListener("ended", finish, { once: true });
       video.addEventListener("error", finish, { once: true });
       try {
@@ -250,10 +251,12 @@ function CollabGalleryContent({
 
   function playWarpEffect() {
     setWarpActive(true);
-    return Promise.all([
-      playAndWait(warpAudioRef.current, 15000),
-      playWarpVideoAndWait(),
-    ]);
+    const audioDone = playAndWait(warpAudioRef.current, 4000);
+    const videoDone = playWarpVideoAndWait();
+    return audioDone.then(() => {
+      finishWarpVideoRef.current?.();
+      return videoDone;
+    });
   }
 
   async function returnHome() {
@@ -376,7 +379,7 @@ function CollabGalleryContent({
       const acoustic = audio.activeId === `${item.id}:acoustic`;
       const id = acoustic ? `${item.id}:acoustic` : item.id;
       const acousticRelease = acoustic ? acousticVersionFor(item.release, [...artistReleases, ...unreleasedSongs, ...(item.release.relatedVersions || [])]) : null;
-    const src = acoustic ? (acousticRelease?.audioAvailable === false ? "" : acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`)) : item.audioUrl;
+      const src = acoustic ? (acousticRelease?.audioAvailable === false ? "" : acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`)) : item.audioUrl;
       if (audio.activeId !== id) audio.play(id, src, {
         title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title,
         artist: item.release.artist || "CHXNDLER",
