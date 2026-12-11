@@ -3,10 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { sfx } from "@/lib/sfx";
 
 const destinations = [
   { label: "ADMIN", href: "/admin", logo: "/icons/chxndler-192.webp", alt: "CHXNDLER admin icon" },
-  { label: "HEARTVERSE", href: "/", logo: "/elements/logo.webp", alt: "CHXNDLER Heartverse logo" },
+  { label: "HEARTVERSE", href: "/", logo: "/elements/start.webp", alt: "CHXNDLER Heartverse start button" },
   { label: "COLLAB", href: "/collab", logo: "/elements/alien.webp", alt: "CHXNDLER alien logo" },
   { label: "CHXNDLER STUDIO", href: "/studio", logo: "/elements/chxndler-studio.png", alt: "CHXNDLER Studio logo" },
 ] as const;
@@ -31,11 +32,11 @@ export default function BrandNavigation() {
   }, []);
 
   return <div className="relative" ref={root}>
-    <button type="button" aria-label="Open CHXNDLER navigation" title="CHXNDLER navigation" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(value => !value)} className="flex h-16 w-16 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#fd52af]">
+    <button type="button" aria-label="Open CHXNDLER navigation" title="CHXNDLER navigation" aria-expanded={open} aria-haspopup="menu" onClick={() => { try { sfx.play("click", 0.5); } catch {} setOpen(value => !value); }} className="flex h-16 w-16 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#fd52af]">
       <Image src="/icons/chxndler-192.webp" alt="" width={56} height={56} className="object-contain" priority />
     </button>
     {open && <div role="menu" aria-label="CHXNDLER destinations" className="absolute left-1/2 top-full z-40 mt-2 w-64 -translate-x-1/2 rounded-2xl border border-white/10 bg-[#141419] p-2 shadow-2xl shadow-black/50">
-      {destinations.map(item => <Link key={item.href} role="menuitem" href={item.href} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-white/75 transition hover:bg-white/[.06] hover:text-white">
+      {destinations.map(item => <Link key={item.href} role="menuitem" href={item.href} onClick={() => { try { sfx.play("change-channel", 0.3); } catch {} setOpen(false); }} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-white/75 transition hover:bg-white/[.06] hover:text-white">
         <span className="grid h-11 w-11 shrink-0 place-items-center p-1"><Image src={item.logo} alt={item.alt} width={40} height={40} className="h-9 w-9 object-contain" /></span>
         <span>{item.label}</span>
         <span className="ml-auto text-xs text-white/30" aria-hidden="true">↗</span>

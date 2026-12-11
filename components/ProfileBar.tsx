@@ -20,14 +20,6 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { useUIStore } from '@/store/useUIStore';
 import JoinUsPopup from '@/components/JoinUsPopup';
 
-function getCardTimeLeft(endDate: Date) {
-  const diff = Math.max(0, endDate.getTime() - Date.now());
-  return {
-    hours: Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
-    minutes: Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)),
-    seconds: Math.floor((diff % (1000 * 60)) / 1000),
-  };
-}
 import WelcomeHomeModal from '@/components/WelcomeHomeModal';
 import JourneyModal from '@/components/JourneyModal';
 import SoulStarJournal from '@/components/SoulStarJournal';
@@ -35,7 +27,6 @@ import ProfilePopover from '@/components/ProfilePopover';
 import AuthButton from '@/components/AuthButton';
 import HeartverseCardModal from '@/components/HeartverseCardModal';
 import SignalLocatorOverlay from '@/components/SignalLocatorOverlay';
-import { useHiddenSignalDate } from '@/hooks/useHiddenSignalDate';
 
 interface Profile {
   id: string;
@@ -118,12 +109,6 @@ export default function ProfileBar({
   const [showHeartPopover, setShowHeartPopover] = useState(false);
   const [showQuests, setShowQuests] = useState(false);
   const [showCardModal, setShowCardModal] = useState(false);
-  const { endDate: signalEndDate } = useHiddenSignalDate();
-  const [cardTimeLeft, setCardTimeLeft] = useState(() => getCardTimeLeft(signalEndDate));
-  useEffect(() => {
-    const id = setInterval(() => setCardTimeLeft(getCardTimeLeft(signalEndDate)), 1000);
-    return () => clearInterval(id);
-  }, [signalEndDate]);
   const heartBtnRef = useRef<HTMLButtonElement>(null);
   const [heartPopoverPos, setHeartPopoverPos] = useState<{left: number, top: number, width?: number, height?: number} | null>(null);
 
@@ -503,16 +488,12 @@ export default function ProfileBar({
           <div className="flex items-center flex-shrink-0 mr-0 gap-0">
             {/* Card Button */}
             <button
+              aria-label="Open CHXNDLER Card"
+              title="CHXNDLER Card"
               onClick={() => { try { sfx.play('click', 0.4); } catch {}; setShowCardModal(true); }}
               onMouseEnter={() => { try { sfx.play('hover', 0.35); } catch {}; }}
-              className="card-btn-pulse flex-shrink-0 rounded-lg border flex flex-col items-center"
-              style={{
-                background: 'rgba(255,105,180,0.10)',
-                border: '1px solid rgba(242,239,29,0.7)',
-                padding: '1px 8px 2px',
-                gap: '1px',
-                marginLeft: '16px',
-              }}
+              className="flex flex-shrink-0 items-center justify-center border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF]"
+              style={{ marginLeft: '16px' }}
             >
               <img
                 src="/elements/relics.webp"
@@ -524,19 +505,6 @@ export default function ProfileBar({
                   filter: 'drop-shadow(0 0 5px rgba(252,84,175,0.85))',
                 }}
               />
-              <span
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  color: '#F2EF1D',
-                  letterSpacing: '0.05em',
-                  textShadow: '0 0 6px rgba(242,239,29,0.8)',
-                  fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1,
-                }}
-              >
-                {String(cardTimeLeft.hours).padStart(2, '0')}:{String(cardTimeLeft.minutes).padStart(2, '0')}:{String(cardTimeLeft.seconds).padStart(2, '0')}
-              </span>
             </button>
 {/* Heart Coin Button with Count */}
             <div className="flex items-center space-x-0.5">

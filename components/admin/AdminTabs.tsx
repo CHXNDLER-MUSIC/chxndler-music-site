@@ -59,7 +59,7 @@ export default function AdminTabs() {
     return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeOnEscape); };
   }, [moreOpen]);
   const choose = (value: Tab) => {
-    if (value !== tab) { try { sfx.play("change-channel", 0.3); } catch {} }
+    try { sfx.play("change-channel", 0.3); } catch {}
     const nextOutreachSection = value === "outreach" ? "collabs" : outreachSection;
     if (value === "outreach") setOutreachSection("collabs");
     setTab(value); setMoreOpen(false);
@@ -71,7 +71,7 @@ export default function AdminTabs() {
     <div className="sticky top-0 z-[1000] mb-6 flex items-center justify-end bg-transparent py-1">
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"><BrandNavigation /></div>
       <nav aria-label="Music admin" className="admin-tabs relative z-[200] flex justify-end" ref={moreRoot}>
-      <button type="button" aria-label="Open admin tabs" aria-expanded={moreOpen} aria-haspopup="menu" onClick={() => setMoreOpen(value => !value)} className="admin-menu-trigger flex h-16 w-16 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fd52af]">
+      <button type="button" aria-label="Open admin tabs" aria-expanded={moreOpen} aria-haspopup="menu" onClick={() => { try { sfx.play("click", 0.5); } catch {} setMoreOpen(value => !value); }} className="admin-menu-trigger flex h-16 w-16 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fd52af]">
         <svg aria-hidden="true" viewBox="0 0 28 28" width="44" height="44" fill="none" stroke="#fd52af" strokeWidth="2.8" strokeLinecap="round" className="drop-shadow-[0_0_5px_rgba(253,82,175,1)] drop-shadow-[0_0_14px_rgba(253,82,175,.9)]"><path d="M3 6h22M3 14h22M3 22h22"/></svg>
       </button>
       {moreOpen && <div role="menu" className="absolute right-0 top-full z-30 mt-2 max-h-[calc(100dvh-6rem)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-[#15151b] p-2 shadow-2xl">{[...primary, ...more].map(([id, label, icon]) => <button key={id} type="button" role="menuitem" aria-current={tab === id ? "page" : undefined} data-tab={id} onClick={() => choose(id)} className={`admin-menu-item ${tab === id ? "is-active" : ""}`}><TabIcon name={icon}/><span>{label}</span></button>)}</div>}

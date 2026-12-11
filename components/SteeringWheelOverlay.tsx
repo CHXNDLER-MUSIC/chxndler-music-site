@@ -1184,7 +1184,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
           /* Translucent cyan glass with a matching neon ring */
           background:
             radial-gradient(120% 100% at 50% -10%, rgba(255,255,255,.5), rgba(255,255,255,.04) 48%),
-            linear-gradient(180deg, rgba(25,227,255,.42), rgba(25,227,255,.16));
+            linear-gradient(180deg, rgba(25,227,255,.68), rgba(25,227,255,.38));
           border:1px solid rgba(25,227,255,.95);
           box-shadow:
             0 0 0 2px rgba(25,227,255,.32),
@@ -1255,7 +1255,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
           /* Keep the cyan glass and intensify its matching glow when active */
           background:
             radial-gradient(120% 100% at 50% -10%, rgba(255,255,255,.52), rgba(255,255,255,.04) 48%),
-            linear-gradient(180deg, rgba(25,227,255,.62), rgba(25,227,255,.28));
+            linear-gradient(180deg, rgba(25,227,255,.78), rgba(25,227,255,.46));
           animation: powerActiveGlow 2s ease-in-out infinite, powerPulse 2.6s ease-in-out infinite;
           box-shadow:
             0 0 0 2px rgba(25,227,255,.48),

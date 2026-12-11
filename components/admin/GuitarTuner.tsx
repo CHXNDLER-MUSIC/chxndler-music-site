@@ -7,7 +7,9 @@ const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A"
 function detectPitch(buffer: Float32Array, sampleRate: number) {
   let rms = 0;
   for (const sample of buffer) rms += sample * sample;
-  if (Math.sqrt(rms / buffer.length) < 0.012) return null;
+  // Phone and laptop microphones can deliver a clean guitar signal well below
+  // this level. Correlation is normalized below, so this is only a noise gate.
+  if (Math.sqrt(rms / buffer.length) < 0.003) return null;
 
   const minLag = Math.floor(sampleRate / 1100);
   const maxLag = Math.min(Math.floor(sampleRate / 65), buffer.length / 2);
@@ -35,37 +37,36 @@ function detectPitch(buffer: Float32Array, sampleRate: number) {
 
 export default function GuitarTuner() {
   const [active, setActive] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [pitch, setPitch] = useState<number | null>(null);
   const [error, setError] = useState("");
   const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const frameRef = useRef<number | null>(null);
-
-  function stop() {
-    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-    streamRef.current?.getTracks().forEach(track => track.stop());
-    streamRef.current = null;
-    void contextRef.current?.close();
-    contextRef.current = null;
-    setActive(false);
-    setPitch(null);
-  }
-
-  useEffect(() => () => {
-    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-    streamRef.current?.getTracks().forEach(track => track.stop());
-    void contextRef.current?.close();
-  }, []);
+  const requestRef = useRef(0);
 
   async function start() {
+    const request = ++requestRef.current;
     setError("");
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Microphone access requires a secure connection.");
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+      });
+      if (request !== requestRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       const context = new AudioContext();
+      if (context.state === "suspended") await context.resume();
+      if (request !== requestRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        void context.close();
+        return;
+      }
       const source = context.createMediaStreamSource(stream);
       const analyser = context.createAnalyser();
       analyser.fftSize = 4096;
@@ -74,13 +75,11 @@ export default function GuitarTuner() {
       contextRef.current = context;
       setActive(true);
       const samples = new Float32Array(analyser.fftSize);
-      const analysisSamples = new Float32Array(samples.length / 2);
       let frame = 0;
       const update = () => {
         if (frame++ % 3 === 0) {
           analyser.getFloatTimeDomainData(samples);
-          for (let i = 0; i < analysisSamples.length; i++) analysisSamples[i] = samples[i * 2];
-          setPitch(detectPitch(analysisSamples, context.sampleRate / 2));
+          setPitch(detectPitch(samples, context.sampleRate));
         }
         frameRef.current = requestAnimationFrame(update);
       };
@@ -90,6 +89,16 @@ export default function GuitarTuner() {
     }
   }
 
+  useEffect(() => {
+    void start();
+    return () => {
+      requestRef.current++;
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      void contextRef.current?.close();
+    };
+  }, []);
+
   const midi = pitch ? Math.round(69 + 12 * Math.log2(pitch / 440)) : null;
   const note = midi === null ? null : NOTE_NAMES[((midi % 12) + 12) % 12];
   const octave = midi === null ? null : Math.floor(midi / 12) - 1;
@@ -98,15 +107,19 @@ export default function GuitarTuner() {
 
   return <section aria-label="Guitar tuner" className="mb-5 rounded-xl border border-[#ff66b4]/20 bg-[#111116] p-4 sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="text-[.65rem] font-bold uppercase tracking-[.18em] text-[#ff9dcd]">Practice tool</p><h2 className="mt-1 text-lg font-bold text-white">Guitar tuner</h2></div>
-      <button type="button" onClick={() => active ? stop() : void start()} className="rounded-lg border border-[#ff66b4]/40 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#ff66b4]/10">{active ? "Stop tuner" : "Turn on tuner"}</button>
+      <h2 className="text-[.65rem] font-bold uppercase tracking-[.18em] text-[#ff9dcd]">Tuner</h2>
+      <div className="flex items-center gap-3">
+        {error && <button type="button" onClick={() => void start()} className="text-xs font-bold text-white underline underline-offset-4">Try again</button>}
+        <button type="button" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)} className="rounded-lg border border-[#ff66b4]/40 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#ff66b4]/10">{collapsed ? "Expand" : "Collapse"}</button>
+      </div>
     </div>
-    {error ? <p role="alert" className="mt-3 text-sm text-red-200">{error}</p> : <div className="mt-4 flex items-center gap-4">
+    {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
+    {!collapsed && !error && <div className="mt-4 flex items-center gap-4">
       <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-xl border text-2xl font-black ${inTune ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-200" : "border-white/10 bg-black/20 text-white"}`}>{note ? <>{note}<sub className="ml-0.5 text-xs">{octave}</sub></> : <span className="text-white/30">—</span>}</div>
       <div className="min-w-0 flex-1">
-        <div className="flex justify-between text-[.65rem] text-white/40"><span>♭</span><span>{cents === null ? (active ? "Listening…" : "Standard pitch · A4 = 440 Hz") : `${cents > 0 ? "+" : ""}${cents} cents${inTune ? " · In tune" : ""}`}</span><span>♯</span></div>
+        <div className="flex justify-between text-[.65rem] text-white/40"><span>♭</span><span>{cents === null ? (active ? "Listening…" : "") : `${cents > 0 ? "+" : ""}${cents} cents${inTune ? " · In tune" : ""}`}</span><span>♯</span></div>
         <div className="relative mt-2 h-2 rounded-full bg-white/10"><div className="absolute left-1/2 top-[-4px] h-4 w-px bg-emerald-300/70" />{cents !== null && <div className={`absolute top-[-3px] h-3.5 w-3.5 rounded-full shadow ${inTune ? "bg-emerald-300" : "bg-[#ff9dcd]"}`} style={{ left: `calc(${Math.max(0, Math.min(100, 50 + cents / 2))}% - 7px)` }} />}</div>
-        <p className="mt-2 text-xs text-white/50">{pitch ? `${pitch.toFixed(1)} Hz` : "Play one string at a time"}</p>
+        <p className="mt-2 text-xs text-white/50">{pitch ? `${pitch.toFixed(1)} Hz` : ""}</p>
       </div>
     </div>}
   </section>;

@@ -66,7 +66,7 @@ export default function HoloJoinButton({
           border:1px solid rgba(255,105,180,.95);
           background:
             radial-gradient(120% 100% at 50% -10%, rgba(255,255,255,.48), rgba(255,255,255,.05) 48%),
-            linear-gradient(180deg, rgba(255,105,180,.38), rgba(255,105,180,.16));
+            linear-gradient(180deg, rgba(255,105,180,.66), rgba(255,105,180,.36));
           /* Default: NO pink glow at rest — glow only on hover / active / live (matches yellow hub) */
           box-shadow:
             0 0 0 2px rgba(255,105,180,.32),

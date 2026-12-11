@@ -9,6 +9,7 @@ import { getBrandArtUrl } from "@/lib/brandPitchStorage";
 import { songPipelineKey, type SongPipelineKey } from "@/lib/songWorkflow";
 import SongProductionProgress, { ProductionStageIcon } from "@/components/admin/SongProductionProgress";
 import SongWorkspace from "@/components/admin/SongWorkspace";
+import { sfx } from "@/lib/sfx";
 
 type PipelineKey = SongPipelineKey | "complete";
 export type OpportunityIconKind = "video" | "playlist" | "sync" | "content" | "spotify" | "sky" | "card";
@@ -182,6 +183,7 @@ export default function SongTracker() {
   }
 
   async function openSongInfo(song: SongRow) {
+    try { sfx.play("click", 0.5); } catch {}
     setSongInfo(song);
   }
 

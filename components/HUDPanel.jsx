@@ -225,6 +225,7 @@ const HUDPanel = React.memo(function HUDPanel({
   const hudContainerRef = useRef(null); // inner relative div — actual CSS containing block for track bar
   const controlsRef = useRef(null); // the container with play/pause, volume, etc.
   const [trackBarBottom, setTrackBarBottom] = useState(null);
+  const [responsiveHudBottom, setResponsiveHudBottom] = useState(100);
   const planetRef = useRef(null);
   const playerRef = useRef(null);
   const [planetBottom, setPlanetBottom] = useState(56);
@@ -439,9 +440,23 @@ const HUDPanel = React.memo(function HUDPanel({
     null  // Empty slot
   ];
   
-  // Keep layout-aligned: dropdown + controls + cover + track bar
-  // Single baseline so all move together when vertical space changes
-  const DROPDOWN_BOTTOM = 100; // px from HUD panel bottom (baseline for positioning)
+  // Keep layout-aligned: dropdown + controls + cover + track bar. On shorter
+  // screens, raise the whole control group so the track bar clears the cockpit buttons.
+  const DROPDOWN_BOTTOM = inConsole ? responsiveHudBottom : 100;
+  useEffect(() => {
+    if (!inConsole || typeof window === 'undefined') return;
+    const updateHudBottom = () => {
+      const height = window.innerHeight;
+      setResponsiveHudBottom(height <= 780 ? 175 : height <= 900 ? 145 : 100);
+    };
+    updateHudBottom();
+    window.addEventListener('resize', updateHudBottom);
+    window.addEventListener('orientationchange', updateHudBottom);
+    return () => {
+      window.removeEventListener('resize', updateHudBottom);
+      window.removeEventListener('orientationchange', updateHudBottom);
+    };
+  }, [inConsole]);
 
   // Available songs that show in dropdown (these should NOT be blurry)
   const availableSongs = [
@@ -2402,7 +2417,7 @@ const HUDPanel = React.memo(function HUDPanel({
       try { ro.disconnect(); } catch {}; 
       window.removeEventListener('resize', measure); 
     };
-  }, [inConsole]);
+  }, [inConsole, responsiveHudBottom]);
 
   return (
     <motion.section

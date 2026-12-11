@@ -247,9 +247,10 @@ export default function HeartverseCardModal({ open, onClose }: Props) {
                 style={{
                   color: "#F2EF1D",
                   textShadow: "0 0 8px rgba(242,239,29,0.6)",
-                  fontSize: "26px",
                   fontWeight: "bold",
                   fontFamily: "'Orbitron', 'OrbitronLocal', sans-serif",
+                  whiteSpace: "nowrap",
+                  fontSize: "clamp(14px, 5vw, 26px)",
                 }}
               >
                 CLAIM CHXNDLER CARD

@@ -274,7 +274,7 @@ export default function DashboardWelcomeDisplay({ onBeamColorChange }: Props) {
           
           <div className="mt-6">
             <JoinUsButton 
-              className="inline-flex items-center justify-center rounded-xl px-24 py-4 font-semibold text-black bg-[#38B6FF] hover:brightness-110 transition shadow-[0_0_24px_rgba(56,182,255,0.45)] welcome-home-button min-w-[320px]"
+              className="inline-flex items-center justify-center rounded-xl border border-white/25 px-24 py-4 font-semibold text-white bg-black/35 hover:bg-white/10 transition shadow-[0_0_18px_rgba(253,82,175,0.2)] welcome-home-button min-w-[320px]"
               onBeamColorChange={onBeamColorChange}
             >
               ENTER THE HEARTVERSE

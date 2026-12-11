@@ -20,6 +20,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Invitation to the Heartverse",
   description: "You're invited to collaborate with CHXNDLER in The Heartverse.",
+  manifest: "/collab/manifest.webmanifest",
+  icons: {
+    apple: [{ url: "/icons/apple-touch-icon.webp", sizes: "180x180", type: "image/webp" }],
+  },
   openGraph: {
     title: "Invitation to the Heartverse",
     description: "You're invited to collaborate with CHXNDLER in The Heartverse.",

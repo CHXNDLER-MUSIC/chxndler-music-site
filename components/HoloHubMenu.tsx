@@ -858,7 +858,7 @@ export default function HoloHubMenu({
           display:grid; place-items:center;
           background:
             radial-gradient(120% 100% at 50% -10%, rgba(255,255,255,.5), rgba(255,255,255,.04) 48%),
-            linear-gradient(180deg, rgba(242,239,29,.42), rgba(242,239,29,.16));
+            linear-gradient(180deg, rgba(242,239,29,.68), rgba(242,239,29,.38));
           border:1px solid rgba(242,239,29,.95);
           /* Matching yellow neon ring stays visible while closed */
           box-shadow:
