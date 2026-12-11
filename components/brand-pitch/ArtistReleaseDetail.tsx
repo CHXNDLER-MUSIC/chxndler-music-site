@@ -326,7 +326,7 @@ export default function ArtistReleaseDetail({
           <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" />
           <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
           </button>
-          {listeningRoom && availableAudioVersions.length > 1 && <div className="listening-audio-versions mx-auto mt-2 flex w-full min-w-0 flex-wrap justify-center gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
+          {listeningRoom && availableAudioVersions.length > 1 && <div className="listening-audio-versions mx-auto mt-1 flex w-full min-w-0 flex-wrap justify-center gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = version.variant ? activeRemixKey === version.variant.key : version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !activeRemixKey && !isAcoustic && !isInstrumental;
               const activeStyle = version.variant
@@ -337,7 +337,7 @@ export default function ArtistReleaseDetail({
                   ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
                 : "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]";
               const instrumentalDisabled = version.key === "instrumental" && !instrumentalSrcOverride;
-              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playCollabClickSound(); }} className={`min-h-11 min-w-0 whitespace-nowrap rounded-full px-1.5 py-2 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playCollabClickSound(); }} className={`min-h-9 min-w-0 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
         </div>) : <button
@@ -432,7 +432,7 @@ export default function ArtistReleaseDetail({
                   ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
                   : "bg-[#ff3ea5]/20 text-[#ff3ea5] shadow-[inset_0_0_0_1px_#ff3ea588]";
               const instrumentalDisabled = version.key === "instrumental" && !instrumentalSrcOverride;
-              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} title={instrumentalDisabled ? "No instrumental audio file is available for this track." : undefined} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 rounded-full px-5 py-2.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} title={instrumentalDisabled ? "No instrumental audio file is available for this track." : undefined} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-9 rounded-full px-5 py-1.5 text-sm font-extrabold uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
 
@@ -622,13 +622,13 @@ export default function ArtistReleaseDetail({
         .listening-lyrics{max-height:none;overflow:visible;overscroll-behavior:auto;mask-image:none!important;-webkit-mask-image:none!important}
         .listening-room .streaming-link:hover{transform:none;box-shadow:none}
         @media(max-width:900px){
-          .listening-hero{grid-template-areas:"art" "info" "collab" "note" "instr";grid-template-columns:minmax(0,1fr);gap:.85rem;justify-items:center}
+          .listening-hero{grid-template-areas:"art" "info" "collab" "note" "instr";grid-template-columns:minmax(0,1fr);gap:.5rem;justify-items:center}
           .listening-artwork{width:min(64vw,15rem);max-width:15rem}
           .listening-audio-versions{max-width:15rem}
           .listening-info{width:100%;max-width:40rem;text-align:center}
           .listening-player{width:min(100%,25rem);margin-left:auto;margin-right:auto}
           .listening-info>p:first-child{margin-left:auto;margin-right:auto}
-          .listening-collab{width:94%;max-width:38rem;margin:.2rem auto 0}
+          .listening-collab{position:fixed;z-index:10001;left:50%;bottom:calc(4.75rem + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(64vw,15rem);max-width:15rem;min-height:2.5rem;padding:.5rem 1rem;margin:0}
           .listening-note{text-align:center}
           .listening-instrumental{margin:0 auto}
           .listening-tabs{margin-top:.25rem}
@@ -638,7 +638,7 @@ export default function ArtistReleaseDetail({
           .listening-player>button{width:2.75rem;height:2.75rem}
           .listening-player>div{flex:1;min-width:0}
         }
-        @media(max-width:420px){.listening-artwork{width:min(62vw,14rem);max-width:14rem}.listening-audio-versions{max-width:14rem}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
+        @media(max-width:420px){.listening-artwork{width:min(62vw,14rem);max-width:14rem}.listening-audio-versions{max-width:14rem}.listening-collab{width:min(62vw,14rem);max-width:14rem}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
         .lyrics-scroll {
           scrollbar-width: thin;
           scrollbar-color: rgba(255, 255, 255, 0.2) transparent;

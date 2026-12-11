@@ -382,7 +382,7 @@ function CollabGalleryContent({
       const id = acoustic ? `${item.id}:acoustic` : item.id;
       const acousticRelease = acoustic ? acousticVersionFor(item.release, [...artistReleases, ...unreleasedSongs, ...(item.release.relatedVersions || [])]) : null;
       const src = acoustic ? (acousticRelease?.audioAvailable === false ? "" : acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`)) : item.audioUrl;
-      if (audio.activeId !== id) audio.play(id, src, {
+      if (audio.activeId !== id || !audio.playing) audio.play(id, src, {
         title: acoustic ? `${item.release.title} (Acoustic)` : item.release.title,
         artist: item.release.artist || "CHXNDLER",
         artwork: item.release.coverArt,
