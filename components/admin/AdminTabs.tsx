@@ -68,7 +68,7 @@ export default function AdminTabs() {
     window.history.pushState(null, "", `${window.location.pathname}?${params.toString()}`);
   };
   return <>
-    <div className="sticky top-0 z-[1000] mb-6 flex items-center justify-end bg-transparent py-1">
+    <div className="sticky top-0 z-[2147483000] mb-6 flex items-center justify-end bg-transparent py-1">
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"><BrandNavigation /></div>
       <nav aria-label="Music admin" className="admin-tabs relative z-[200] flex justify-end" ref={moreRoot}>
       <button type="button" aria-label="Open admin tabs" aria-expanded={moreOpen} aria-haspopup="menu" onClick={() => { try { sfx.play("click", 0.5); } catch {} setMoreOpen(value => !value); }} className="admin-menu-trigger flex h-16 w-16 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fd52af]">
