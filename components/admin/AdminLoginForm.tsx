@@ -22,25 +22,29 @@ export default function AdminLoginForm({ signedInEmail = "" }: { signedInEmail?:
     event.preventDefault();
     setBusy(true);
     setError("");
-    const { data, error: authError } = await supabaseBrowser.auth.signInWithPassword({
-      email: accountEmail(username),
-      password,
-    });
-    if (authError || !data.user) {
-      setError("That username or password wasn’t accepted. Check it and try again.");
-      setBusy(false);
-      return;
-    }
-    if (!isAdminSiteEmail(data.user.email)) {
-      await supabaseBrowser.auth.signOut();
-      setError("This account isn’t authorized to access the admin site.");
-      setBusy(false);
+    try {
+      const { data, error: authError } = await supabaseBrowser.auth.signInWithPassword({
+        email: accountEmail(username),
+        password,
+      });
+      if (authError || !data.user) {
+        setError("That username or password wasn’t accepted. Check it and try again.");
+        return;
+      }
+      if (!isAdminSiteEmail(data.user.email)) {
+        await supabaseBrowser.auth.signOut();
+        setError("This account isn’t authorized to access the admin site.");
+        router.refresh();
+        return;
+      }
+      window.localStorage.removeItem("chx_auth_intent");
+      router.replace("/admin");
       router.refresh();
-      return;
+    } catch {
+      setError("Couldn’t reach the sign-in service. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    window.localStorage.removeItem("chx_auth_intent");
-    router.replace("/admin");
-    router.refresh();
   }
 
   async function signOut() {
