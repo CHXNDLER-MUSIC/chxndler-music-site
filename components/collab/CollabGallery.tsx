@@ -610,6 +610,7 @@ function CollabGalleryContent({
           onCloseSound={playCollabClickSound}
           label={selected.release.title}
           kind={TAB_LABELS[selected.from]}
+          hideHeader
           accent="#ff3ea5"
           maxWidthClassName="max-w-[76rem]"
           mobileFullScreen
@@ -650,7 +651,7 @@ function CollabGalleryContent({
       })()}
 
       <style jsx>{`
-        .collab-page{position:relative;isolation:isolate;min-height:100vh;overflow-x:clip;background:transparent;color:#fff;padding:clamp(1rem,3vw,3rem);}
+        .collab-page{position:relative;isolation:isolate;min-height:100vh;overflow-x:clip;background:transparent;color:#fff;padding:clamp(1rem,3vw,3rem);padding-bottom:1.5rem;}
         .collab-page::before{content:"";position:fixed;inset:0;z-index:-2;background:#08080b url('/elements/chxndler-studio-background.png') center top / cover no-repeat;pointer-events:none}
         .collab-shooting-stars{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
         .collab-shooting-star{position:absolute;display:block;height:var(--meteor-thickness);border-radius:999px;opacity:0;background:linear-gradient(90deg,transparent 0%,rgba(198,220,255,.04) 48%,rgba(218,234,255,.5) 84%,#fff 100%);box-shadow:0 0 calc(3px * var(--meteor-glow)) rgba(218,235,255,.58),0 0 calc(8px * var(--meteor-glow)) rgba(135,184,255,.4);transform-origin:right center;filter:drop-shadow(0 0 2px rgba(177,212,255,.62));mix-blend-mode:screen;will-change:transform,opacity;animation:collabMeteorTravel linear forwards}
@@ -759,7 +760,7 @@ function CollabGalleryContent({
         .collab-grid .collab-cover{animation:collab-cover-float 5.8s ease-in-out infinite;transform-origin:center;will-change:transform}
         .collab-grid .collab-cover img{animation:none!important}
         @media(max-width:520px){.collab-tabs button{min-width:0;white-space:nowrap;font-size:clamp(.68rem,3.15vw,.82rem);letter-spacing:.045em;padding:.58rem .15rem;line-height:1.1}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}.collab-heading.has-switch{margin-bottom:2.8rem}.collab-heading>button:not(.collab-wordmark){top:calc(100% + .35rem);right:0}}
-        @media(max-width:600px){.collab-page{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))}.collab-heading{margin-bottom:.7rem}.collab-tabs{margin-bottom:.75rem}.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.75rem 0 1rem}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{position:fixed;z-index:60;left:0;right:0;bottom:0;box-sizing:border-box;width:100%;max-width:none;flex-direction:row;align-items:center;gap:.65rem;margin:0;padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom));border-top:1px solid rgba(255,62,165,.34);background:rgba(10,10,15,.96);backdrop-filter:blur(16px)}.collab-mini-player>button{width:2.5rem;height:2.5rem}.collab-mini-track{flex:1;min-width:0}.collab-release-tabs{margin-bottom:.5rem}.collab-extra-cta{margin-top:.75rem}}
+        @media(max-width:600px){.collab-page{padding-bottom:calc(4.5rem + env(safe-area-inset-bottom))}.collab-heading{margin-bottom:.7rem}.collab-tabs{margin-bottom:.75rem}.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.75rem 0 1rem}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{position:fixed;z-index:60;left:0;right:0;bottom:0;box-sizing:border-box;width:100%;max-width:none;flex-direction:row;align-items:center;gap:.65rem;margin:0;padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom));border-top:1px solid rgba(255,62,165,.34);background:rgba(10,10,15,.96);backdrop-filter:blur(16px)}.collab-mini-player>button{width:2.5rem;height:2.5rem}.collab-mini-track{flex:1;min-width:0}.collab-release-tabs{margin-bottom:.5rem}.collab-extra-cta{margin-top:.75rem}}
         @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}.collab-artwork-open img,.collab-grid .collab-cover img,.collab-video-card>img{animation:none!important;will-change:auto}.collab-shooting-stars{display:none}.collab-arrow{animation:none}}
       `}</style>
     </main>

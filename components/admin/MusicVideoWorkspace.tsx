@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { songCoverPath } from "@/lib/songCover";
 import { CalendarDays, Camera, CheckCircle2, Clapperboard, Ellipsis, ArrowUp, ArrowDown, Copy, ExternalLink as ExternalLinkIcon, Film, GripVertical, Images, ImagePlus, LayoutGrid, Lightbulb, List, ListChecks, MapPin, Package, PanelsTopLeft, Plus, Rocket, Shirt, Trash2, Users, Clock3, Info, X, FileUp } from "lucide-react";
 
 type Project = { id: string; visibility: string; status: string; public_concept: string; public_status: string; next_action: string; workspace: Record<string, any>; assigned_videographer?: Record<string, any>; songs?: { title: string; slug: string } };
@@ -320,7 +319,6 @@ export default function MusicVideoWorkspace({ id, embedded = false }: { id: stri
   return <Root className={`${embedded ? "rounded-2xl border border-white/[.08] bg-[#0b0b0f] p-3 sm:p-5" : "min-h-screen bg-[#09090c] p-4 text-white sm:p-8"} text-white`}>
     {!embedded && <Link href={`/admin?view=songs&song=${encodeURIComponent(project.songs?.slug || "")}`} className="mb-4 inline-block text-xs text-white/45 hover:text-white">← Song workspace</Link>}
     <header className="flex flex-wrap items-center gap-3 border-b border-white/[.08] pb-4">
-      {!embedded && <img src={songCoverPath(project.songs?.slug || "", project.songs?.title || "")} alt="" className="h-14 w-14 rounded-xl border border-white/10 object-cover" />}
       <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><Clapperboard size={18} strokeWidth={1.8} className="text-white/45"/>{!embedded && <h1 className="truncate text-lg font-bold">{project.songs?.title || "Music Video"}</h1>}<span className="rounded-full bg-white/[.06] px-2.5 py-1 text-[.62rem] font-semibold text-white/65">{workspace.videoType || "Official Music Video"}</span><span className="rounded-full border border-[#FD52AF]/30 px-2.5 py-1 text-[.62rem] font-semibold text-[#FD52AF]">{overall}</span></div><p className="mt-1 truncate text-xs text-white/45">{scenes.length} scenes <span className="px-1">·</span> Tasks {doneTasks}/{visibleTasks.length} <span className="px-1">·</span> Shoot {production.shootDate || "Not scheduled"}</p></div>
       <span className="text-[.65rem] text-white/40" aria-live="polite">{notice}</span>
       <button type="button" onClick={() => { setImportOpen(true); setImportError(""); setImportResult(null); }} className="flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 hover:border-[#FD52AF]/50 hover:text-white"><FileUp size={14}/>Import Plan</button>

@@ -527,7 +527,7 @@ export default function ArtistReleaseDetail({
               >
                 <div className="min-h-0 overflow-hidden">
                   <div
-                    className={`lyrics-scroll max-h-[28rem] overflow-y-auto overscroll-contain px-[1.25rem] pb-[1.75rem] pt-[0.5rem] text-center sm:px-[2rem] sm:pb-[2.125rem] sm:pt-[0.75rem] ${listeningRoom ? "listening-lyrics" : ""}`}
+                    className={`lyrics-scroll max-h-[28rem] overflow-y-auto overscroll-contain px-[1.25rem] pb-[1.75rem] pt-[0.5rem] text-center sm:px-[2rem] sm:pb-[2.125rem] sm:pt-[0.75rem] ${listeningRoom ? "listening-lyrics !px-3 sm:!px-7" : ""}`}
                     style={listeningRoom ? undefined : {
                       maskImage: "linear-gradient(to bottom, transparent 0, #000 1.5rem, #000 calc(100% - 2.5rem), transparent 100%)",
                       WebkitMaskImage:

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Circle, Clapperboard, Cloud, Lightbulb, Rocket } from "lucide-react";
+import { CheckCircle2, Circle, Clapperboard, Lightbulb, Rocket } from "lucide-react";
 import SongPractice from "@/components/admin/SongPractice";
 import SongContent from "@/components/admin/SongContent";
 import OutreachWorkspace from "@/components/admin/OutreachWorkspace";
@@ -10,7 +10,6 @@ import SongWorkspaceOverview from "@/components/admin/SongWorkspaceOverview";
 import MusicVideoWorkspace from "@/components/admin/MusicVideoWorkspace";
 import SongDetailsEditor from "@/components/admin/SongDetailsEditor";
 import { type PostReleaseKey, type PostReleaseState } from "@/components/admin/PostReleaseIconRow";
-import { songProductionLabel } from "@/lib/songWorkflow";
 
 type SongProfile = {
   id: string; title: string; slug: string; is_released: boolean; release_date: string | null;
@@ -65,6 +64,7 @@ function musicVideoStages(project: MusicVideoProject) {
 export default function SongWorkspace({ id, embedded = false, onBack }: { id: string; embedded?: boolean; onBack?: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [lyrics, setLyrics] = useState("");
+  const [performanceSource, setPerformanceSource] = useState({ oneLiner: "", intro: "" });
   const [tab, setTab] = useState<Tab>("Overview");
   const [showMusicVideoProject, setShowMusicVideoProject] = useState(false);
   const [error, setError] = useState("");
@@ -82,13 +82,16 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
     if (!response.ok) { setError(data.error || "Unable to load song workspace."); setLoading(false); return null; }
     setProfile(data);
     setLoading(false);
-    try {
-      const lyricsResponse = await fetch(data.lyricUrl, { cache: "no-store" });
-      const lyricsData = await lyricsResponse.json();
-      setLyrics(data.song.lyrics || (lyricsResponse.ok ? lyricsData.content || "" : ""));
-    } catch {
-      setLyrics(data.song.lyrics || "");
-    }
+    const [lyricsResult, introResult] = await Promise.allSettled([
+      fetch(data.lyricUrl, { cache: "no-store" }).then(async response => ({ response, data: await response.json() })),
+      fetch("/api/admin/song-intros", { cache: "no-store" }).then(async response => ({ response, data: await response.json() })),
+    ]);
+    if (lyricsResult.status === "fulfilled") setLyrics(data.song.lyrics || (lyricsResult.value.response.ok ? lyricsResult.value.data.content || "" : ""));
+    else setLyrics(data.song.lyrics || "");
+    if (introResult.status === "fulfilled" && introResult.value.response.ok) {
+      const row = (introResult.value.data.rows || []).find((item: { id?: string; slug?: string }) => item.id === data.song.id || item.slug === data.song.slug);
+      setPerformanceSource({ oneLiner: row?.live_one_liner || "", intro: row?.live_intro || "" });
+    } else setPerformanceSource({ oneLiner: "", intro: "" });
     return data as Profile;
   }
 
@@ -97,7 +100,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
       if (!data) return;
       const requested = (new URLSearchParams(window.location.search).get("tab") || "").replaceAll("-", " ").toLowerCase();
       const legacyMusicVideoTab = requested === "music video";
-      setTab(legacyMusicVideoTab ? "Content" : baseTabs.find(item => item.toLowerCase() === requested) || "Overview");
+      setTab(legacyMusicVideoTab ? "Content" : requested === "details" ? "Practice" : baseTabs.find(item => item.toLowerCase() === requested) || "Overview");
       setShowMusicVideoProject(legacyMusicVideoTab && !!data.musicVideo);
     });
   // The song id identifies the workspace loaded above.
@@ -178,19 +181,18 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
   if (!profile) return <main className={`${embedded ? "min-h-full" : "min-h-screen"} bg-[#0b0b0f] p-6 text-sm text-rose-200`}>{error || "Song unavailable."}</main>;
 
   const song = profile.song;
-  const releaseStatus = song.is_released ? "Released" : song.release_date && song.release_date > new Date().toISOString().slice(0, 10) ? "Scheduled" : "Unreleased";
   const tabs: Tab[] = baseTabs;
 
   return <main style={{ background: "#0b0b0f", minWidth: embedded ? 0 : "100vw", width: embedded ? "100%" : undefined }} className={`admin-dashboard relative isolate ${embedded ? "min-h-full" : "min-h-screen"} !bg-[#0b0b0f] p-4 text-white sm:p-6`}>
     <div className="relative z-10 mx-auto max-w-6xl">
       {embedded && onBack ? <button type="button" onClick={onBack} className="mb-4 inline-flex min-h-10 items-center rounded-lg border border-white/10 px-3.5 text-sm font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">← Back to Songs</button> : !embedded && <Link href="/admin?view=songs" className="mb-4 inline-flex min-h-10 items-center rounded-lg border border-white/10 px-3.5 text-sm font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">← Back to Songs</Link>}
 
-      <header className="mb-5 flex flex-wrap items-center gap-4 sm:gap-5">
+      <header className="mb-5 grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-5">
         <img src={profile.coverUrl} alt={`${song.title} artwork`} className="h-20 w-20 shrink-0 rounded-xl border border-white/10 object-cover shadow-[0_10px_32px_rgba(0,0,0,.3)] sm:h-24 sm:w-24" />
-        <div className="min-w-0 flex-1"><p className="text-[.62rem] font-bold uppercase tracking-[.18em] text-[#EF43A3]">Song workspace</p><h1 className="mt-1 break-words text-2xl font-black tracking-tight sm:text-3xl">{song.title}</h1><div className="mt-3 flex flex-wrap gap-2.5"><span className={`inline-flex flex-col rounded-lg border px-3 py-2 ${song.is_released ? "border-[#34D399]/30 bg-[#34D399]/[.08]" : "border-[#FF4FA3]/30 bg-[#FF4FA3]/[.08]"}`}><span className={`text-[.58rem] font-extrabold uppercase tracking-[.14em] ${song.is_released ? "text-[#6EE7B7]" : "text-[#FF80B8]"}`}>Release status</span><strong className={`mt-0.5 text-sm font-extrabold ${song.is_released ? "text-[#34D399]" : "text-[#FF4FA3]"}`}>{releaseStatus}</strong></span><span className="inline-flex flex-col rounded-lg border border-[#C084FC]/30 bg-[#C084FC]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#D8B4FE]">Stage</span><strong className="mt-0.5 text-sm font-extrabold text-[#C084FC]"><Lightbulb aria-hidden="true" className="mr-1 inline h-4 w-4"/>{songProductionLabel(song)}</strong></span><span className="inline-flex flex-col rounded-lg border border-[#22D3EE]/30 bg-[#22D3EE]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#67E8F9]">Release Assets</span><strong className="mt-0.5 text-sm font-extrabold text-[#22D3EE]">{workspaceProgress.nextAsset === "Sky" ? <Cloud aria-hidden="true" className="mr-1 inline h-4 w-4"/> : <Clapperboard aria-hidden="true" className="mr-1 inline h-4 w-4"/>}<Link href={`/admin/songs/${song.id}?tab=content`} className="hover:underline">{workspaceProgress.nextAsset || "Open content"}</Link></strong></span><span className="inline-flex flex-col rounded-lg border border-[#FACC15]/30 bg-[#FACC15]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#FDE047]">Release date</span><strong className="mt-0.5 text-sm font-extrabold text-[#FACC15]">{song.release_date || "Not set"}</strong></span></div></div>
+        <div className="min-w-0"><p className="text-[.62rem] font-bold uppercase tracking-[.18em] text-[#EF43A3]">Song workspace</p><h1 className="mt-1 break-words text-2xl font-black tracking-tight sm:text-3xl">{song.title}</h1><div className="mt-3 flex flex-wrap gap-2.5"><span className="inline-flex flex-col rounded-lg border border-[#22D3EE]/30 bg-[#22D3EE]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#67E8F9]">BPM</span><strong className="mt-0.5 text-sm font-extrabold text-[#22D3EE]">{song.bpm ?? "Not set"}</strong></span><span className="inline-flex min-w-0 flex-col rounded-lg border border-[#C084FC]/30 bg-[#C084FC]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#D8B4FE]">Genre</span><strong className="mt-0.5 max-w-full text-sm font-extrabold text-[#C084FC]">{[song.genre, song.sub_genre, song.sub_genre_2].filter(Boolean).join(" · ") || "Not set"}</strong></span><span className="inline-flex flex-col rounded-lg border border-[#FACC15]/30 bg-[#FACC15]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#FDE047]">Release date</span><strong className="mt-0.5 text-sm font-extrabold text-[#FACC15]">{song.release_date || "Not set"}</strong></span></div></div>
       </header>
 
-      <nav aria-label="Song workspace" className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-[#111116] p-1">{tabs.map(item => <button key={item} type="button" onClick={() => selectTab(item)} aria-current={tab === item ? "page" : undefined} className={`shrink-0 rounded-lg px-3.5 py-2.5 text-xs font-semibold uppercase transition sm:flex-1 sm:text-sm ${tab === item ? "bg-[#EF43A3]/12 text-white shadow-[inset_0_0_0_1px_rgba(239,67,163,.28)]" : "text-white/45 hover:bg-white/[.04] hover:text-white/80"}`}>{item}</button>)}</nav>
+      <nav aria-label="Song workspace" className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-[#111116] p-1">{tabs.map(item => <button key={item} type="button" onClick={() => selectTab(item)} aria-current={tab === item ? "page" : undefined} className={`shrink-0 rounded-lg px-3.5 py-2.5 text-xs font-semibold uppercase transition sm:flex-1 sm:text-sm ${tab === item ? "bg-[#EF43A3]/12 text-white shadow-[inset_0_0_0_1px_rgba(239,67,163,.28)]" : "text-white/45 hover:bg-white/[.04] hover:text-white/80"}`}>{item === "Practice" ? "Details" : item}</button>)}</nav>
       {error && <p role="alert" className="mb-4 rounded-lg border border-red-300/20 bg-red-300/[.06] px-3 py-2.5 text-sm text-red-200">{error}</p>}
 
       {tab === "Overview" && <div className="space-y-4">
@@ -207,7 +209,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
         </details>
       </div>}
 
-      {tab === "Practice" && <SongPractice songId={song.id} title={song.title} slug={song.slug} bpm={song.bpm} musicalKey={song.musical_key || ""} capoFret={song.capo_fret} chordShape={song.chord_shape || ""} initialLyrics={song.lyrics || lyrics} initialNotes={song.practice_notes || ""} onSaveSetup={savePracticeSetup} onSaveLyrics={savePracticeLyrics} onSaveNotes={savePracticeNotes} />}
+      {tab === "Practice" && <SongPractice songId={song.id} title={song.title} slug={song.slug} bpm={song.bpm} musicalKey={song.musical_key || ""} capoFret={song.capo_fret} chordShape={song.chord_shape || ""} initialLyrics={song.lyrics || lyrics} initialNotes={song.practice_notes || ""} initialOneLiner={performanceSource.oneLiner} initialIntro={performanceSource.intro} onSaveSetup={savePracticeSetup} onSaveLyrics={savePracticeLyrics} onSaveNotes={savePracticeNotes} />}
       {tab === "Content" && showMusicVideoProject && profile.musicVideo ? <div><button type="button" onClick={() => setShowMusicVideoProject(false)} className="mb-3 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">← Back to Content</button><MusicVideoWorkspace id={profile.musicVideo.id} embedded /></div> : tab === "Content" && <SongContent songId={song.id} songTitle={song.title} artworkUrl={profile.coverUrl} musicVideo={profile.musicVideo} musicVideoComplete={profile.postRelease.musicVideo} onCreateMusicVideo={() => void createVideo("Content")} onOpenMusicVideo={openMusicVideoProject} />}
       {tab === "Outreach" && <OutreachWorkspace initialSection="pitches" initialSongId={song.id} />}
       {busy && <p role="status" className="mt-3 text-xs text-white/40">Saving…</p>}

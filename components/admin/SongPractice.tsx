@@ -98,10 +98,10 @@ function RehearsalAudioPlayer({ fullSrc, laybackSrc }: { fullSrc: string; laybac
   </div>;
 }
 
-export default function SongPractice({songId,title,slug,bpm,musicalKey,capoFret,chordShape,initialLyrics,initialNotes,onSaveSetup,onSaveLyrics,onSaveNotes}:{songId:string;title:string;slug:string;bpm:number|null;musicalKey:string;capoFret:number|null;chordShape:string;initialLyrics:string;initialNotes:string;onSaveSetup:(values:{bpm:number|null;musical_key:string;capo_fret:number|null;chord_shape:string})=>Promise<boolean>;onSaveLyrics:(lyrics:string)=>Promise<boolean>;onSaveNotes:(notes:string)=>Promise<boolean>}) {
+export default function SongPractice({songId,title,slug,bpm,musicalKey,capoFret,chordShape,initialLyrics,initialNotes,initialOneLiner="",initialIntro="",onSaveSetup,onSaveLyrics,onSaveNotes}:{songId:string;title:string;slug:string;bpm:number|null;musicalKey:string;capoFret:number|null;chordShape:string;initialLyrics:string;initialNotes:string;initialOneLiner?:string;initialIntro?:string;onSaveSetup:(values:{bpm:number|null;musical_key:string;capo_fret:number|null;chord_shape:string})=>Promise<boolean>;onSaveLyrics:(lyrics:string)=>Promise<boolean>;onSaveNotes:(notes:string)=>Promise<boolean>}) {
   const catalogTrack = practiceInfoFor(title);
-  const [oneLiner, setOneLiner] = useState(() => splitPerformanceNotes(initialNotes).oneLiner);
-  const [intro, setIntro] = useState(() => splitPerformanceNotes(initialNotes).intro);
+  const [oneLiner, setOneLiner] = useState(() => splitPerformanceNotes(initialNotes).oneLiner || initialOneLiner);
+  const [intro, setIntro] = useState(() => splitPerformanceNotes(initialNotes).intro || initialIntro);
   const [lyrics, setLyrics] = useState(initialLyrics);
   const savedLyricsRef = useRef(initialLyrics);
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -124,8 +124,8 @@ export default function SongPractice({songId,title,slug,bpm,musicalKey,capoFret,
 
   useEffect(() => {
     const parsedNotes = splitPerformanceNotes(initialNotes);
-    setOneLiner(parsedNotes.oneLiner);
-    setIntro(parsedNotes.intro);
+    setOneLiner(parsedNotes.oneLiner || initialOneLiner);
+    setIntro(parsedNotes.intro || initialIntro);
     setLyrics(initialLyrics);
     savedLyricsRef.current = initialLyrics;
     setKey(musicalKey || catalogTrack?.key || "");
@@ -133,7 +133,7 @@ export default function SongPractice({songId,title,slug,bpm,musicalKey,capoFret,
     setCapo(capoFret === null ? (catalogTrack?.capo || "") : String(capoFret));
     setShape(chordShape || catalogTrack?.shape || "");
     setEditingSetup(false); setSaved("");
-  }, [songId, initialLyrics, initialNotes, bpm, musicalKey, capoFret, chordShape, title]);
+  }, [songId, initialLyrics, initialNotes, initialOneLiner, initialIntro, bpm, musicalKey, capoFret, chordShape, title]);
 
   async function saveSetup() {
     setSavingSetup(true); setSaved(""); setError("");
