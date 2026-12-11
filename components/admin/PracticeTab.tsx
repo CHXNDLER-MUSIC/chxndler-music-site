@@ -6,6 +6,7 @@ import { supabaseTrackUrl } from "@/lib/supabaseTrackUrl";
 import { releaseAudioSrc } from "@/components/brand-pitch/artistRelease";
 import { songCoverPath } from "@/lib/songCover";
 import RehearsalAudioPlayer from "@/components/admin/RehearsalAudioPlayer";
+import GuitarTuner from "@/components/admin/GuitarTuner";
 
 type SongInfo = { title: string; key: string; capo: string; shape: string; slug?: string; cover?: string; readyForCollab?: boolean };
 type PracticeEntry = SongInfo & { id: string; lyrics: string };
@@ -164,6 +165,7 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
   }
   const trackFor = (title: string) => catalogSongs.find(song => titleKey(song.title) === titleKey(title)) || catalog.find(song => slugify(song.title) === slugify(title) || (slugify(title) === "mr-brightside" && song.slug === "mr-brightside-killers-cover"));
   return <section>
+    <GuitarTuner />
     <div className="mb-5 flex flex-wrap gap-2">
       <div className="relative min-w-0 flex-1">
         <button ref={songPickerButton} type="button" aria-haspopup="listbox" aria-expanded={songPickerOpen} onClick={() => setSongPickerOpen(open => !open)} className="flex h-14 w-full items-center justify-between gap-3 rounded-lg border border-white/15 bg-[#111116] px-4 text-left text-sm focus:border-[#ff66b4] focus:outline-none"><span style={{ color: selected ? keyColor(practiceInfoFor(selected)?.key || "") : undefined }}>{selected || "SONG"}</span><span className="text-[#ff66b4]">⌄</span></button>
