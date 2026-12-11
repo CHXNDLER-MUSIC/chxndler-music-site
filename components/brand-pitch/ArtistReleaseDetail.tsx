@@ -85,6 +85,7 @@ export default function ArtistReleaseDetail({
   onlyAvailableTabs = false,
   listeningRoom = false,
   artistLine,
+  onBack,
 }: {
   release: ArtistRelease;
   audioSrcOverride?: string;
@@ -112,6 +113,7 @@ export default function ArtistReleaseDetail({
   onlyAvailableTabs?: boolean;
   listeningRoom?: boolean;
   artistLine?: string;
+  onBack?: () => void;
 }) {
   const { activeId, playing, loading, error, currentTime, duration, toggle, play, pause, seek } = useBrandAudio();
   const { playHover, playClick } = useInteractionSound();
@@ -301,8 +303,9 @@ export default function ArtistReleaseDetail({
 
   return (
     <div ref={rootRef} className={`${onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : ""} ${listeningRoom ? "listening-room" : ""}`}>
-      {listeningRoom&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mx-auto mb-3 grid w-full gap-1 rounded-full border border-white/10 bg-transparent p-1 listening-tabs" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
-        {detailTabs.map(([key, label]) => { const tabColor = key === "lyrics" ? "#F2EF1D" : key === "collectible" ? "#38B6FF" : PINK; return <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { playClick(); setDetailTab(current => listeningRoom ? key : current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: tabColor, background: `${tabColor}24`, boxShadow: `inset 0 0 0 1px ${tabColor}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>; })}
+      {listeningRoom&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mx-auto mb-3 grid w-full gap-1 rounded-full border border-white/10 bg-transparent p-1 listening-tabs" style={{gridTemplateColumns:`repeat(${detailTabs.length + (onBack ? 1 : 0)}, minmax(0,1fr))`}}>
+        {onBack && <button type="button" aria-label="Back to Open for Collab" onClick={onBack} className="listening-back" style={{ color: "rgba(255,255,255,.8)" }}>←</button>}
+        {detailTabs.map(([key, label]) => { const tabColor = key === "lyrics" ? "#F2EF1D" : key === "collectible" ? "#38B6FF" : PINK; return <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { if (listeningRoom) playCollabClickSound(); else playClick(); setDetailTab(current => listeningRoom ? key : current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: tabColor, background: `${tabColor}24`, boxShadow: `inset 0 0 0 1px ${tabColor}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>; })}
       </nav>}
       {onlyAvailableTabs && detailTabs.length > 0 && <nav role="tablist" aria-label="Song details" className="mx-auto mb-5 grid w-full gap-1 rounded-full border border-white/10 bg-black/55 p-1" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
         {detailTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { playClick(); setDetailTab(current => current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: PINK, background: "rgba(255,62,165,.14)", boxShadow: `inset 0 0 0 1px ${PINK}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>)}
@@ -323,7 +326,7 @@ export default function ArtistReleaseDetail({
           <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" />
           <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
           </button>
-          {listeningRoom && availableAudioVersions.length > 1 && <div className="mx-auto mt-4 flex w-full max-w-[20.5rem] min-w-0 flex-wrap justify-center gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
+          {listeningRoom && availableAudioVersions.length > 1 && <div className="listening-audio-versions mx-auto mt-2 flex w-full min-w-0 flex-wrap justify-center gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = version.variant ? activeRemixKey === version.variant.key : version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !activeRemixKey && !isAcoustic && !isInstrumental;
               const activeStyle = version.variant
@@ -334,7 +337,7 @@ export default function ArtistReleaseDetail({
                   ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
                 : "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]";
               const instrumentalDisabled = version.key === "instrumental" && !instrumentalSrcOverride;
-              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playClick(); }} className={`min-h-11 min-w-0 whitespace-nowrap rounded-full px-1.5 py-2 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playCollabClickSound(); }} className={`min-h-11 min-w-0 whitespace-nowrap rounded-full px-1.5 py-2 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
             })}
           </div>}
         </div>) : <button
@@ -608,17 +611,20 @@ export default function ArtistReleaseDetail({
         .listening-hero{grid-template-areas:"art info" "art collab" "art note" "art instr";grid-template-columns:minmax(15rem,.95fr) minmax(0,1.05fr);gap:.7rem clamp(1.5rem,4vw,4rem);align-items:center}
         .listening-tab-content-hidden{display:none}
         .listening-artwork{grid-area:art;width:100%;max-width:min(100%,34rem);border-radius:1rem}
+        .listening-audio-versions{max-width:20.5rem}
         .listening-info{grid-area:info;max-width:none;text-align:left}
         .listening-player{max-width:27rem}
         .listening-collab{grid-area:collab;width:94%;max-width:38rem;min-height:3.25rem;margin:.25rem auto 0}
         .listening-note{grid-area:note;margin:.35rem 0 0;text-align:left}
         .listening-instrumental{grid-area:instr}
         .listening-tabs{margin-top:.5rem}
+        .listening-tabs .listening-back{display:grid;place-items:center;min-width:0;padding:.5rem .15rem;border:0;border-radius:999px;background:transparent;font-size:1.25rem;font-weight:700;line-height:1;cursor:pointer}
         .listening-lyrics{max-height:none;overflow:visible;overscroll-behavior:auto;mask-image:none!important;-webkit-mask-image:none!important}
         .listening-room .streaming-link:hover{transform:none;box-shadow:none}
         @media(max-width:900px){
           .listening-hero{grid-template-areas:"art" "info" "collab" "note" "instr";grid-template-columns:minmax(0,1fr);gap:.85rem;justify-items:center}
-          .listening-artwork{width:min(76vw,18rem);max-width:18rem}
+          .listening-artwork{width:min(64vw,15rem);max-width:15rem}
+          .listening-audio-versions{max-width:15rem}
           .listening-info{width:100%;max-width:40rem;text-align:center}
           .listening-player{width:min(100%,25rem);margin-left:auto;margin-right:auto}
           .listening-info>p:first-child{margin-left:auto;margin-right:auto}
@@ -626,8 +632,9 @@ export default function ArtistReleaseDetail({
           .listening-note{text-align:center}
           .listening-instrumental{margin:0 auto}
           .listening-tabs{margin-top:.25rem}
+          .listening-tabs .listening-back{font-size:1.1rem}
         }
-        @media(max-width:420px){.listening-artwork{width:min(74vw,16rem)}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
+        @media(max-width:420px){.listening-artwork{width:min(62vw,14rem);max-width:14rem}.listening-audio-versions{max-width:14rem}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
         .lyrics-scroll {
           scrollbar-width: thin;
           scrollbar-color: rgba(255, 255, 255, 0.2) transparent;

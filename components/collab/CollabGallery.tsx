@@ -303,7 +303,9 @@ function CollabGalleryContent({
   const collaborationLabel = tab === "collabs"
     ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}`
     : activeItem?.release.artist?.trim().toUpperCase() || "CHXNDLER";
-  const slideWidth = Math.min(viewportWidth * 0.78, 480);
+  // Leave more breathing room around the square cover on phones so the
+  // listening controls and song details remain in view without browser zoom.
+  const slideWidth = Math.min(viewportWidth * (viewportWidth <= 600 ? 0.68 : 0.78), 480);
   const carouselStep = slideWidth * 0.62;
   const carouselTrackPosition = items.length > 1 ? carouselPosition ?? items.length + activeIndex : 0;
   const carouselItemSignature = items.map(item => item.id).join("|");
@@ -612,13 +614,6 @@ function CollabGalleryContent({
           maxWidthClassName="max-w-[76rem]"
           mobileFullScreen
           background={modalBackground}
-          header={
-            <div className="sticky top-0 z-30 flex min-h-[3rem] items-center bg-[#101014]/95 px-4 pb-2 backdrop-blur-md max-[900px]:flex min-[901px]:hidden" style={{ paddingTop: "max(.75rem, env(safe-area-inset-top))" }}>
-              <button type="button" onClick={() => { playCollabClickSound(); closeDetail(); }} className="collab-back">
-                <span aria-hidden="true">←</span> Back to Open for Collab
-              </button>
-            </div>
-          }
         >
           <ArtistReleaseDetail
             key={selected.id}
@@ -633,6 +628,7 @@ function CollabGalleryContent({
             showSubjectToChangeNote={selected.from === "collabs"}
             hideMusicVideoTab={selected.from === "collabs"}
             listeningRoom
+            onBack={() => { playCollabClickSound(); closeDetail(); }}
             artistLine={selected.from === "collabs" ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}` : selected.release.artist?.trim() || "CHXNDLER"}
             acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) && acousticRelease?.audioAvailable !== false ? acousticRelease?.audioUrl || selected.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${selected.release.slug}-acoustic`) : null}
             acousticCoverSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? songCoverPath(acousticRelease?.slug || `${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
@@ -758,8 +754,12 @@ function CollabGalleryContent({
         .collab-modal-scrim{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(16,16,20,.46),rgba(16,16,20,.78) 45%,rgba(16,16,20,.9))}
         @media(min-width:700px){.collab-tabs button{font-size:1.35rem}}
         @media(min-width:760px){.collab-video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-        @media(max-width:520px){.collab-tabs button{font-size:1rem;letter-spacing:.08em;padding:.85rem .25rem}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}.collab-heading.has-switch{margin-bottom:2.8rem}.collab-heading>button:not(.collab-wordmark){top:calc(100% + .35rem);right:0}}
-        @media(max-width:600px){.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.6rem 0}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{margin-top:.65rem}.collab-release-tabs{margin-bottom:.5rem}.collab-extra-cta{margin-top:.75rem}}
+        .collab-artwork-open{overflow:visible;animation:collab-cover-float 5.8s ease-in-out infinite;transform-origin:center;will-change:transform}
+        .collab-artwork-open img{animation:none!important;border-radius:3px}
+        .collab-grid .collab-cover{animation:collab-cover-float 5.8s ease-in-out infinite;transform-origin:center;will-change:transform}
+        .collab-grid .collab-cover img{animation:none!important}
+        @media(max-width:520px){.collab-tabs button{min-width:0;white-space:nowrap;font-size:clamp(.68rem,3.15vw,.82rem);letter-spacing:.045em;padding:.58rem .15rem;line-height:1.1}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}.collab-heading.has-switch{margin-bottom:2.8rem}.collab-heading>button:not(.collab-wordmark){top:calc(100% + .35rem);right:0}}
+        @media(max-width:600px){.collab-page{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))}.collab-carousel-shell{padding:0}.collab-carousel-track{padding:1rem 0}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{position:fixed;z-index:60;left:0;right:0;bottom:0;box-sizing:border-box;width:100%;max-width:none;flex-direction:row;align-items:center;gap:.65rem;margin:0;padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom));border-top:1px solid rgba(255,62,165,.34);background:rgba(10,10,15,.96);backdrop-filter:blur(16px)}.collab-mini-player>button{width:2.5rem;height:2.5rem}.collab-mini-track{flex:1;min-width:0}.collab-release-tabs{margin-bottom:.5rem}.collab-extra-cta{margin-top:.75rem}}
         @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}.collab-artwork-open img,.collab-grid .collab-cover img,.collab-video-card>img{animation:none!important;will-change:auto}.collab-shooting-stars{display:none}.collab-arrow{animation:none}}
       `}</style>
     </main>

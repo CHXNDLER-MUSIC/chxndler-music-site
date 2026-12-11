@@ -842,15 +842,8 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
               color: '#fff',
-              textShadow: `
-                0 0 10px #19E3FF,
-                0 0 20px #19E3FF,
-                0 0 30px #19E3FF,
-                0 0 40px #19E3FF,
-                2px 2px 4px rgba(0,0,0,0.8)
-              `,
-              filter: 'brightness(1.1) saturate(1.2)',
-              animation: 'heartverseGlow 2.5s ease-in-out infinite',
+              textShadow: '0 2px 8px rgba(0,0,0,0.9)',
+              filter: 'none',
               whiteSpace: 'nowrap'
             }}
           >
