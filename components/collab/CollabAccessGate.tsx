@@ -85,7 +85,7 @@ export default function CollabAccessGate({ returnTo = "/collab" }: { returnTo?: 
   }
 
   return <main style={{ background: "#050505" }} className="relative grid min-h-[100svh] place-items-center overflow-hidden px-5 py-12 text-center text-white">
-    {warpActive && <video autoPlay muted playsInline aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 h-full w-full object-cover"><source src="/skies/lightspeed.mp4" type="video/mp4" /></video>}
+    {warpActive && <video autoPlay muted playsInline aria-hidden="true" style={{ objectPosition: "38% center" }} className="pointer-events-none fixed inset-0 z-20 h-full w-full object-cover"><source src="/skies/lightspeed.mp4" type="video/mp4" /></video>}
     <section className="w-full max-w-md">
       <img src="/elements/about.webp" alt="" className="mx-auto mb-6 h-20 w-20 object-contain [filter:drop-shadow(0_0_14px_rgba(253,82,175,.4))]" />
       <p className="text-xs font-bold tracking-[.24em] text-[#FD52AF]">CHXNDLER</p>

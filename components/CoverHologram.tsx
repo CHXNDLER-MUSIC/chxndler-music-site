@@ -650,7 +650,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
 
   return (
     <motion.div
-      className={`cover-hologram-container ${inline ? 'cover-hologram-inline' : ''} ${hovered ? 'hovered' : ''} ${inline ? 'relative border-0 bg-transparent backdrop-blur-0' : 'absolute left-1/2 z-30 -translate-x-1/2 rounded-2xl cursor-pointer border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl'}`}
+      className={`cover-hologram-container ${inline ? 'cover-hologram-inline' : ''} ${hovered ? 'hovered' : ''} ${inline ? 'relative rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 shadow-[0_0_18px_rgba(25,227,255,0.35)] backdrop-blur-xl' : 'absolute left-1/2 z-30 -translate-x-1/2 rounded-2xl cursor-pointer border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl'}`}
       style={inline ? { 
         // Make the cover touch the sides of the blue box: no extra padding compensation
         width: size,

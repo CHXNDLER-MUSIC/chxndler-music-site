@@ -13,7 +13,10 @@ export async function getTodaySoulPrompt(): Promise<SoulPrompt | null> {
     
     return result;
   } catch (error) {
-    console.error('Error in getTodaySoulPrompt:', error);
+    console.error(
+      'Error in getTodaySoulPrompt:',
+      error instanceof Error ? error.message : JSON.stringify(error)
+    );
     return null;
   }
 }

@@ -1531,7 +1531,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
 
   // START BUTTON HANDLER - TRIGGERS WARP SEQUENCE
   // Routes based on auth state and profile_complete
-  const WARP_DURATION_MS = 3000; // Match the minDurationMs from SkyboxVideo
+  const WARP_DURATION_MS = 2200; // Match the minDurationMs from SkyboxVideo
 
   const handleStartClick = React.useCallback(async () => {
     if (process.env.NODE_ENV !== "production") console.log("🚀 START CLICKED");
@@ -2858,7 +2858,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
         // Keep the lightspeed overlay visible until overlay UI appears
         holdLightspeed={true}
         readyToReveal={isLanded || otpWarpReady || landingRevealReady}
-        minDurationMs={3000}
+        minDurationMs={2200}
         offsetY="-1vh"
         // Committed sky URL (deferred until warp overlay is active to prevent background flash)
         youtubeUrl={computedYoutubeUrl}

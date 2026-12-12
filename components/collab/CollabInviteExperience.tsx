@@ -56,7 +56,7 @@ export default function CollabInviteExperience({ token, name, personalMessage = 
     <style>{`
       .collab-invite-screen{position:fixed;inset:0;z-index:9999;min-height:100svh;min-width:100%;display:grid;place-items:center;overflow:auto;padding:1.5rem 1.25rem;color:#fff;text-align:center;transition:opacity .32s ease,transform .4s cubic-bezier(.2,.8,.2,1);}
       .collab-invite-screen.is-entering .collab-invite-content{opacity:0;transform:scale(1.035);transition:opacity .32s ease,transform .4s cubic-bezier(.2,.8,.2,1)}
-      .collab-invite-warp{position:fixed;inset:0;z-index:10;width:100%;height:100%;object-fit:cover;pointer-events:none;animation:collab-warp-in .2s ease-out both}
+      .collab-invite-warp{position:fixed;inset:0;z-index:10;width:100%;height:100%;object-fit:cover;object-position:38% center;pointer-events:none;animation:collab-warp-in .2s ease-out both}
       .collab-invite-content{width:min(100%,56rem);display:flex;flex-direction:column;align-items:center}
       .collab-invite-wordmark{width:clamp(12rem,48vw,19rem);height:clamp(4rem,15vw,6.25rem);object-fit:contain;margin:0 auto 1rem;filter:drop-shadow(0 0 12px rgba(253,82,175,.36)) drop-shadow(0 0 30px rgba(253,82,175,.16))}
       .collab-invite-content h1{width:100%;max-width:none;margin:0;font-size:clamp(2rem,7vw,3.4rem);font-weight:700;letter-spacing:-.045em;line-height:1.08}

@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { getLocalDateString } from '@/utils/dateHelpers';
 
 export interface SoulPrompt {
   id?: string;
@@ -9,8 +10,7 @@ export interface SoulPrompt {
 }
 
 function today() {
-  const d = new Date();
-  return d.toISOString().split('T')[0];
+  return getLocalDateString();
 }
 
 export async function ensureTodaySoulPrompt() {
@@ -34,28 +34,15 @@ export async function ensureTodaySoulPrompt() {
       return { ...existing, reflection: existing.reflection || existing.prompt || '' };
     }
 
-    // The live table stores the question in `prompt`; `reflection` is a stale
-    // name used by an older application version.
-    const newPrompt = {
+    // Daily prompts are curated records. Do not create one during page render:
+    // production schemas require intention_prompt_id and reflection_prompt_id,
+    // so inserting legacy inline fields fails and logs a server error.
+    return {
       prompt_date: date,
       element: 'heart',
       intention: 'Lead with softness, that is where the strongest magic lives.',
-      prompt: 'What does my heart need from me this morning to feel safe and open?',
-      is_private: false,
+      reflection: 'What does my heart need from me this morning to feel safe and open?',
     };
-
-    const { data: inserted, error: insertError } = await admin
-      .from('soul_daily_prompts')
-      .insert(newPrompt)
-      .select('*')
-      .single();
-
-    if (insertError) {
-      console.error('Soul insert error:', insertError);
-      throw insertError;
-    }
-
-    return { ...inserted, reflection: inserted.prompt || '' };
   } catch (error: any) {
     console.error('Error in ensureTodaySoulPrompt:', {
       message: error.message,

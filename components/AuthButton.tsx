@@ -10,7 +10,7 @@ import ProfilePopover from '@/components/ProfilePopover';
 import { useUIStore } from '@/store/useUIStore';
 import { ElementIcon, elementIcons } from '@/lib/elementIcons';
 
-export default function AuthButton() {
+export default function AuthButton({ fallbackName = '' }: { fallbackName?: string }) {
   const { user, loading: authLoading, clearSession } = useAuth();
   const { profile, loading: profileLoading } = useProfile();
   const hasEnteredHeartverse = useUIState((state) => state.hasEnteredHeartverse);
@@ -93,10 +93,16 @@ export default function AuthButton() {
 
   // Get button display info
   const getButtonDisplayInfo = () => {
+    // A loaded profile is the best source for the header name, even if auth is
+    // still refreshing its session in the background.
+    if (profile?.name && profile.profile_complete) {
+      return { text: profile.name, mode: 'profile' as const };
+    }
+
     // Mode A: Not logged in - only say LOG IN once we're sure there's no session
     if (!user) {
       if (authLoading) {
-        return { text: 'Loading...', mode: 'loading' as const };
+        return { text: fallbackName.trim() || 'LOG IN', mode: 'loading' as const };
       }
       return { text: 'LOG IN', mode: 'login' as const };
     }

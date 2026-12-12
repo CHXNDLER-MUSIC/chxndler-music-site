@@ -467,7 +467,7 @@ export default function ProfileBar({
 
         {/* Auth Button - left side next to hamburger */}
         <div className="absolute top-1/2 -translate-y-1/2 left-16 z-50 pointer-events-auto flex items-center">
-          <AuthButton />
+          <AuthButton fallbackName={savedAlienName} />
         </div>
 
 
@@ -492,15 +492,15 @@ export default function ProfileBar({
               title="CHXNDLER Card"
               onClick={() => { try { sfx.play('click', 0.4); } catch {}; setShowCardModal(true); }}
               onMouseEnter={() => { try { sfx.play('hover', 0.35); } catch {}; }}
-              className="flex flex-shrink-0 items-center justify-center border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF]"
+              className="relics-header-button flex flex-shrink-0 items-center justify-center border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF]"
               style={{ marginLeft: '16px' }}
             >
               <img
                 src="/elements/relics.webp"
                 alt=""
                 style={{
-                  width: 44,
-                  height: 44,
+                  width: 52,
+                  height: 52,
                   objectFit: 'contain',
                   filter: 'drop-shadow(0 0 5px rgba(252,84,175,0.85))',
                 }}

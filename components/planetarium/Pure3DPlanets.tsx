@@ -572,10 +572,11 @@ export default function Pure3DPlanets({
       });
 
       const gridMesh = new THREE.Mesh(gridGeometry, gridMaterial);
-      // Rotate to lie flat (horizontal) and position below the orbital plane
+      // Keep the floor grid at the planet orbital plane so the worlds read as
+      // sitting within the holographic grid instead of floating above it.
       gridMesh.rotation.x = -Math.PI / 2;
-      gridMesh.position.y = -5; // Below the orbital plane
-      gridMesh.renderOrder = -100;
+      gridMesh.position.y = sunY;
+      gridMesh.renderOrder = 5;
 
       // Secondary fainter grid layer for depth effect
       const gridMaterial2 = new THREE.MeshBasicMaterial({
@@ -590,8 +591,8 @@ export default function Pure3DPlanets({
 
       const gridMesh2 = new THREE.Mesh(gridGeometry.clone(), gridMaterial2);
       gridMesh2.rotation.x = -Math.PI / 2;
-      gridMesh2.position.y = -5.5; // Slightly below primary grid
-      gridMesh2.renderOrder = -101;
+      gridMesh2.position.y = sunY - 0.15; // Slight depth offset to prevent z-fighting
+      gridMesh2.renderOrder = 6;
 
       // Create a circular fade-out gradient overlay to make grid fade at edges
       const fadeCanvas = document.createElement('canvas');

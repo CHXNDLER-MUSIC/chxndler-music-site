@@ -614,24 +614,12 @@ main {
 }
 
 .hud-top-controls::before {
-  content: "";
-  position: absolute;
-  top: -4px;
-  left: -12px;
-  right: -12px;
-  bottom: -4px;
-  /* Clear like song dropdown container */
-  background: transparent;
-  /* Same blue border as dropdown */
-  border: 2px solid rgba(25, 227, 255, 0.8);
-  border-radius: 12px;
-  /* No blur to keep container truly clear */
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  animation: buttonRailDrift 3s ease-in-out infinite;
-  z-index: -1;
-  /* Ensure decorative rail never intercepts clicks */
-  pointer-events: none;
+  display: none;
+}
+
+/* Keep lyrics and streaming links on a lower row, clear of the transport controls. */
+.hud-top-controls > :not(.hud-play-btn-enhanced):not([aria-label="Previous track"]):not([aria-label="Next track"]) {
+  translate: 0 44px;
 }
 
 /* Allow only the direct child controls to receive pointer events */
@@ -1004,8 +992,12 @@ img[src$="/elements/music.webp"] {
   /* Avoid clipping hover scale; keep layout containment only */
   contain: layout;
 }
-/* In the HUD bottom-right corner, grow inward from the anchor */
-.hud-cover-pos .cover-hologram-container{ transform-origin: 100% 100%; /* bottom right */ }
+/* Keep HUD cover hover growth centered, like the song dropdown trigger. */
+.hud-cover-pos .cover-hologram-container{ transform-origin: 50% 50%; }
+.hud-cover-pos .cover-hologram-container:hover,
+.hud-cover-pos .cover-hologram-container.hovered {
+  box-shadow: 0 0 52px rgba(25,227,255,0.7), 0 0 90px rgba(25,227,255,0.45) !important;
+}
 /* Only grow the cover when the cover itself is hovered (not when hovering the CHXNDLER button) */
 /* Note: container-level hover effects removed to prevent cross-hover bleed */
 /* On devices without hover, avoid transform animations that can flicker */
@@ -1203,6 +1195,17 @@ img[src$="/elements/music.webp"] {
 }
 .hud-volume-btn:active{ transform: scale(0.95); }
 
+/* Header relic icon grows and glows on hover, like the other interactive controls. */
+.relics-header-button img {
+  transition: transform 180ms ease, filter 180ms ease;
+  transform-origin: center;
+}
+.relics-header-button:hover img,
+.relics-header-button:focus-visible img {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 8px rgba(255,235,0,0.95)) drop-shadow(0 0 18px rgba(255,215,0,0.8)) !important;
+}
+
 /* Lyrics popover: typography only; scrollbar uses holo-scrollbar-yellow */
 .lyrics-popover-hud{
   font-family: 'Exo 2', InterLocal, sans-serif;
@@ -1290,6 +1293,7 @@ img[src$="/elements/music.webp"] {
 .lyrics-content-enhanced {
   position: relative;
   z-index: 3;
+  text-align: center;
 }
 
 /* Section header styling */
@@ -2442,12 +2446,7 @@ button:hover > .heart-coin-glow,
 
   /* Button rail drift */
   .hud-top-controls::before {
-    /* Keep the rail clear on mobile too */
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    background: transparent !important;
-    border: 2px solid rgba(25, 227, 255, 0.8) !important;
-    animation: none !important;
+    display: none !important;
   }
 
   /* Cover art pulse glow */

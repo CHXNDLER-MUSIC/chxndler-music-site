@@ -2351,7 +2351,9 @@ const HUDPanel = React.memo(function HUDPanel({
 
   // Only show released songs in the dropdown (admins see everything). Keep planets unchanged.
   const dropdownSongs = React.useMemo(
-    () => (resolvedSongs || []).filter(s => s && (isAdmin || s.is_released === true)),
+    // Static fallback songs do not carry release metadata; keep them available
+    // while still filtering database songs explicitly marked unreleased.
+    () => (resolvedSongs || []).filter(s => s && (isAdmin || s.is_released !== false)),
     [resolvedSongs, isAdmin]
   );
   
@@ -2394,12 +2396,11 @@ const HUDPanel = React.memo(function HUDPanel({
           if (hudEl && controlsEl) {
             const hr = hudEl.getBoundingClientRect();
             const cr = controlsEl.getBoundingClientRect();
-            // Visual gap between controls' bottom and the TOP of the bar
-            const TB_GAP = 8; // px gap between controls bottom and track bar top
+            // Keep the progress bar above the transport row.
+            const TB_GAP = 8; // px gap between track bar bottom and controls top
             const BAR_HEIGHT = 16; // matches style height of the bar
-            // bottom CSS = distance from hudContainer's bottom edge to track bar's bottom edge
-            // track bar top should be at cr.bottom + TB_GAP (in screen coords)
-            const bottomPx = Math.round(hr.bottom - cr.bottom - TB_GAP - BAR_HEIGHT);
+            // Position the bar immediately above the controls container.
+            const bottomPx = Math.round(hr.bottom - cr.top + TB_GAP);
             setTrackBarBottom(prev => (prev == null || Math.abs(prev - bottomPx) > 1) ? bottomPx : prev);
           }
         } catch {}
@@ -3045,7 +3046,7 @@ const HUDPanel = React.memo(function HUDPanel({
           <div ref={coverRef} className="absolute hud-cover-pos" style={{
             // Center the cover in the blue display on the full-screen cockpit layout.
             ...(inConsole
-              ? { top: '9%', left: 'calc(50% - 12vw)', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
+              ? { top: '9%', left: '50%', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
               : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 54 : 46), right: 0 }),
             width: 'auto',
             display: 'flex',
@@ -3062,8 +3063,8 @@ const HUDPanel = React.memo(function HUDPanel({
             contain: 'layout',
             // Allow the brand button to render outside its normal box (no cutoffs)
             overflow: 'visible',
-            WebkitTransform: 'translateZ(0)',
-            transform: 'translateZ(0)',
+            WebkitTransform: inConsole ? 'translateX(-50%) translateZ(0)' : 'translateZ(0)',
+            transform: inConsole ? 'translateX(-50%) translateZ(0)' : 'translateZ(0)',
             // Ensure this sits above the 3D planet layer (higher z-index)
             zIndex: 20,
             // Ensure pointer events work on cover art
@@ -3389,6 +3390,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       <div ref={controlsRef} className="hud-top-controls" style={{
                         display: 'flex',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: 12,
                         position: 'absolute',
                         // Keep inside blue display; nudge slightly right
@@ -3410,9 +3412,9 @@ const HUDPanel = React.memo(function HUDPanel({
                         onClick={handlePlayPause}
                         className="hud-play-btn-enhanced"
                         aria-label={audioManager.playing ? "Pause" : "Play"}
-                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'scale(1.2)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = ''; }}
-                        style={{ marginTop: 1, marginLeft: -6, width: 36, height: 36, pointerEvents: 'auto', transition: 'filter 180ms ease, transform 180ms ease' }}
+                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'translateX(-50%) scale(1.2)'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = 'translateX(-50%)'; }}
+                        style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)', marginTop: 1, width: 36, height: 36, pointerEvents: 'auto', transition: 'filter 180ms ease, transform 180ms ease' }}
                         data-tour-id="music-power-button"
                       >
                         {audioManager.playing ? (
@@ -3426,6 +3428,26 @@ const HUDPanel = React.memo(function HUDPanel({
                           </svg>
                       )}
                       </button>
+                      <button
+                        type="button"
+                        aria-label="Previous track"
+                        title="Previous track"
+                        onClick={() => {
+                          const index = resolvedSongs.findIndex(song => String(song.id) === String(active));
+                          if (resolvedSongs.length) onSongChange?.(resolvedSongs[(index <= 0 ? resolvedSongs.length : index) - 1].id);
+                        }}
+                        style={{ position: 'absolute', left: 'calc(50% - 48px)', top: 2, width: 28, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer' }}
+                      ><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden><path d="M6 5h2v14H6zm13 1v12L9 12z"/></svg></button>
+                      <button
+                        type="button"
+                        aria-label="Next track"
+                        title="Next track"
+                        onClick={() => {
+                          const index = resolvedSongs.findIndex(song => String(song.id) === String(active));
+                          if (resolvedSongs.length) onSongChange?.(resolvedSongs[(index + 1) % resolvedSongs.length].id);
+                        }}
+                        style={{ position: 'absolute', left: 'calc(50% + 20px)', top: 2, width: 28, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer' }}
+                      ><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden><path d="M16 5h2v14h-2zM5 6v12l10-6z"/></svg></button>
                       {(isCenterPlanet || isElementPlanet) ? (
                         <div
                           className="lyrics-btn-unavailable-hud"
@@ -3680,7 +3702,7 @@ const HUDPanel = React.memo(function HUDPanel({
                         data-button-id="volume-control"
                         className="hud-volume-btn"
                         style={{ marginTop: 1, width: 32, height: 32, flexShrink: 0, pointerEvents: 'auto', touchAction: 'manipulation', order: 99, position: 'relative', zIndex: 3000, transition: 'filter 180ms ease, transform 180ms ease' }}
-                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'scale(1.2)'; }}
+                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'scale(1.08)'; }}
                         onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = ''; }}
                         onTouchStart={(e) => {
                           // Prevent touch events from propagating to underlying elements

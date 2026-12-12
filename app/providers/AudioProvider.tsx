@@ -1829,6 +1829,24 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     return "";
   };
 
+  // The player switches between same-origin ambience and cross-origin signed
+  // song URLs. Set request mode before each source change instead of carrying
+  // the previous track's CORS mode into Safari's next media request.
+  const configureAudioCors = (audio: HTMLAudioElement, source: string) => {
+    try {
+      const sourceUrl = new URL(source, window.location.href);
+      const isLocalStaticAudio = sourceUrl.origin === window.location.origin &&
+        (sourceUrl.pathname.startsWith('/tracks/') || sourceUrl.pathname.startsWith('/audio/'));
+      if (isLocalStaticAudio) {
+        audio.removeAttribute('crossorigin');
+      } else {
+        audio.crossOrigin = 'anonymous';
+      }
+    } catch {
+      audio.crossOrigin = 'anonymous';
+    }
+  };
+
   // Helper to play an <audio> element and resolve when it ends
   const playAudioOnce = (src: string): Promise<HTMLAudioElement> => {
     return new Promise((resolve, reject) => {
@@ -1864,6 +1882,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     loadTrack: (src: string) => {
       const a = audioRef.current; if (!a) return;
       if (state.src === src) return;
+      configureAudioCors(a, src);
       a.src = src;
       try { a.load(); } catch {}
       setState(s => ({ ...s, src, currentTime: 0, duration: 0 }));
@@ -1965,12 +1984,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         const key = trackKeyFromSlug(norm) as TrackKey | null;
         const expectedSource = key ? bestSourceFor(TRACKS[key]) : S(`${norm}.mp3`);
         if (!a.src || a.src === 'null' || a.src === '') {
+          configureAudioCors(a, expectedSource);
           a.src = expectedSource;
           try { a.load(); } catch {}
           setState(s => ({ ...s, src: expectedSource }));
         }
       } else if (!a.src || a.src === 'null' || a.src === '') {
         const spaceMusicSource = bestSourceFor(TRACKS.SPACE_MUSIC);
+        configureAudioCors(a, spaceMusicSource);
         a.src = spaceMusicSource;
         try { a.load(); } catch {}
         setState(s => ({ ...s, src: spaceMusicSource, currentTrack: TRACK_INFO['space-music'] || null }));
@@ -2097,6 +2118,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       if (!a) return;
 
       if (process.env.NODE_ENV !== "production") console.log('🎵 Pre-loading track for post-warp playback:', normId, 'source:', trackSource);
+      configureAudioCors(a, trackSource);
       a.src = trackSource;
       try {
         a.load();
@@ -2146,6 +2168,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       // Load the track source
       const a = audioRef.current;
       if (a) {
+        configureAudioCors(a, trackSource);
         a.src = trackSource;
         try { a.load(); } catch {}
       }
@@ -2231,6 +2254,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       const alreadyPreloaded = a.readyState >= 2 && a.src.includes(normId);
 
       if (!alreadyPreloaded) {
+        configureAudioCors(a, trackSource);
         a.src = trackSource;
         try {
           a.load();
@@ -2248,7 +2272,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
             };
             const onError = (e: Event) => {
               cleanup();
-              console.error('Audio load error:', e);
+              console.error('Audio load error:', {
+                source: a.currentSrc || trackSource,
+                mediaErrorCode: a.error?.code ?? null,
+                mediaErrorMessage: a.error?.message || null,
+                networkState: a.networkState,
+                readyState: a.readyState,
+                eventType: e.type,
+              });
               reject(new Error('Audio load failed'));
             };
             const cleanup = () => {

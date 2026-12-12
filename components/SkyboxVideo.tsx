@@ -438,6 +438,9 @@ export default function SkyboxVideo({
             onPlaying={() => setReady(true)} // Ensure video stays visible during playback
             className="h-full w-full object-cover"
             style={{
+              // The intro reuses the lightspeed clip as its looping sky; center
+              // the clip's left-offset vanishing point before the user starts.
+              objectPosition: videoKey === 'lightspeed' ? '38% center' : '50% center',
               opacity: (ready && !showLightspeed) ? 1 : 0,
               transition: showLightspeed ? 'opacity 300ms ease, transform 650ms ease, filter 650ms ease' : 'transform 650ms ease, filter 650ms ease', // Only transition opacity during warp
               filter: `brightness(${brightness})${flying ? ' saturate(1.1) blur(1.2px)' : ''}`,
@@ -485,6 +488,9 @@ export default function SkyboxVideo({
             tabIndex={-1}
             className="absolute inset-0 h-full w-full object-cover"
             style={{
+              // The lightspeed clip's radial vanishing point sits left of frame
+              // center; shift the crop so it lands at the viewport center.
+              objectPosition: '38% center',
               opacity: showLightspeed ? 1 : 0,
               transition: showLightspeed ? 'none' : 'opacity 400ms ease',
               pointerEvents: 'none',

@@ -128,7 +128,7 @@ export default function CreativePromptLibrary({ categoriesFilter, title = "Promp
   const cardSong = songCatalog.find(song => song.slug === cardSongSlug);
   useEffect(() => {
     let active = true;
-    void supabaseBrowser().from("cards").select("*").then(({ data, error }) => {
+    void supabaseBrowser.from("cards").select("*").then(({ data, error }) => {
       if (active && !error && data) setCardRecords(data as Record<string, unknown>[]);
     });
     return () => { active = false; };

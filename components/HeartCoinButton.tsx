@@ -3750,7 +3750,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
 
           {/* Bonus Quests Tab Content */}
           {activeEarnTab === 'BONUS QUESTS' && (
-            <div>
+            <div className="mb-1 flex-1 min-h-0 flex flex-col gap-0.5 overflow-visible">
               {questsStatus === 'loading' ? (
                 <div className="text-center text-white py-4">Loading bonus quests...</div>
               ) : questsStatus === 'error' ? (
@@ -3761,7 +3761,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 <div className="text-center text-white/60 py-4">No bonus quests available</div>
               ) : (
                 bonusQuestItems.map((quest, index) => (
-                  <div key={quest.id} className={`flex flex-col px-2 py-1 rounded border border-white/30 bg-white/10 relative ${index < bonusQuestItems.length - 1 ? 'mb-0.5' : ''}`}>
+                  <div key={quest.id} className="flex flex-1 min-h-0 flex-col px-2 py-1 rounded border border-white/30 bg-white/10 relative">
                     {/* HeartCoin reward - top right */}
                     <div className="absolute top-1 right-1">
                       {quest.quest_key === 'LISTEN_ELEMENT_SONG' ? (
@@ -3877,7 +3877,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                         )}
                       </div>
                     </div>
-                    <div className="mt-0.5 flex justify-center">
+                    <div className="mt-auto pt-2 flex justify-center">
                       <button
                         onClick={() => {
                           // Play click sound for all button interactions
@@ -4314,7 +4314,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
 
           {/* USE Tab Content */}
           {activeTab === 'USE' && (
-            <div className="pl-1 pr-2 pb-2 pt-0">
+            <div className="pl-1 pr-2 pb-2 pt-0 flex-1 min-h-0 flex flex-col">
               {/* Show HeartCoins info when title is clicked */}
               {showHeartCoinsInfo ? (
                 <div
@@ -4365,7 +4365,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
 
                   {/* MERCH Tab Content */}
                   {activeUseTab === 'MERCH' && (
-                    <div className={`px-2 ${step === 'shipping' ? 'pb-2' : 'pb-4'}`}>
+                    <div className={`px-2 flex-1 min-h-0 flex flex-col ${step === 'shipping' ? 'pb-2' : 'pb-1'}`}>
                       {/* Loading state */}
                       {merchLoading && (
                         <div className="text-center py-8">
@@ -4383,15 +4383,15 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                       
                       {/* Current Item Display - only show if we have items */}
                       {!merchLoading && !merchError && (
-                        <div className="mb-2">
+                        <div className="mb-1 flex-1 min-h-0 flex flex-col">
                           {PHYSICAL_ITEMS[currentMerchIndex] && (
                           <div 
-                            className="rounded-lg pl-4 pr-1 pt-2 pb-4 transition-all duration-200"
+                            className="rounded-lg pl-4 pr-1 pt-2 pb-1 flex-1 min-h-0 flex flex-col transition-all duration-200"
                             onTouchStart={handleMerchTouchStart}
                             onTouchEnd={handleMerchTouchEnd}
                           >
                             {/* Image and Title with Navigation */}
-                            <div className="flex items-start gap-1 mb-3">
+                            <div className="flex-1 min-h-0 flex flex-col gap-1">
                               
                               {/* Item Title + Image OR User/Cost Display OR Shipping Form */}
                               {/* Use purchaseDraft as source of truth for showing purchase mode */}
@@ -4583,7 +4583,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 </div>
                               ) : (
                                 /* Normal Item Display */
-                                <div className="flex flex-col items-center w-full">
+                                <div className="flex flex-1 min-h-0 flex-col items-center w-full">
                                   {/* Title row with variant toggle */}
                                   <div
                                     className="flex items-center justify-center gap-2 text-white font-bold text-lg mb-1"
@@ -4702,7 +4702,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                           selectedVariantValue,
                                           userJourney: profile?.journey
                                         });
-                                        return `w-52 h-52 -mt-1 flex-shrink-0 transition-transform duration-200 ${
+                                        const isPoster = item.title.toLowerCase().includes('poster');
+                                        const artworkSize = isPoster ? 'w-40 h-40' : 'w-52 h-52';
+                                        return `${artworkSize} -mt-1 flex-shrink-0 transition-transform duration-200 ${
                                           isLocked
                                             ? 'cursor-not-allowed opacity-60'
                                             : 'cursor-pointer hover:scale-105'
@@ -4805,7 +4807,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                   </div>
 
                                   {/* Item description directly below dots */}
-                                  <div className="mt-3 w-full -mx-2 text-center">
+                                  <div className="mt-auto pt-2 w-full -mx-2 text-center">
                                     <div className="text-base text-white" style={{ textShadow: '0 0 2px rgba(255,255,255,0.4)', lineHeight: '1.4' }}>
                                       {PHYSICAL_ITEMS[currentMerchIndex].description}
                                     </div>

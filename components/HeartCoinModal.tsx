@@ -488,7 +488,7 @@ export default function HeartCoinModal({ open, onClose, onOpenJournal, onOpenWel
   useEffect(() => {
     if (open && activeTab === 'cards' && allCards.length === 0) {
       const fetchCards = async () => {
-        const supabase = supabaseBrowser();
+        const supabase = supabaseBrowser;
         const { data, error } = await supabase
           .from('cards')
           .select('*')
