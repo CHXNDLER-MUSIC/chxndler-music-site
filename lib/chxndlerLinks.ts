@@ -15,7 +15,10 @@ export type SongLinkFields = {
   karaoke_url?: string | null;
 };
 
-const SONG_LINK_OVERRIDES: Record<string, Partial<{ spotify: string; appleMusic: string }>> = {
+const SONG_LINK_OVERRIDES: Record<string, Partial<{ spotify: string; appleMusic: string; youtube: string }>> = {
+  "house-party": {
+    youtube: "https://www.youtube.com/watch?v=ySBx_WSSDG8",
+  },
   "am-i-pretty-when-i-cry-acoustic": {
     spotify: "https://open.spotify.com/track/2lIt1mLY1ZLYIUtRyZJoNG",
     appleMusic: "https://music.apple.com/us/album/am-i-pretty-when-i-cry-acoustic/6802125844?i=6802125845",
@@ -27,6 +30,10 @@ const SONG_LINK_OVERRIDES: Record<string, Partial<{ spotify: string; appleMusic:
   "tide-in": {
     spotify: "https://open.spotify.com/album/1tO7a9Afv1UJJMqU4EQlkf",
     appleMusic: "https://music.apple.com/us/album/tide-in/6828806873?i=6828806874",
+  },
+  "american-dream": {
+    spotify: "https://open.spotify.com/album/0SYk9hzeaOngPk1SH2vwRg?si=245c9ca1329445ce",
+    appleMusic: "https://music.apple.com/us/album/american-dream/6803285074?i=6803285075",
   },
 };
 
@@ -45,7 +52,7 @@ export function resolveSongLinks(song: SongLinkFields | null | undefined) {
   const overrides = song?.slug ? SONG_LINK_OVERRIDES[song.slug.toLowerCase()] : undefined;
   const spotify = present(song?.spotify_url) ?? overrides?.spotify ?? null;
   const apple = present(song?.apple_music_url) ?? overrides?.appleMusic ?? null;
-  const youtube = present(song?.youtube_music_video_url);
+  const youtube = overrides?.youtube ?? present(song?.youtube_music_video_url);
   return {
     spotifyUrl: spotify ?? CHXNDLER_SPOTIFY_ARTIST_URL,
     appleMusicUrl: apple ?? CHXNDLER_APPLE_MUSIC_ARTIST_URL,

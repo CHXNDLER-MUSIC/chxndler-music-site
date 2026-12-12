@@ -25,32 +25,51 @@ function songColor(name: string) {
 const blank = { business_area: "chxndler" as Scope, song_id: "", title: "", description: "", priority: "normal", due_at: "", task_category: "admin" as "music" | "editing" | "admin" };
 
 export default function TasksTab() {
-  const [tasks, setTasks] = useState<Task[]>([]), [songs, setSongs] = useState<Song[]>([]), [releases, setReleases] = useState<Song[]>([]), [postedContent, setPostedContent] = useState<PostedContent[]>([]), [releaseDatesAvailable, setReleaseDatesAvailable] = useState(true), [scope, setScope] = useState<Scope | "all">("all"), [search, setSearch] = useState(""), [focusTaskId, setFocusTaskId] = useState(""), [draft, setDraft] = useState(blank), [adding, setAdding] = useState(false), [error, setError] = useState(""), [loading, setLoading] = useState(true), [view, setView] = useState<"calendar" | "agenda" | "board" | "timeline">("timeline"), [month, setMonth] = useState(() => new Date()), [timelineScale, setTimelineScale] = useState<TimelineScale>("week"), [timelineAnchor, setTimelineAnchor] = useState(() => new Date()), [activeColumn, setActiveColumn] = useState<"song" | "task" | "date" | "category" | "status" | null>(null), [quickFilter, setQuickFilter] = useState<{ key: "song" | "task" | "date" | "category" | "status"; value: string } | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]), [songs, setSongs] = useState<Song[]>([]), [releases, setReleases] = useState<Song[]>([]), [postedContent, setPostedContent] = useState<PostedContent[]>([]), [releaseDatesAvailable, setReleaseDatesAvailable] = useState(true), [scope, setScope] = useState<Scope | "all">("all"), [search, setSearch] = useState(""), [focusTaskId, setFocusTaskId] = useState(""), [draft, setDraft] = useState(blank), [adding, setAdding] = useState(false), [error, setError] = useState(""), [loading, setLoading] = useState(true), [view, setView] = useState<"calendar" | "agenda" | "board" | "timeline">("agenda"), [month, setMonth] = useState(() => new Date()), [timelineScale, setTimelineScale] = useState<TimelineScale>("week"), [timelineAnchor, setTimelineAnchor] = useState(() => new Date()), [activeColumn, setActiveColumn] = useState<"song" | "task" | "date" | "category" | "status" | null>(null), [quickFilter, setQuickFilter] = useState<{ key: "song" | "task" | "date" | "category" | "status"; value: string } | null>(null);
   const [calendarScale, setCalendarScale] = useState<"week" | "month" | "quarter" | "year">("month");
   async function load() {
     setLoading(true); setError("");
-    const [taskResponse, songResponse] = await Promise.all([fetch("/api/admin/tasks", { cache: "no-store" }), fetch("/api/admin/song-tracker", { cache: "no-store" })]);
-    const taskData = await taskResponse.json(), songData = await songResponse.json();
-    if (taskResponse.ok) setTasks(taskData.tasks || []); else setError(taskData.error || "Unable to load tasks.");
-    if (songResponse.ok) {
-      const allSongs: Song[] = songData.songs || [];
-      setSongs(allSongs.filter(song => !song.is_released));
-      setReleases(allSongs.filter(song => song.is_released));
-      setReleaseDatesAvailable(songData.releaseDateAvailable !== false);
+    try {
+      const taskResponse = await fetch("/api/admin/tasks", { cache: "no-store" });
+      const taskData = await taskResponse.json();
+      if (!taskResponse.ok) throw new Error(taskData.error || "Unable to load tasks.");
+      setTasks(taskData.tasks || []);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load tasks.");
+    } finally {
+      // The task list should not wait for calendar-only song and content data.
+      setLoading(false);
     }
-    const contentResponse = await fetch("/api/admin/content-items?workflow=Posted&page=1&pageSize=100&sort=planned_date&direction=asc", { cache: "no-store" });
-    if (contentResponse.ok) {
-      const firstPage = await contentResponse.json();
-      let content: PostedContent[] = firstPage.items || [];
-      const pages = Math.ceil((firstPage.total || 0) / (firstPage.pageSize || 100));
-      for (let page = 2; page <= pages; page++) {
-        const response = await fetch(`/api/admin/content-items?workflow=Posted&page=${page}&pageSize=100&sort=planned_date&direction=asc`, { cache: "no-store" });
-        if (!response.ok) break;
-        const data = await response.json(); content = content.concat(data.items || []);
+
+    void fetch("/api/admin/song-tracker", { cache: "no-store" })
+      .then(async response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!Array.isArray(data?.songs)) return;
+        const allSongs: Song[] = data.songs;
+        setSongs(allSongs.filter(song => !song.is_released));
+        setReleases(allSongs.filter(song => song.is_released));
+        setReleaseDatesAvailable(data.releaseDateAvailable !== false);
+      })
+      .catch(() => {});
+
+    void (async () => {
+      try {
+        const contentResponse = await fetch("/api/admin/content-items?workflow=Posted&page=1&pageSize=100&sort=planned_date&direction=asc", { cache: "no-store" });
+        if (!contentResponse.ok) return;
+        const firstPage = await contentResponse.json();
+        let content: PostedContent[] = firstPage.items || [];
+        const pages = Math.ceil((firstPage.total || 0) / (firstPage.pageSize || 100));
+        for (let page = 2; page <= pages; page++) {
+          const response = await fetch(`/api/admin/content-items?workflow=Posted&page=${page}&pageSize=100&sort=planned_date&direction=asc`, { cache: "no-store" });
+          if (!response.ok) break;
+          const data = await response.json();
+          content = content.concat(data.items || []);
+        }
+        setPostedContent(content);
+      } catch {
+        // Posted-content markers are optional calendar details.
       }
-      setPostedContent(content);
-    }
-    setLoading(false);
+    })();
   }
   useEffect(() => { setFocusTaskId(new URLSearchParams(window.location.search).get("task") || ""); }, []);
   useEffect(() => { void load(); }, []);

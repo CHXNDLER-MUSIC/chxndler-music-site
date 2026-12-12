@@ -27,7 +27,7 @@ export default function AdminGlobalNavigation() {
   // waiting on the client session check here, which can hide it on that page.
   if (pathname?.startsWith("/admin") || loading || !isAdmin) return null;
 
-  return <div className="fixed left-1/2 top-3 z-[100] -translate-x-1/2 sm:top-5">
+  return <div className="fixed left-1/2 top-3 z-[2147483647] -translate-x-1/2 sm:top-5">
     <BrandNavigation />
   </div>;
 }

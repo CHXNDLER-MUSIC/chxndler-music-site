@@ -2467,17 +2467,27 @@ const HUDPanel = React.memo(function HUDPanel({
               opacity: contentOpacity,
               // Move the 3D planet system higher
               top: 0,
-              height: '300px',
-              pointerEvents: 'none', // Let clicks pass through to elements below
+              height: inConsole ? '100%' : '300px',
+              pointerEvents: showPlanets ? 'auto' : 'none',
               zIndex: 5 // Lower z-index so it doesn't block cover art
             }}
           >
             {/* Planets visibility toggle button */}
             <button
               type="button"
-              onClick={() => { try { sfx.play('click', 0.5); } catch {} setShowPlanets(prev => !prev); }}
-              aria-label={showPlanets ? 'Hide 3D planets' : 'Show 3D planets'}
-              title={showPlanets ? 'Hide Planets' : 'Show Planets'}
+              onClick={() => {
+                try { sfx.play('click', 0.5); } catch {}
+                const next = !showPlanets;
+                if (next) {
+                  setShowApplePopover(false);
+                  setShowSpotifyPopover(false);
+                  setShowYouTubePopover(false);
+                  setShowHudVolumePopover(false);
+                }
+                setShowPlanets(next);
+              }}
+              aria-label={showPlanets ? 'Show controls' : 'Show planets'}
+              title={showPlanets ? 'Show Controls' : 'Show Planets'}
               style={{
                 position: 'absolute',
                 top: '8px',
@@ -2509,14 +2519,24 @@ const HUDPanel = React.memo(function HUDPanel({
                 e.currentTarget.style.transform = 'scale(1)';
               }}
             >
-              {/* Planet/globe icon */}
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3DF5FF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M2 12h20" />
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                {showPlanets ? (
+                  <>
+                    <path d="M4 6h16M4 12h16M4 18h16" />
+                    <circle cx="9" cy="6" r="2" fill="#00151C" />
+                    <circle cx="15" cy="12" r="2" fill="#00151C" />
+                    <circle cx="8" cy="18" r="2" fill="#00151C" />
+                  </>
+                ) : (
+                  <>
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M2 12h20" />
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                  </>
+                )}
               </svg>
               <span style={{ color: '#3DF5FF', fontSize: '10px', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase', opacity: 0.9 }}>
-                PLANETS
+                {showPlanets ? 'CONTROLS' : 'PLANETS'}
               </span>
             </button>
             {/* Subtle pulse + glow for the Planets button */}
@@ -2591,7 +2611,7 @@ const HUDPanel = React.memo(function HUDPanel({
             )}
 
             {showPlanets && (
-            <div className="w-full h-full" style={{ pointerEvents: showFlatMap ? 'auto' : 'none', minHeight: '300px' }}>
+            <div className="w-full h-full" style={{ pointerEvents: 'auto', minHeight: '300px' }}>
               {showFlatMap ? (
                 /* Flat World Map view */
                 <FlatWorldMap />
@@ -2688,13 +2708,19 @@ const HUDPanel = React.memo(function HUDPanel({
                   className="absolute"
                   title="Click or drag to seek"
                   style={{
-                    left: inConsole ? 4 : 4,
+                    left: inConsole ? '50%' : 4,
                     // Stretch the bar wider by minimizing right padding (allow under cover art)
-                    right: 4,
+                    right: inConsole ? 'auto' : 4,
+                    ...(inConsole ? {
+                      width: 'min(52vw, 520px)',
+                      top: 'calc(9% + 285px)',
+                      transform: 'translateX(-50%)'
+                    } : {}),
                     // Position dynamically so it sits directly under the controls container
-                    bottom: (trackBarBottom != null)
+                    bottom: inConsole ? 'auto' : (trackBarBottom != null)
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
+                    display: showPlanets ? 'none' : undefined,
                     height: 16,
                     borderRadius: 9999,
                     background: 'rgba(20,20,25,0.9)',
@@ -2968,6 +2994,7 @@ const HUDPanel = React.memo(function HUDPanel({
               className={`relative ${inConsole ? 'py-2 px-1' : 'p-4'}`}
               style={{
                 // Keep this wrapper always visible so cover art never flashes with 3D
+                display: showPlanets ? 'none' : undefined,
                 opacity: 1,
                 transition: 'opacity 240ms ease',
                 // Let clicks pass through to 3D canvas below; individual children set pointerEvents: auto
@@ -3016,14 +3043,14 @@ const HUDPanel = React.memo(function HUDPanel({
           
           {/* Cover section at bottom right corner - using CoverHologram for pop-out functionality */}
           <div ref={coverRef} className="absolute hud-cover-pos" style={{
-            // Align flush to the right, synced exactly with dropdown baseline
-            // Move cover art 54px closer to the track bar
-            bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 54 : 46),
-            right: 0,
+            // Center the cover in the blue display on the full-screen cockpit layout.
+            ...(inConsole
+              ? { top: '9%', left: 'calc(50% - 12vw)', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
+              : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 54 : 46), right: 0 }),
             width: 'auto',
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'flex-end',
+            alignItems: inConsole ? 'center' : 'flex-end',
             // Slightly larger gap so the button isn't attached to the cover
             gap: 4,
             justifyContent: 'flex-end',
@@ -3071,7 +3098,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 const trackingSong = elementData.slug;
                 return (
                   <div
-                    className="cover-art-glow"
+                    className="cover-art-glow cover-art-glow-inline"
                     onMouseEnter={() => { try { sfx.play('hover', 0.3); } catch {}; try { const a = hoverCoverRef.current; if (a && a.readyState >= 2) { a.currentTime = 0; a.volume = 0.3; a.play().catch(()=>{}); } } catch {} }}
                     style={{
                       pointerEvents: joinAlienOpen ? 'none' : 'auto',
@@ -3080,7 +3107,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       transform: 'translateY(12px)' // Nudge icon down
                     }}
                   >
-                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={110} />
+                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={190} />
                   </div>
                 );
               }
@@ -3091,7 +3118,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 const trackingSong = (displayTrack?.slug || currentId || active || 'unknown');
                 return (
                   <div
-                    className="cover-art-glow"
+                    className="cover-art-glow cover-art-glow-inline"
                     onMouseEnter={() => { try { sfx.play('hover', 0.3); } catch {}; try { const a = hoverCoverRef.current; if (a && a.readyState >= 2) { a.currentTime = 0; a.volume = 0.3; a.play().catch(()=>{}); } } catch {} }}
                     style={{
                       pointerEvents: joinAlienOpen ? 'none' : 'auto',
@@ -3100,7 +3127,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       transform: 'translateY(12px)' // Nudge icon down
                     }}
                   >
-                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={110} />
+                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={190} />
                   </div>
                 );
               }
@@ -3272,12 +3299,12 @@ const HUDPanel = React.memo(function HUDPanel({
 
           {/* Song dropdown aligned within the blue display (shares baseline) */}
           <div className="absolute" style={{ 
-            left: inConsole ? 1 : 1,
-            // Move dropdown down by 2px more relative to the track bar
-            bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 8 : 92),
-            // Reserve dynamic space to the right so the dropdown never overlaps the cover (slightly more in)
-            right: oneLinerRight + 4, // Reduced padding to screen edge
+            left: inConsole ? '50%' : 1,
+            ...(inConsole
+              ? { top: 'calc(9% + 195px)', right: 'auto', width: 'min(52vw, 520px)', transform: 'translateX(-50%)' }
+              : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 8 : 92), right: oneLinerRight + 4 }),
             maxWidth: 'none',
+            display: showPlanets ? 'none' : undefined,
             zIndex: 99999,  // Highest z-index to ensure it's above everything
             pointerEvents: 'auto', // Explicitly enable pointer events
             position: 'absolute', // Explicit positioning to avoid any layout conflicts
@@ -3313,12 +3340,14 @@ const HUDPanel = React.memo(function HUDPanel({
 
           {/* Waveform Media Player - positioned below dropdown with proper spacing */}
           <div ref={playerRef} className="absolute" style={{
-            left: inConsole ? 4 : 4, // Match dropdown left position
-            right: oneLinerRight + 2, // Match dropdown right position
+            left: inConsole ? 0 : 4, // Match dropdown left position
+            right: inConsole ? 0 : oneLinerRight + 2, // Match dropdown right position
+            display: showPlanets ? 'none' : undefined,
             // Adjust height to allow internal bottom buffer
             height: '60px',
-            // Anchor with the song dropdown baseline so they move together
-            bottom: Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM : 100) - 80),
+            ...(inConsole
+              ? { top: 'calc(9% + 310px)', bottom: 'auto' }
+              : { bottom: Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM : 100) - 80) }),
             overflow: 'visible'
           }}>
             <div className="hud-waveform-player" style={{ margin: 0, borderRadius: '10px', paddingBottom: 10, position: 'relative', overflow: 'visible' }}>
@@ -3363,11 +3392,12 @@ const HUDPanel = React.memo(function HUDPanel({
                         gap: 12,
                         position: 'absolute',
                         // Keep inside blue display; nudge slightly right
-                        left: 6,
+                        left: inConsole ? '50%' : 6,
                         // Nudge right edge in by 1px more
-                        right: 13,
+                        right: inConsole ? 'auto' : 13,
+                        ...(inConsole ? { width: 'max-content', transform: 'translateX(-50%)', justifyContent: 'center' } : {}),
                         // Move controls down by 3px more
-                        bottom: -25,
+                        ...(inConsole ? { top: 0, bottom: 'auto' } : { bottom: -25 }),
                         zIndex: 1200,
                         borderRadius: '8px',
                         // Remove left padding so play/pause sits closer to the container edge

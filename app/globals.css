@@ -956,6 +956,10 @@ img[src$="/elements/music.webp"] {
   transform: scale(1.02);
   box-shadow: 0 0 52px rgba(25,227,255,0.7), 0 0 90px rgba(25,227,255,0.45);
 }
+.cover-art-glow-inline:hover {
+  transform: none;
+  box-shadow: none;
+}
 
 /* Ensure hover glow for all cover variants (hologram + HUD) */
 .cover-hologram-container { transition: scale 150ms ease, box-shadow 200ms ease; will-change: transform; transform-origin: 50% 50%; scale: 1; }

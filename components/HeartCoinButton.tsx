@@ -2988,7 +2988,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
           }}
         >
           <div
-            className="heartcoin-hologram-container pointer-events-auto"
+            className="heartcoin-hologram-container pointer-events-auto flex flex-col"
             style={{
               width: 'min(92vw, 550px)',
               height: '50vh',
@@ -3372,7 +3372,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
               </div>
             </div>
           ) : (
-            <div className="flex flex-col max-h-[70vh] min-h-0">
+            <div className="flex flex-1 min-h-0 flex-col">
 
           {/* Daily Quests Tab Content */}
           {activeEarnTab === 'DAILY QUESTS' && (
@@ -3627,7 +3627,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                     )}
                     {/* Button for other quests */}
                     {quest.quest_key !== 'TAP_ELEMENT_OF_DAY' && (
-                      <div className="mt-2 flex justify-center">
+                      <div className="mt-auto pt-2 flex justify-center">
                         <button
                           onClick={() => {
                             // If not logged in, close heart coin display and open WELCOME HOME modal

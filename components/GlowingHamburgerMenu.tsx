@@ -39,6 +39,11 @@ export default function GlowingHamburgerMenu({ onItemClick, externalIsOpen, onMe
     { label: journalLabel, href: undefined },
     { label: "STORE", href: undefined },
   ];
+  const getItemAccent = (label: string) =>
+    label === "ABOUT" || label === "JOURNAL" ? "#F2EF1D"
+      : label === "BINDER" ? "#FC54AF"
+        : label === "BADGES" ? "#4DEBFF"
+          : "#FFFFFF";
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -143,7 +148,7 @@ export default function GlowingHamburgerMenu({ onItemClick, externalIsOpen, onMe
   };
 
   return (
-    <div ref={menuRef} className="fixed top-1/2 -translate-y-1/2 left-4 z-[100010]" style={{ top: '32px' }}>
+    <div ref={menuRef} className="fixed top-1/2 -translate-y-1/2 left-4 z-[2147483001]" style={{ top: '32px', zIndex: 2147483001 }}>
       {/* Hamburger Button */}
       <button
         onClick={toggleMenu}
@@ -271,19 +276,27 @@ export default function GlowingHamburgerMenu({ onItemClick, externalIsOpen, onMe
                     item.label === "STORE" ? "menu-store" :
                     `menu-${item.label.toLowerCase().replace(/ /g, '-')}`
                   }
-                  className={`w-full px-8 py-3 text-left text-white text-lg font-semibold tracking-wide transition-all duration-200 hover:bg-cyan-500/10 hover:text-cyan-300 relative group ${
+                  className={`w-full px-8 py-3 text-left text-lg font-semibold tracking-wide transition-all duration-200 relative group ${
                     item.label === "JOURNAL" && hasPendingReflection && !hideJournalDot
                       ? 'bg-gradient-to-r from-pink-500/10 via-transparent to-pink-500/10' 
                       : ''
                   }`}
                   style={{
-                    textShadow: item.label === "JOURNAL" && hasPendingReflection && !hideJournalDot
-                      ? "0 0 10px rgba(255, 20, 147, 0.8), 0 0 20px rgba(255, 105, 180, 0.6)"
-                      : "0 0 10px rgba(252, 84, 175, 0.3)",
+                    color: getItemAccent(item.label),
+                    textShadow: item.label === "ABOUT" || item.label === "JOURNAL"
+                      ? "0 0 10px rgba(242, 239, 29, 0.35)"
+                      : item.label === "BINDER"
+                        ? "0 0 10px rgba(252, 84, 175, 0.4)"
+                        : item.label === "BADGES"
+                          ? "0 0 10px rgba(77, 235, 255, 0.4)"
+                          : "0 0 10px rgba(252, 84, 175, 0.3)",
                   }}
                 >
                   {/* Hover glow effect */}
-                  <div className="absolute inset-0 opacity-0 group-hover:opacity-20 transition-opacity duration-200 bg-gradient-to-r from-transparent via-cyan-500 to-transparent" />
+                  <div
+                    className="absolute inset-0 opacity-0 group-hover:opacity-20 transition-opacity duration-200"
+                    style={{ background: `linear-gradient(90deg, transparent, ${getItemAccent(item.label)}, transparent)` }}
+                  />
                   
                   <span className="relative z-10 flex items-center gap-2 -ml-2">
                     {item.label === "ABOUT" && (
@@ -339,7 +352,7 @@ export default function GlowingHamburgerMenu({ onItemClick, externalIsOpen, onMe
                         height={36}
                         className="transition-all duration-200 group-hover:scale-110 group-hover:drop-shadow-lg"
                         style={{
-                          filter: 'drop-shadow(0 0 6px rgba(255, 215, 0, 0.6))'
+                          filter: 'drop-shadow(0 0 6px rgba(77, 235, 255, 0.7))'
                         }}
                       />
                     )}

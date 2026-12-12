@@ -1595,6 +1595,28 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     if (startInFlightRef.current) return;
     startInFlightRef.current = true;
 
+    // Start the warp immediately from the user gesture. Auth, profile and
+    // live-status checks can continue while the lightspeed transition plays.
+    setUserClickedStart(true);
+    startButtonWarpRef.current = true;
+    buttonRevealTriggeredRef.current = false;
+    try { sfx.setEnabled(true); } catch {}
+    try {
+      sfx.play('warp', 0.7);
+      if (typeof window !== 'undefined') window.__WARP_SOUND_PLAYED = true;
+    } catch {}
+    setUiPhase("warping");
+    setUiRevealLocked(true);
+    setShowHUD(false);
+    setBeamEnabled(false);
+    setBeamColor('off');
+    setWarpActive(true);
+    setAllowWarp(true);
+    setSky(SPACE_SKY);
+    setFlySignal(n => n + 1);
+    setHomeMode(true);
+    setUserSelected(false);
+
     try {
       // Step 1: Check if user is logged in
       const { data: { session } } = await getSessionWithTimeout();
@@ -1786,47 +1808,8 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
         (window).__SHOW_WELCOME_HOME_AFTER_WARP = needsWelcomeHome;
       }
 
-      // Step 4: Proceed with Heartverse warp (both onboarding and normal)
-
-      // Mark that user actually clicked START
-      setUserClickedStart(true);
-
-      // Set flag to identify this as a start button warp
-      startButtonWarpRef.current = true;
-      // Reset button reveal guard for this new warp
-      buttonRevealTriggeredRef.current = false;
-
-      // Enable SFX immediately so warp sound can play
-      try { sfx.setEnabled(true); } catch {}
-
-      // Play warp.mp3 IMMEDIATELY on Start button click (don't wait for SkyboxVideo)
-      try {
-        sfx.play('warp', 0.7);
-        // Set global flag so SkyboxVideo doesn't play warp again
-        if (typeof window !== 'undefined') {
-          (window).__WARP_SOUND_PLAYED = true;
-        }
-      } catch {}
-
-      // Enter warp phase immediately
-      setUiPhase("warping");
-      // Prevent any UI reveals until button.mp3 completes
-      setUiRevealLocked(true);
-
-      // Hide HUD immediately when warp starts so power button turns off
-      setShowHUD(false);
-      setBeamEnabled(false);
-      setBeamColor('off');
-      // Mark warp overlay as active immediately (onFlyStart will also set this)
-      setWarpActive(true);
-
-      // Trigger existing warp visual/audio systems
-      setAllowWarp(true);
-      setSky(SPACE_SKY);
-      setFlySignal(n => n + 1);
-      setHomeMode(true);
-      setUserSelected(false);
-
+      // Warp visuals are already running; auth-dependent destination and
+      // welcome behavior are now ready for the end of the transition.
       if (process.env.NODE_ENV !== "production") console.log("🏠 Going to Heartverse - onboarding mode:", onboardingModeRef.current);
     } catch (error) {
       console.error("🚀 Error in handleStartClick:", error);

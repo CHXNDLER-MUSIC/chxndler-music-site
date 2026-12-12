@@ -650,7 +650,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
 
   return (
     <motion.div
-      className={`cover-hologram-container ${hovered ? 'hovered' : ''} ${inline ? 'relative' : 'absolute left-1/2 z-30 -translate-x-1/2'} rounded-2xl cursor-pointer border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl`}
+      className={`cover-hologram-container ${inline ? 'cover-hologram-inline' : ''} ${hovered ? 'hovered' : ''} ${inline ? 'relative border-0 bg-transparent backdrop-blur-0' : 'absolute left-1/2 z-30 -translate-x-1/2 rounded-2xl cursor-pointer border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl'}`}
       style={inline ? { 
         // Make the cover touch the sides of the blue box: no extra padding compensation
         width: size,
@@ -682,7 +682,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
       }}
       aria-label={`View ${title} card`}
     >
-      <div className="cover-hologram-inner p-0.5">
+      <div className={inline ? 'cover-hologram-inner' : 'cover-hologram-inner p-0.5'}>
         <Image
           src={src}
           alt={`${title} cover`}
@@ -1424,6 +1424,14 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
         .cover-hologram-container:hover .cover-hologram-image,
         .cover-hologram-container.hovered .cover-hologram-image {
           filter: brightness(1.6) contrast(1.4) saturate(1.8);
+        }
+        .cover-hologram-inline:hover,
+        .cover-hologram-inline.hovered {
+          scale: 1 !important;
+        }
+        .cover-hologram-inline:hover .cover-hologram-image,
+        .cover-hologram-inline.hovered .cover-hologram-image {
+          filter: brightness(1.1) contrast(1.05) saturate(1.1);
         }
         
         .cover-glow-frame {

@@ -499,8 +499,8 @@ export default function ProfileBar({
                 src="/elements/relics.webp"
                 alt=""
                 style={{
-                  width: 34,
-                  height: 34,
+                  width: 44,
+                  height: 44,
                   objectFit: 'contain',
                   filter: 'drop-shadow(0 0 5px rgba(252,84,175,0.85))',
                 }}
