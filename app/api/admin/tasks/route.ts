@@ -7,6 +7,12 @@ export const runtime = "nodejs";
 const areas = ["chxndler_studio", "chxndler", "unreleased_song"] as const;
 const taskStatuses = ["todo", "in_progress", "blocked", "done"] as const;
 const priorities = ["low", "normal", "high"] as const;
+function songTaskCategoryOverride(title: string, songId: unknown): "music" | "admin" | null {
+  if (!songId) return null;
+  if (/^(Create Sky video|Create Spotify Canvas|Make cover art|Create .*cover art|Animate .*cover art)/i.test(title)) return "admin";
+  if (/^(Record lyrics|Mix\s)/i.test(title)) return "music";
+  return null;
+}
 async function gate() {
   const auth = await getApiUser();
   if (!auth) return unauthorized();
@@ -41,7 +47,7 @@ export async function GET() {
     const song = task.song_id ? songMap.get(task.song_id) || null : null;
     const taskContent = task.content_item_id ? contentMap.get(task.content_item_id) || null : null;
     const releaseSong = song || (taskContent?.song_id ? songMap.get(taskContent.song_id) || null : null);
-    return { ...task, due_at: songTaskDueDate({ ...task, content: taskContent }, releaseSong?.release_date), song, content: taskContent };
+    return { ...task, task_category: songTaskCategoryOverride(task.title, task.song_id) || task.task_category, due_at: songTaskDueDate({ ...task, content: taskContent }, releaseSong?.release_date), song, content: taskContent };
   }) });
 }
 
@@ -69,6 +75,7 @@ export async function POST(request: Request) {
     if (!song || (body.business_area === "unreleased_song" && song.is_released)) return NextResponse.json({ error: "Choose an existing song that matches this task scope." }, { status: 400 });
     row.song_id = song.id;
   }
+  row.task_category = songTaskCategoryOverride(String(row.title), row.song_id) || row.task_category;
   const { data, error } = await getSupabaseAdmin().from("admin_tasks").insert(row).select("*").single();
   if (error) return NextResponse.json({ error: "Unable to create task." }, { status: 500 });
   return NextResponse.json({ task: data });
@@ -79,6 +86,9 @@ export async function PATCH(request: Request) {
   if (denied) return denied;
   const body = await request.json();
   if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return NextResponse.json({ error: "Invalid task." }, { status: 400 });
+  const db = getSupabaseAdmin();
+  const { data: currentTask, error: currentTaskError } = await db.from("admin_tasks").select("title,song_id,task_category").eq("id", body.id).maybeSingle();
+  if (currentTaskError || !currentTask) return NextResponse.json({ error: "Unable to find this task." }, { status: 404 });
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (typeof body.status === "string" && taskStatuses.includes(body.status)) update.status = body.status;
   if (["music", "editing", "admin"].includes(body.task_category)) update.task_category = body.task_category;
@@ -92,8 +102,10 @@ export async function PATCH(request: Request) {
     update.due_at = body.due_at;
     update.due_at_is_manual = true;
   }
+  const categoryOverride = songTaskCategoryOverride(typeof update.title === "string" ? update.title : currentTask.title, currentTask.song_id);
+  if (categoryOverride) update.task_category = categoryOverride;
   if (Object.keys(update).length === 1) return NextResponse.json({ error: "No valid changes provided." }, { status: 400 });
-  const { data, error } = await getSupabaseAdmin().from("admin_tasks").update(update).eq("id", body.id).select("id").maybeSingle();
+  const { data, error } = await db.from("admin_tasks").update(update).eq("id", body.id).select("id").maybeSingle();
   if (error || !data) return NextResponse.json({ error: "Unable to update this task." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
