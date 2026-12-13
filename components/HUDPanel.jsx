@@ -3436,8 +3436,8 @@ const HUDPanel = React.memo(function HUDPanel({
                           const index = resolvedSongs.findIndex(song => String(song.id) === String(active));
                           if (resolvedSongs.length) onSongChange?.(resolvedSongs[(index <= 0 ? resolvedSongs.length : index) - 1].id);
                         }}
-                        style={{ position: 'absolute', left: 'calc(50% - 48px)', top: 2, width: 28, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer' }}
-                      ><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden><path d="M6 5h2v14H6zm13 1v12L9 12z"/></svg></button>
+                        style={{ position: 'absolute', left: 'calc(50% - 50px)', top: 0, width: 32, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer', filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))' }}
+                      ><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden><path d="M6 5h2v14H6zm13 1v12L9 12z"/></svg></button>
                       <button
                         type="button"
                         aria-label="Next track"
@@ -3446,8 +3446,8 @@ const HUDPanel = React.memo(function HUDPanel({
                           const index = resolvedSongs.findIndex(song => String(song.id) === String(active));
                           if (resolvedSongs.length) onSongChange?.(resolvedSongs[(index + 1) % resolvedSongs.length].id);
                         }}
-                        style={{ position: 'absolute', left: 'calc(50% + 20px)', top: 2, width: 28, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer' }}
-                      ><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden><path d="M16 5h2v14h-2zM5 6v12l10-6z"/></svg></button>
+                        style={{ position: 'absolute', left: 'calc(50% + 18px)', top: 0, width: 32, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer', filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))' }}
+                      ><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden><path d="M16 5h2v14h-2zM5 6v12l10-6z"/></svg></button>
                       {(isCenterPlanet || isElementPlanet) ? (
                         <div
                           className="lyrics-btn-unavailable-hud"

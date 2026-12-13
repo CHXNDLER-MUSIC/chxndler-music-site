@@ -952,13 +952,13 @@ img[src$="/elements/music.webp"] {
 /* Keep the cover and song picker side by side in a narrow cockpit display. */
 @media (max-width: 1500px) {
   .hud-cover-pos-console {
-    top: 50% !important;
+    top: 0 !important;
     left: 4% !important;
     right: auto !important;
     bottom: auto !important;
     align-items: flex-start !important;
-    transform: translateY(-50%) !important;
-    -webkit-transform: translateY(-50%) !important;
+    transform: none !important;
+    -webkit-transform: none !important;
   }
 
   .hud-cover-pos-console .cover-art-glow-inline {
@@ -986,17 +986,39 @@ img[src$="/elements/music.webp"] {
   }
 }
 
-@media (max-width: 1500px) and (orientation: landscape) {
+@media (orientation: landscape) {
   .hud-cover-pos-console {
-    top: 12% !important;
+    top: 2% !important;
+    left: 3% !important;
+    right: auto !important;
+    bottom: auto !important;
+    align-items: flex-start !important;
     transform: none !important;
     -webkit-transform: none !important;
   }
 
+  .hud-cover-pos-console .cover-art-glow-inline {
+    transform: scale(.75) !important;
+    transform-origin: left top !important;
+  }
+
   .hud-song-dropdown-pos-console {
-    top: 12% !important;
+    top: 0 !important;
+    left: 35% !important;
+    right: 4% !important;
+    bottom: auto !important;
+    width: 61% !important;
     transform: none !important;
     -webkit-transform: none !important;
+  }
+
+  .hud-song-dropdown-pos-console > div {
+    min-width: 0 !important;
+    margin-top: 0 !important;
+  }
+
+  .hud-song-dropdown-pos-console .songs-trigger {
+    min-width: 0 !important;
   }
 }
 
