@@ -2824,7 +2824,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
-                    height: inConsole ? 28 : 16,
+                    height: inConsole ? 24 : 14,
                     opacity: inConsole && !trackBarBounds ? 0 : 1,
                     borderRadius: 9999,
                     background: 'rgba(20,20,25,0.9)',

@@ -185,7 +185,6 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
       setTimeout(() => {
         // Open pink display with live stream
         setActiveBeamColor('pink');
-        onBeamColorChange?.('pink');
         onJoinToggle?.(true);
       }, 150);
     }
@@ -262,7 +261,8 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   const powerSizePx: number = typeof powerCfgGlobal.sizePx === 'number' ? powerCfgGlobal.sizePx : 72;
   // Fixed button positions to prevent movement on mobile
   const buttonOffsetPx = 100; // Fixed horizontal offset
-  const buttonsBottomPercent = 25.5; // Shift the cockpit buttons and START button down together
+  const buttonsBottomPercent = 24.5; // Shared baseline for the yellow, blue, and pink buttons
+  const startButtonBottomPercent = 25.5; // Keep START at its existing position
 
   // Mobile-specific fine tuning: align yellow hub perfectly with blue/pink on phones
   const [isMobile, setIsMobile] = useState(false);
@@ -861,11 +861,11 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         style={{
           position: "absolute",
           // Anchor to cockpit buttons baseline with a fixed offset so position doesn't change across breakpoints
-          bottom: `calc(${buttonsBottomPercent}% - ${startBottomOffsetPx}px)`,
+          bottom: `calc(${startButtonBottomPercent}% - ${startBottomOffsetPx}px)`,
           left: '50%',
           // Keep the START control slightly smaller than its configured size.
-          width: startButtonSizePx * 0.95,
-          height: startButtonSizePx * 0.95,
+          width: startButtonSizePx * 0.9,
+          height: startButtonSizePx * 0.9,
           borderRadius: 9999,
           transform: `translate(-50%, 0)`,
           zIndex: 9999, // HIGHEST z-index to ensure always clickable
@@ -1073,7 +1073,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         }
         @keyframes startPulse {
           0%, 100% { transform: scale(1); filter: saturate(1.25) brightness(1.1) drop-shadow(0 0 8px #19E3FF) drop-shadow(0 0 22px #19E3FF) drop-shadow(0 0 42px #19E3FF); }
-          50% { transform: scale(1.08); filter: saturate(1.5) brightness(1.22) drop-shadow(0 0 16px #19E3FF) drop-shadow(0 0 40px #19E3FF) drop-shadow(0 0 84px #19E3FF); }
+          50% { transform: scale(1); filter: saturate(1.5) brightness(1.22) drop-shadow(0 0 16px #19E3FF) drop-shadow(0 0 40px #19E3FF) drop-shadow(0 0 84px #19E3FF); }
         }
         @keyframes startHalo {
           0%, 100% { box-shadow: 0 0 36px rgba(25,227,255,.65), 0 0 80px rgba(25,227,255,.45); }
