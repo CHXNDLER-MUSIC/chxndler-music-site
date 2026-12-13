@@ -2498,7 +2498,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 background: 'rgba(0, 20, 30, 0.7)',
                 border: '1px solid rgba(61, 245, 255, 0.4)',
                 borderRadius: '8px',
-                padding: '9px 16px',
+                padding: '9px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -2536,9 +2536,6 @@ const HUDPanel = React.memo(function HUDPanel({
                   </>
                 )}
               </svg>
-              <span style={{ color: '#3DF5FF', fontSize: '10px', fontFamily: 'monospace', letterSpacing: '1px', textTransform: 'uppercase', opacity: 0.9 }}>
-                {showPlanets ? 'CONTROLS' : 'PLANETS'}
-              </span>
             </button>
             {/* Subtle pulse + glow for the Planets button */}
             <style jsx>{`

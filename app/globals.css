@@ -949,31 +949,31 @@ img[src$="/elements/music.webp"] {
   box-shadow: none;
 }
 
-/* Keep the cover and song picker side by side in a narrow cockpit display. */
+/* Stack the song picker beneath the cover on narrow cockpit displays. */
 @media (max-width: 1500px) {
   .hud-cover-pos-console {
     top: 0 !important;
-    left: 4% !important;
+    left: 50% !important;
     right: auto !important;
     bottom: auto !important;
-    align-items: flex-start !important;
-    transform: none !important;
-    -webkit-transform: none !important;
+    align-items: center !important;
+    transform: translateX(-50%) !important;
+    -webkit-transform: translateX(-50%) !important;
   }
 
   .hud-cover-pos-console .cover-art-glow-inline {
     transform: scale(.75) !important;
-    transform-origin: left center !important;
+    transform-origin: center top !important;
   }
 
   .hud-song-dropdown-pos-console {
-    top: 50% !important;
-    left: 35% !important;
-    right: 4% !important;
+    top: 145px !important;
+    left: 50% !important;
+    right: auto !important;
     bottom: auto !important;
-    width: 61% !important;
-    transform: translateY(-50%) !important;
-    -webkit-transform: translateY(-50%) !important;
+    width: min(92%, 520px) !important;
+    transform: translateX(-50%) !important;
+    -webkit-transform: translateX(-50%) !important;
   }
 
   .hud-song-dropdown-pos-console > div {
@@ -983,31 +983,61 @@ img[src$="/elements/music.webp"] {
 
   .hud-song-dropdown-pos-console .songs-trigger {
     min-width: 0 !important;
+  }
+
+  /* Keep the transport and service buttons in a compact stack beside the cover. */
+  .hud-player-console {
+    top: 0 !important;
+  }
+
+  .hud-player-console .hud-top-controls {
+    top: 0 !important;
+    left: calc(50% + 72px) !important;
+    right: 4% !important;
+    width: 80px !important;
+    max-width: calc(50% - 80px) !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, 36px) !important;
+    justify-content: start !important;
+    align-content: start !important;
+    gap: 4px !important;
+  }
+
+  .hud-player-console .hud-top-controls > * {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    margin: 0 !important;
+    translate: 0 0 !important;
   }
 }
 
 @media (orientation: landscape) {
   .hud-cover-pos-console {
     top: 2% !important;
-    left: 3% !important;
+    left: 50% !important;
     right: auto !important;
     bottom: auto !important;
-    align-items: flex-start !important;
-    transform: none !important;
-    -webkit-transform: none !important;
+    align-items: center !important;
+    transform: translateX(-50%) !important;
+    -webkit-transform: translateX(-50%) !important;
   }
 
   .hud-cover-pos-console .cover-art-glow-inline {
     transform: scale(.75) !important;
-    transform-origin: left top !important;
+    transform-origin: center top !important;
   }
 
   .hud-song-dropdown-pos-console {
-    top: 0 !important;
-    left: 35% !important;
-    right: 4% !important;
+    top: 145px !important;
+    left: 50% !important;
+    right: auto !important;
     bottom: auto !important;
-    width: 61% !important;
+    width: min(92%, 520px) !important;
+    transform: translateX(-50%) !important;
+    -webkit-transform: translateX(-50%) !important;
     transform: none !important;
     -webkit-transform: none !important;
   }
@@ -1019,6 +1049,10 @@ img[src$="/elements/music.webp"] {
 
   .hud-song-dropdown-pos-console .songs-trigger {
     min-width: 0 !important;
+  }
+
+  .hud-player-console {
+    top: 2% !important;
   }
 }
 
