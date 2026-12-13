@@ -22,6 +22,7 @@ import { youtubeSkyFor } from "@/lib/sky-youtube";
 import { sfx } from "@/lib/sfx";
 import { POS } from "@/config/cockpit";
 import { tracks } from "@/lib/songs-consolidated";
+import { songCoverPath } from "@/lib/songCover";
 import { buildPlanetSongs } from "@/lib/planets";
 import { playerStore } from "@/store/usePlayerStore";
 import PrewarmThree from "@/components/PrewarmThree";
@@ -999,8 +1000,8 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
           icon: element,
           color: ELEMENT_COLORS[element] || ELEMENT_COLORS.heart,
           is_released: song.is_released,
-          // Overrides take priority, then static data, then the standard /covers/<TITLE>.webp convention
-          cover: coverOverride.cover || staticData.cover || `/covers/${(song.title || '').normalize('NFD').replace(/[̀-ͯ]/g, '')}.webp`,
+          // Use the shared resolver so custom PNGs and exceptional cover filenames load correctly.
+          cover: coverOverride.cover || songCoverPath(song.slug, song.title) || staticData.cover,
           // Song-specific links straight from the songs row (null → generic fallback in the UI)
           spotify_url: song.spotify_url || null,
           apple_music_url: song.apple_music_url || null,

@@ -47,6 +47,15 @@ function ElementIcon({ name }) {
   );
 }
 
+const songElementColor = (element) => {
+  const key = String(element || '').toLowerCase();
+  if (key.includes('heart')) return '#FC54AF';
+  if (key.includes('lightning') || key.includes('electric')) return '#F2EF1D';
+  if (key.includes('water')) return '#38B6FF';
+  if (key.includes('dark')) return '#FFFFFF';
+  return '#9EEBFF';
+};
+
 function songTitleColor(element) {
   const key = String(element || '').toLowerCase();
   if (key.includes('heart')) return '#FC54AF';
@@ -129,18 +138,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
     [selectedSong]
   );
 
-  const openCoverArt = useCallback((song) => {
-    if (!song) return;
-    const targetSlug = normalizeSlug(song.slug || song.id);
-    const targetTitle = normalizeSlug(song.title);
-    const covers = Array.from(document.querySelectorAll('.cover-hologram-container[data-slug]'));
-    const cover = covers.find((node) => {
-      const slug = normalizeSlug(node.getAttribute('data-slug'));
-      const title = normalizeSlug(node.getAttribute('data-song'));
-      return (targetSlug && slug === targetSlug) || (targetTitle && title === targetTitle);
-    });
-    cover?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  }, []);
+  const selectedElementColor = songElementColor(selectedSong?.icon);
 
   // Check if currentId is an element planet (not in items list) - used for display
   const isElementWarp = useMemo(() => {
@@ -327,7 +325,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
   if (!items.length) return null;
 
   return (
-    <div ref={rootRef} className="w-full relative z-[99999] mt-7" style={{ pointerEvents: 'auto' }}>
+    <div ref={rootRef} className="song-dropdown-root w-full relative z-[99999] mt-7" style={{ pointerEvents: 'auto' }}>
       {/* Trigger */}
       <button
         type="button"
@@ -343,38 +341,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         className="songs-trigger w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
         style={{ height: 128, minHeight: 128 }}
       >
-        <span className="flex items-center gap-3 min-w-0 flex-1">
-          {selectedSong?.title && currentId && !isElementWarp ? (
-            <img
-              src={selectedSong.cover || songCoverPath(selectedSong.slug || selectedSong.id, selectedSong.title)}
-              alt=""
-              role="button"
-              tabIndex={0}
-              aria-label={`Open ${selectedSong.title} cover art`}
-              className="h-[88px] w-[88px] shrink-0 rounded-md border border-cyan-300/40 object-cover shadow-[0_0_14px_rgba(25,227,255,0.25)]"
-              onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); openCoverArt(selectedSong); }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  openCoverArt(selectedSong);
-                }
-              }}
-            />
-          ) : (
-            <span className="songs-icon" data-icon="music">
-              <OptimizedElementIcon name="music" alt="Music" className="w-7 h-7 object-contain" width={28} height={28} priority />
-            </span>
-          )}
-          <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-1 text-left">
+        <span className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 text-center">
             <span
               className="songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap"
               style={!currentId ? {
                 color: '#ffffff',
                 // Tight, close white glow around the letters (no halo)
                 textShadow: '0 0 2px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.65)'
-              } : undefined}
+              } : { color: selectedElementColor }}
             >
               {(() => {
                 if (!currentId) return 'MUSIC';
@@ -391,15 +365,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                 return fromAll || fromItems || fromNextDrop || audioTitle || current?.title || fallbackFromSlug || 'SONGS';
               })()}
             </span>
-            {currentId && selectedSongOneLiner && !isElementWarp && (
-              <span className="w-full whitespace-normal break-words text-xs leading-4 text-cyan-100/75">
-                {selectedSongOneLiner}
-              </span>
-            )}
-          </span>
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="opacity-80 text-[#9EEBFF]"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
       </button>
+      {currentId && selectedSongOneLiner && !isElementWarp && (
+        <p className="song-one-liner mt-3 w-full text-center text-sm leading-5" style={{ color: '#D7CCF5' }}>
+          {selectedSongOneLiner}
+        </p>
+      )}
 
       {/* Dropdown list rendered via portal to escape stacking context */}
       {open && mounted && triggerRect && typeof window !== 'undefined' ? createPortal(
@@ -922,7 +895,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                   src={s.cover || songCoverPath(s.slug || s.id, s.title || '')}
                   alt=""
                   loading="lazy"
-                  className="h-10 w-10 shrink-0 rounded-md border border-cyan-300/30 object-cover shadow-[0_0_10px_rgba(25,227,255,0.18)]"
+                  className="h-12 w-12 shrink-0 rounded-md border border-cyan-300/30 object-cover shadow-[0_0_10px_rgba(25,227,255,0.18)]"
                   onError={(e) => {
                     const image = e.currentTarget;
                     const fallback = songCoverPath(s.slug || s.id, s.title || '');

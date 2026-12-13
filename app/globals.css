@@ -1058,8 +1058,8 @@ img[src$="/elements/music.webp"] {
 
 @media (min-width: 1101px) and (orientation: landscape) {
   .hud-console-layout .hud-cover-pos-console {
-    transform: translateY(32px) !important;
-    -webkit-transform: translateY(32px) !important;
+    transform: translateY(0) !important;
+    -webkit-transform: translateY(0) !important;
   }
 
   .hud-cover-pos-console {
@@ -2730,8 +2730,8 @@ button:hover > .heart-coin-glow,
     bottom: auto !important;
     width: 190px !important;
     height: 145px !important;
-    transform: translateY(14px) !important;
-    -webkit-transform: translateY(14px) !important;
+    transform: translateY(44px) !important;
+    -webkit-transform: translateY(44px) !important;
   }
 
   .hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
@@ -2765,6 +2765,8 @@ button:hover > .heart-coin-glow,
     width: 100% !important;
     min-width: 0 !important;
     justify-content: flex-start !important;
+    height: 72px !important;
+    min-height: 72px !important;
   }
 
   .hud-console-layout .songs-label {

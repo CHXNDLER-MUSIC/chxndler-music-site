@@ -2397,7 +2397,8 @@ const HUDPanel = React.memo(function HUDPanel({
           if (inConsole && hudEl) {
             const barHeight = 28;
             const sideInset = 12;
-            const bottomInset = 20;
+            // Leave room under the progress bar for lyrics, streaming, and volume buttons.
+            const bottomInset = 70;
             const nextBounds = {
               left: sideInset,
               top: Math.max(0, hudEl.clientHeight - bottomInset - barHeight),
@@ -2435,6 +2436,75 @@ const HUDPanel = React.memo(function HUDPanel({
       window.removeEventListener('resize', measure); 
     };
   }, [inConsole, responsiveHudBottom]);
+
+  // Keep transport controls above the console track bar and service controls below it.
+  useEffect(() => {
+    if (!inConsole) return;
+    let frame = 0;
+    const positionConsoleControls = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const controls = controlsRef.current;
+        const bar = trackBarRef.current;
+        const player = playerRef.current;
+        if (!controls || !bar || !player || !bar.getClientRects().length) return;
+
+        const playerRect = player.getBoundingClientRect();
+        const barRect = bar.getBoundingClientRect();
+        const scaleY = player.offsetHeight ? playerRect.height / player.offsetHeight : 1;
+        const barTop = (barRect.top - playerRect.top) / (scaleY || 1);
+        const barBottom = (barRect.bottom - playerRect.top) / (scaleY || 1);
+
+        controls.style.setProperty('position', 'absolute', 'important');
+        controls.style.setProperty('display', 'block', 'important');
+        controls.style.setProperty('left', '0', 'important');
+        controls.style.setProperty('top', '0', 'important');
+        controls.style.setProperty('width', '100%', 'important');
+        controls.style.setProperty('height', '0', 'important');
+        controls.style.setProperty('transform', 'none', 'important');
+
+        const transportTop = Math.max(0, barTop - 82);
+        const servicesTop = barBottom + 12;
+        const controlsToPlace = [
+          ['[aria-label="Previous track"]', 'calc(50% - 58px)', transportTop + 14],
+          ['[data-tour-id="music-power-button"]', '50%', transportTop, 64],
+          ['[aria-label="Next track"]', 'calc(50% + 58px)', transportTop + 14],
+          ['[data-id="lyrics"]', '20%', servicesTop],
+          ['[data-id="yt"], .youtube-btn-unavailable-hud', '35%', servicesTop],
+          ['[data-id="am"], .apple-btn-unavailable-hud', '50%', servicesTop],
+          ['[data-id="sp"], .spotify-btn-unavailable-hud', '65%', servicesTop],
+          ['[data-button-id="volume-control"]', '80%', servicesTop],
+        ];
+        for (const [selector, left, top, size] of controlsToPlace) {
+          const button = controls.querySelector(selector);
+          if (!button) continue;
+          button.style.setProperty('position', 'absolute', 'important');
+          button.style.setProperty('inset', 'auto', 'important');
+          button.style.setProperty('grid-area', 'auto', 'important');
+          button.style.setProperty('left', left, 'important');
+          button.style.setProperty('top', `${top}px`, 'important');
+          button.style.setProperty('transform', 'translateX(-50%)', 'important');
+          if (size) {
+            button.style.setProperty('width', `${size}px`, 'important');
+            button.style.setProperty('height', `${size}px`, 'important');
+          }
+        }
+      });
+    };
+
+    positionConsoleControls();
+    const observer = new ResizeObserver(positionConsoleControls);
+    if (controlsRef.current) observer.observe(controlsRef.current);
+    if (trackBarRef.current) observer.observe(trackBarRef.current);
+    if (playerRef.current) observer.observe(playerRef.current);
+    if (hudContainerRef.current) observer.observe(hudContainerRef.current);
+    window.addEventListener('resize', positionConsoleControls);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('resize', positionConsoleControls);
+    };
+  }, [inConsole, trackBarBounds, showPlanets]);
 
   return (
     <motion.section
@@ -3124,7 +3194,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       transform: 'translateY(12px)' // Nudge icon down
                     }}
                   >
-                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={190} />
+                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={185} />
                   </div>
                 );
               }
@@ -3144,7 +3214,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       transform: 'translateY(12px)' // Nudge icon down
                     }}
                   >
-                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={190} />
+                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={185} />
                   </div>
                 );
               }
@@ -3428,9 +3498,9 @@ const HUDPanel = React.memo(function HUDPanel({
                         onClick={handlePlayPause}
                         className="hud-play-btn-enhanced"
                         aria-label={audioManager.playing ? "Pause" : "Play"}
-                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'translateX(-50%) scale(1.2)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = 'translateX(-50%)'; }}
-                        style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)', marginTop: 1, width: 36, height: 36, pointerEvents: 'auto', transition: 'filter 180ms ease, transform 180ms ease' }}
+                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.2'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
+                        style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)', marginTop: 1, width: 36, height: 36, pointerEvents: 'auto', transition: 'filter 180ms ease, scale 180ms ease' }}
                         data-tour-id="music-power-button"
                       >
                         {audioManager.playing ? (

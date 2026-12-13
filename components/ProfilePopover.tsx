@@ -1415,7 +1415,7 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
           </div>
 
           {/* Stats Row - Daily Streak, HeartCoins, Soul Stars */}
-          <div className="flex items-center justify-between px-2 py-1.5 mb-0 rounded-lg" style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.1)' }}>
+          <div className="flex items-center justify-between px-2 py-1.5 mb-0">
             {/* Daily Streak - Left */}
             <div className="flex flex-col items-center">
               <div className="flex items-center gap-1.5">

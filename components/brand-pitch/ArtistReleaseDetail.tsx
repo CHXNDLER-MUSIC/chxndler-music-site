@@ -602,11 +602,15 @@ export default function ArtistReleaseDetail({
 
 
       <style jsx>{`
+        @keyframes collab-cover-float{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(0,-7px,0) scale(1.012)}}
+        @keyframes listening-collab-pulse{0%,100%{scale:1;box-shadow:0 0 20px rgba(255,62,165,.3)}50%{scale:1.025;box-shadow:0 0 32px rgba(255,62,165,.55)}}
         .listening-room{padding-bottom:env(safe-area-inset-bottom)}
         .listening-room [role="tabpanel"]{min-height:min(70svh,42rem)}
         .listening-hero{grid-template-areas:"art info" "art collab" "art note" "art instr";grid-template-columns:minmax(15rem,.95fr) minmax(0,1.05fr);gap:.7rem clamp(1.5rem,4vw,4rem);align-items:center}
         .listening-tab-content-hidden{display:none}
         .listening-artwork{grid-area:art;width:100%;max-width:min(100%,34rem);border-radius:1rem}
+        .listening-artwork img{animation:collab-cover-float 5.8s ease-in-out infinite;transform-origin:center;will-change:transform}
+        .listening-collab{animation:listening-collab-pulse 2.4s ease-in-out infinite}
         .listening-audio-versions{max-width:20.5rem}
         .listening-info{grid-area:info;max-width:none;text-align:left}
         .listening-player{max-width:27rem}
@@ -634,6 +638,7 @@ export default function ArtistReleaseDetail({
           .listening-player>button{width:2.75rem;height:2.75rem}
           .listening-player>div{flex:1;min-width:0}
         }
+        @media(prefers-reduced-motion:reduce){.listening-artwork img,.listening-collab{animation:none;will-change:auto}}
         @media(max-width:420px){.listening-artwork{width:min(62vw,14rem);max-width:14rem}.listening-audio-versions{max-width:14rem}.listening-collab{width:min(62vw,14rem);max-width:14rem}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
         .lyrics-scroll {
           scrollbar-width: thin;
