@@ -873,14 +873,19 @@ img[src$="/elements/music.webp"] {
   border-radius: 50%;
 }
 
-/* Hub comms button yellow glow when active/on */
-.hub.on,
-.hub.hub-active {
+/* Yellow communications hub glow when active. */
+.hub.on {
   box-shadow: 
     0 0 15px rgba(255, 255, 0, 0.8),
     0 0 25px rgba(255, 255, 0, 0.6),
     0 0 35px rgba(255, 255, 0, 0.4);
   animation: neonPulseYellow 2s ease-in-out infinite;
+}
+
+/* Pink signal hub glow while its display is open. */
+.hub.hub-active {
+  border-color: #FF8BC4;
+  box-shadow: 0 0 15px rgba(252,84,175,.8), 0 0 25px rgba(252,84,175,.6), 0 0 35px rgba(252,84,175,.4);
 }
 
 /* Light beam animation keyframes */
@@ -1259,11 +1264,11 @@ img[src$="/elements/music.webp"] {
 }
 .hud-play-btn-enhanced:hover{
   background: rgba(25,227,255,1);
-  transform: translateX(-50%) scale(1.08) !important;
+  transform: translateY(-50%) scale(1.08) !important;
   box-shadow: 0 0 22px rgba(25,227,255,.75), 0 0 40px rgba(25,227,255,.4);
   border-color: #19E3FF;
 }
-.hud-play-btn-enhanced:active{ transform: translateX(-50%) scale(0.96) !important; }
+.hud-play-btn-enhanced:active{ transform: translateY(-50%) scale(0.96) !important; }
 
 /* Media player responsive positioning to avoid cover art */
 .media-player-responsive { right: calc(5rem + 1rem); }
@@ -2662,10 +2667,13 @@ button:hover > .heart-coin-glow,
     box-shadow: 0 0 0 1px rgba(0, 255, 255, 0.15) !important;
   }
 
-  /* Hub active button - static yellow border instead of animated neon */
-  .hub.on,
-  .hub.hub-active {
+  /* Keep the yellow communications hub and pink signal hub on their own colors. */
+  .hub.on {
     box-shadow: 0 0 8px rgba(255, 255, 0, 0.4) !important;
+  }
+  .hub.hub-active {
+    border-color: #FF8BC4 !important;
+    box-shadow: 0 0 8px rgba(252,84,175,.55) !important;
   }
 
   /* Console HUD - simplify multi-layer shadow */
@@ -2985,4 +2993,25 @@ button:hover > .heart-coin-glow,
   bottom: auto !important;
   transform: translateX(-50%) !important;
   -webkit-transform: translateX(-50%) !important;
+}
+
+/* Keep the enlarged cover directly above the song picker in the cockpit. */
+.hud-console-layout {
+  position: relative !important;
+}
+.hud-console-layout .hud-cover-pos-console {
+  position: absolute !important;
+  top: var(--console-cover-top, 0px) !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 400px !important;
+  height: auto !important;
+  transform: translateX(-50%) !important;
+  -webkit-transform: translateX(-50%) !important;
+  z-index: 20 !important;
+}
+.hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
+  transform: scale(.75) !important;
+  transform-origin: center top !important;
 }

@@ -597,6 +597,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   const [filteredCards, setFilteredCards] = useState<Card[]>([]);
   const [selectedRarity, setSelectedRarity] = useState<string>('');
   const [isLoadingCards, setIsLoadingCards] = useState(false);
+  const cardsFetchPromiseRef = useRef<Promise<void> | null>(null);
 
   // Update journal completion state when external prop changes
   useEffect(() => {
@@ -868,45 +869,54 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
 
   // Fetch cards from Supabase
   const fetchCards = useCallback(async () => {
+    if (cardsFetchPromiseRef.current) return cardsFetchPromiseRef.current;
     setIsLoadingCards(true);
+    const request = (async () => {
+      try {
+        // Select all to avoid column-mismatch errors if gating columns are missing
+        const { data, error } = await supabaseBrowser
+          .from('cards')
+          .select('*')
+          .order('card_name');
+
+        if (error) throw error;
+
+        // Normalize records: provide safe defaults for optional/gating fields
+        const cardsWithCosts = (data || []).map((card: any) => ({
+          ...card,
+          // Default gating to permissive if absent so cards render instead of all-blurred
+          is_released: card?.is_released ?? true,
+          min_tier: card?.min_tier ?? 'wanderer',
+          // Add default costs if not in database
+          digitalCost:
+            card?.digitalCost ??
+            (card?.rarity?.toLowerCase() === 'legendary'
+              ? 50
+              : card?.rarity?.toLowerCase() === 'rare'
+              ? 5
+              : 5),
+          physicalCost:
+            card?.physicalCost ??
+            (card?.rarity?.toLowerCase() === 'legendary'
+              ? 75
+              : card?.rarity?.toLowerCase() === 'rare'
+              ? 20
+              : 20),
+        }));
+
+        const EXCLUDED_CARDS = ['EXTREME BABY'];
+        setCards(cardsWithCosts.filter((card: any) => !EXCLUDED_CARDS.includes((card.card_name || '').toUpperCase())));
+      } catch (error) {
+        console.error('Error fetching cards:', error);
+      } finally {
+        setIsLoadingCards(false);
+      }
+    })();
+    cardsFetchPromiseRef.current = request;
     try {
-      // Select all to avoid column-mismatch errors if gating columns are missing
-      const { data, error } = await supabaseBrowser
-        .from('cards')
-        .select('*')
-        .order('card_name');
-
-      if (error) throw error;
-
-      // Normalize records: provide safe defaults for optional/gating fields
-      const cardsWithCosts = (data || []).map((card: any) => ({
-        ...card,
-        // Default gating to permissive if absent so cards render instead of all-blurred
-        is_released: card?.is_released ?? true,
-        min_tier: card?.min_tier ?? 'wanderer',
-        // Add default costs if not in database
-        digitalCost:
-          card?.digitalCost ??
-          (card?.rarity?.toLowerCase() === 'legendary'
-            ? 50
-            : card?.rarity?.toLowerCase() === 'rare'
-            ? 5
-            : 5),
-        physicalCost:
-          card?.physicalCost ??
-          (card?.rarity?.toLowerCase() === 'legendary'
-            ? 75
-            : card?.rarity?.toLowerCase() === 'rare'
-            ? 20
-            : 20),
-      }));
-
-      const EXCLUDED_CARDS = ['EXTREME BABY'];
-      setCards(cardsWithCosts.filter((card: any) => !EXCLUDED_CARDS.includes((card.card_name || '').toUpperCase())));
-    } catch (error) {
-      console.error('Error fetching cards:', error);
+      await request;
     } finally {
-      setIsLoadingCards(false);
+      if (cardsFetchPromiseRef.current === request) cardsFetchPromiseRef.current = null;
     }
   }, []);
 
@@ -4892,16 +4902,10 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             SELECT AN ELEMENT TO VIEW CARDS
                           </div>
 
-                          {/* Show loading spinner while cards are fetching */}
-                          {isLoadingCards ? (
-                            <div className="flex flex-col items-center justify-center py-8">
-                              <div className="w-8 h-8 border-2 border-white/30 border-t-pink-500 rounded-full animate-spin mb-2" />
-                              <div className="text-white/70 text-sm" style={{ textShadow: '0 0 4px rgba(255,255,255,0.4)' }}>
-                                Loading cards...
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-4 gap-1 justify-center place-items-center mx-auto" style={{ marginTop: '0px' }}>
+                          {isLoadingCards && (
+                            <div className="py-2 text-center text-xs text-white/60">Loading card counts…</div>
+                          )}
+                          <div className="grid grid-cols-4 gap-1 justify-center place-items-center mx-auto" style={{ marginTop: '0px' }}>
                               {['lightning', 'darkness', 'water', 'heart'].map((element, index) => {
                                 const elementCounts = getElementCardCounts();
                                 const count = elementCounts[element] || 0;
@@ -4947,8 +4951,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                   </div>
                                 );
                               })}
-                            </div>
-                          )}
+                          </div>
                         </>
                       ) : (
                         /* Card Detail View */

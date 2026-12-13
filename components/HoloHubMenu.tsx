@@ -2,12 +2,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sfx } from "@/lib/sfx";
-import { appleEmbedHeight } from "@/lib/apple";
 import { audioCoordinator } from "@/lib/audio-coordinator";
-import InlineBrowserModal from "@/components/InlineBrowserModal";
 import LinkOutModal from "@/components/LinkOutModal";
-import { toAppleEmbed } from "@/lib/apple";
-import { toSpotifyEmbed, spotifyEmbedHeight } from "@/lib/spotify";
 import { toYouTubeEmbed, youTubeEmbedHeight } from "@/lib/youtube";
 
 // Anchored preview modal component that positions itself above a clicked button
@@ -428,63 +424,18 @@ export default function HoloHubMenu({
           try { window.open(it.href!, '_blank', 'noopener,noreferrer'); } catch {}
           return;
         }
-        // Spotify: prefer embedded player
+        // Spotify: open the actual service page in a new tab.
         else if (idLower === 'sp' || hrefLower.includes('open.spotify.com')) {
-          try {
-            const embed = toSpotifyEmbed(it.href);
-            if (embed) {
-              setClickedButtonId(it.id); // Track which button was clicked
-              setInlineTitle(it.label || 'Spotify');
-              setInlineUrl(embed);
-              setInlineCompact(true);
-              try {
-                const natural = spotifyEmbedHeight(embed);
-                // Scale down slightly to reduce overall height without cropping
-                const scale = 0.9;
-                const bodyH = Math.max(120, Math.round(natural * scale));
-                setInlineHeightPx(Math.min(340, Math.max(170, bodyH + 48))); // include header
-                setInlineIframeHeightPx(natural); // unscaled iframe height (we scale via CSS)
-              } catch {
-                setInlineHeightPx(240);
-                setInlineIframeHeightPx(undefined);
-              }
-            } else {
-              window.open(it.href, '_blank', 'noopener,noreferrer');
-            }
-          } catch {
-            try { window.open(it.href, '_blank', 'noopener,noreferrer'); } catch {}
-          }
+          try { window.open(it.href, '_blank', 'noopener,noreferrer'); } catch {}
           return;
         }
-        // Apple Music: prefer embedded player (like Spotify)
+        // Apple Music: open the actual service page in a new tab.
         else if (
           idLower === 'am' ||
           hrefLower.includes('music.apple') ||
           hrefLower.includes('itunes.')
         ) {
-          try {
-            const embed = toAppleEmbed(it.href);
-            if (embed) {
-              setClickedButtonId(it.id);
-              setInlineTitle(it.label || 'Apple Music');
-              setInlineUrl(embed);
-              setInlineCompact(true);
-              try {
-                const natural = appleEmbedHeight(embed);
-                const scale = 0.9;
-                const bodyH = Math.max(160, Math.round(natural * scale));
-                setInlineHeightPx(Math.min(460, Math.max(210, bodyH + 60))); // include header
-                setInlineIframeHeightPx(natural);
-              } catch {
-                setInlineHeightPx(260);
-                setInlineIframeHeightPx(undefined);
-              }
-            } else {
-              window.open(it.href, '_blank', 'noopener,noreferrer');
-            }
-          } catch {
-            try { window.open(it.href, '_blank', 'noopener,noreferrer'); } catch {}
-          }
+          try { window.open(it.href, '_blank', 'noopener,noreferrer'); } catch {}
           return;
         }
         // Fallback: open in a new tab

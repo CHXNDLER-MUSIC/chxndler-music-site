@@ -315,7 +315,11 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         }}
         onKeyDown={onTriggerKeyDown}
         className="songs-trigger relative w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
-        style={{ height: inConsole ? 76 : 128, minHeight: inConsole ? 76 : 128 }}
+        style={{
+          height: inConsole ? 76 : 128,
+          minHeight: inConsole ? 76 : 128,
+          ...(inConsole ? { backgroundColor: 'rgba(5, 27, 32, 0.94)' } : {})
+        }}
       >
         {currentId && !isElementWarp && selectedSong?.icon && (
           <span className="absolute left-5 top-1/2 -translate-y-1/2 flex items-center justify-center" aria-hidden="true">
@@ -327,12 +331,16 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
               className="songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap"
               style={!currentId ? {
                 color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
                 // Tight, close white glow around the letters (no halo)
                 textShadow: '0 0 2px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.65)'
               } : { color: selectedElementColor }}
             >
               {(() => {
-                if (!currentId) return 'MUSIC';
+                if (!currentId) return <><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>MUSIC</span></>;
                 if (isElementWarp) return elementDisplayName;
                 // Real song titles first — the dropdown list only holds released songs, so look
                 // early-access/unreleased songs up in allItems. Slug-derived names (audio player /

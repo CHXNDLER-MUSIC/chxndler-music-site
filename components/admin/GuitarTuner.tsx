@@ -45,6 +45,8 @@ export default function GuitarTuner() {
   const frameRef = useRef<number | null>(null);
   const requestRef = useRef(0);
   const inTuneRef = useRef(false);
+  const smoothedPitchRef = useRef<number | null>(null);
+  const recentPitchesRef = useRef<number[]>([]);
 
   async function start() {
     const request = ++requestRef.current;
@@ -81,8 +83,16 @@ export default function GuitarTuner() {
         if (frame++ % 3 === 0) {
           analyser.getFloatTimeDomainData(samples);
           const detectedPitch = detectPitch(samples, context.sampleRate);
-          // Keep the last note on screen through the quiet gaps between plucks.
-          if (detectedPitch !== null) setPitch(detectedPitch);
+          // Keep the last note through quiet gaps and smooth noisy pitch changes.
+          if (detectedPitch !== null) {
+            recentPitchesRef.current = [...recentPitchesRef.current.slice(-4), detectedPitch];
+            const orderedPitches = [...recentPitchesRef.current].sort((a, b) => a - b);
+            const stablePitch = orderedPitches[Math.floor(orderedPitches.length / 2)];
+            const previous = smoothedPitchRef.current;
+            const smoothed = previous === null ? stablePitch : previous + (stablePitch - previous) * 0.06;
+            smoothedPitchRef.current = smoothed;
+            setPitch(smoothed);
+          }
         }
         frameRef.current = requestAnimationFrame(update);
       };
@@ -92,15 +102,30 @@ export default function GuitarTuner() {
     }
   }
 
+  function stop() {
+    requestRef.current++;
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    const context = contextRef.current;
+    contextRef.current = null;
+    if (context && context.state !== "closed") void context.close();
+    setActive(false);
+    setPitch(null);
+    smoothedPitchRef.current = null;
+    recentPitchesRef.current = [];
+    inTuneRef.current = false;
+  }
+
   useEffect(() => {
+    if (collapsed) {
+      stop();
+      return;
+    }
     void start();
-    return () => {
-      requestRef.current++;
-      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-      streamRef.current?.getTracks().forEach(track => track.stop());
-      void contextRef.current?.close();
-    };
-  }, []);
+    return stop;
+  }, [collapsed]);
 
   const midi = pitch ? Math.round(69 + 12 * Math.log2(pitch / 440)) : null;
   const note = midi === null ? null : NOTE_NAMES[((midi % 12) + 12) % 12];
@@ -147,7 +172,7 @@ export default function GuitarTuner() {
     {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
     {!collapsed && !error && <div className="mt-4 flex flex-col items-center gap-3 text-center">
       <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-xl border text-2xl font-black ${inTune ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-200" : "border-white/10 bg-black/20 text-white"}`}>{note ? <>{note}<sub className="ml-0.5 text-xs">{octave}</sub></> : <span className="text-white/30">—</span>}</div>
-      <div className="w-full max-w-sm">
+      <div className="w-full">
         <p className="text-xs font-semibold text-white/55">{cents === null ? (active ? "Listening…" : "") : `${cents > 0 ? "+" : ""}${cents} cents${inTune ? " · In tune" : ""}`}</p>
         <div className="mt-2 flex justify-between text-[.65rem] text-white/40"><span>♭</span><span>♯</span></div>
         <div className="relative h-2 rounded-full bg-white/10">

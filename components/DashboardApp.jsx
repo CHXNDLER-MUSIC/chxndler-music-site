@@ -1036,10 +1036,10 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     if (homeMode) return 'https://youtu.be/DkEeJbEYt_E';
     const slug = curTrack?.slug;
     if (!slug) return undefined;
-    // songs.sky_video_url controls the cockpit background (never the music video);
-    // the static map covers the moment before the songs table has loaded.
+    // songs.sky_video_url controls the cockpit background (never the music video).
+    // Tracks without a dedicated sky use the same space background as the home display.
     const row = hudSongs?.find(s => (s.id || '').toLowerCase() === String(slug).toLowerCase());
-    return row?.sky_video_url || youtubeSkyFor(slug) || undefined;
+    return row?.sky_video_url || youtubeSkyFor(slug) || 'https://youtu.be/DkEeJbEYt_E';
   }, [isIntro, elementWarpYoutubeUrl, homeMode, curTrack?.slug, hudSongs]);
 
   // Committed YouTube sky URL — deferred until the warp lightspeed overlay is
@@ -2611,8 +2611,9 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
         rgba(0,255,255, 0.1) 60px,
         transparent 80px)`
     };
-    return gradients[beamColor] || gradients.blue;
-  }, [beamColor]);
+    const effectiveBeamColor = joinAlienOpen ? 'pink' : beamColor;
+    return gradients[effectiveBeamColor] || gradients.blue;
+  }, [beamColor, joinAlienOpen]);
 
   // ── Live Debug Overlay ───────────────────────────────────────────────────
   const [liveDebug, setLiveDebug] = useState(null);

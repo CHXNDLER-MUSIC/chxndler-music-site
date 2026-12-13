@@ -229,6 +229,7 @@ const HUDPanel = React.memo(function HUDPanel({
   const [trackBarBottom, setTrackBarBottom] = useState(null);
   const [trackBarBounds, setTrackBarBounds] = useState(null);
   const [consoleDropdownTop, setConsoleDropdownTop] = useState(null);
+  const [consoleCoverTop, setConsoleCoverTop] = useState(null);
   const [responsiveHudBottom, setResponsiveHudBottom] = useState(100);
   const planetRef = useRef(null);
   const playerRef = useRef(null);
@@ -2396,12 +2397,24 @@ const HUDPanel = React.memo(function HUDPanel({
           setPlanetBottom(prev => Math.abs(prev - b) > 2 ? b : prev);
           const hudEl = hudContainerRef.current;
           if (inConsole && hudEl) {
-            const cover = coverRef.current?.querySelector('.cover-hologram-inline') || coverRef.current;
-            if (cover) {
-              const coverRect = cover.getBoundingClientRect();
+            const bar = trackBarRef.current;
+            const dropdown = dropdownRef.current;
+            if (bar && dropdown) {
+              const barRect = bar.getBoundingClientRect();
               const hudRect = hudEl.getBoundingClientRect();
-              const nextDropdownTop = Math.max(0, Math.round(coverRect.bottom - hudRect.top + 16));
+              const scaleY = hudEl.offsetHeight ? hudRect.height / hudEl.offsetHeight : 1;
+              const barTop = (barRect.top - hudRect.top) / (scaleY || 1);
+              const nextDropdownTop = Math.max(0, Math.round(barTop - dropdown.offsetHeight - 26));
               setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
+              const coverArt = coverRef.current?.querySelector('.cover-art-glow-inline');
+              if (coverArt) {
+                const artRect = coverArt.getBoundingClientRect();
+                const layoutRect = innerRef.current?.getBoundingClientRect();
+                const artHeight = artRect.height / (scaleY || 1);
+                const layoutTop = layoutRect ? (layoutRect.top - hudRect.top) / (scaleY || 1) : 0;
+                const nextCoverTop = Math.max(0, Math.round(nextDropdownTop - layoutTop - artHeight - 20));
+                setConsoleCoverTop(prev => prev == null || Math.abs(prev - nextCoverTop) > 1 ? nextCoverTop : prev);
+              }
             }
             const barHeight = 22;
             const sideInset = 12;
@@ -2446,7 +2459,7 @@ const HUDPanel = React.memo(function HUDPanel({
       try { ro.disconnect(); } catch {}; 
       window.removeEventListener('resize', measure); 
     };
-  }, [inConsole, responsiveHudBottom]);
+  }, [inConsole, responsiveHudBottom, trackBarBounds, trackBarBottom]);
 
   // Keep transport controls above the console track bar and service controls below it.
   useEffect(() => {
@@ -2811,11 +2824,11 @@ const HUDPanel = React.memo(function HUDPanel({
                   className={`absolute ${inConsole ? 'hud-track-bar-console' : ''}`}
                   title="Click or drag to seek"
                   style={{
-                    left: inConsole ? (trackBarBounds?.left ?? 0) : 4,
+                    left: inConsole ? (trackBarBounds ? trackBarBounds.left + 44 : 44) : 48,
                     // Stretch the bar wider by minimizing right padding (allow under cover art)
                     right: inConsole ? 'auto' : 4,
                     ...(inConsole ? {
-                      width: trackBarBounds?.width ?? 0,
+                      width: Math.max(0, (trackBarBounds?.width ?? 0) - 44),
                       top: trackBarBounds?.top ?? 0,
                       transform: 'none'
                     } : {}),
@@ -2888,11 +2901,33 @@ const HUDPanel = React.memo(function HUDPanel({
                     window.addEventListener('pointerup', onUp, { once: true });
                   }}
                   >
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); handlePlayPause(); }}
+                      onMouseEnter={() => { try { sfx.play('hover', 0.35); } catch {} }}
+                      className="hud-play-btn-enhanced"
+                      aria-label={audioManager.playing ? 'Pause' : 'Play'}
+                      title={audioManager.playing ? 'Pause' : 'Play'}
+                      style={{ position: 'absolute', left: -44, top: '50%', transform: 'translateY(-50%)', width: 36, height: 36, zIndex: 20, pointerEvents: 'auto' }}
+                      data-tour-id="music-power-button"
+                    >
+                      {audioManager.playing ? (
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                          <rect x="6" y="4" width="4" height="16" rx="1" />
+                          <rect x="14" y="4" width="4" height="16" rx="1" />
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                          <path d="M7 4v16l12-8z" />
+                        </svg>
+                      )}
+                    </button>
                     <div
                       style={{
                         position: 'absolute',
-                        top: 0,
-                        bottom: 0,
+                        top: -1,
+                        bottom: -1,
                         left: 0,
                         boxSizing: 'border-box',
                         width: `${pct}%`,
@@ -2919,14 +2954,14 @@ const HUDPanel = React.memo(function HUDPanel({
                           <div
                             style={{
                               position: 'absolute',
-                              top: 2,
-                              bottom: 2,
+                              top: -1,
+                              bottom: -1,
                               left: `${Math.min(playhead, hoverLeft)}%`,
                               // Subtract a tiny epsilon to prevent any AA spill beyond cursor
                               width: `${Math.max(0, Math.abs(hoverLeft - playhead) - 0.8)}%`,
                               borderRadius: 0,
-                              background: `${elementColor}55`,
-                              boxShadow: `inset 0 0 6px ${elementColor}88`,
+                              background: 'rgba(255,255,255,0.9)',
+                              boxShadow: '0 0 8px rgba(255,255,255,0.45)',
                               pointerEvents: 'none'
                             }}
                             aria-hidden
@@ -2935,8 +2970,8 @@ const HUDPanel = React.memo(function HUDPanel({
                           <div
                             style={{
                               position: 'absolute',
-                              top: 2,
-                              bottom: 2,
+                              top: -1,
+                              bottom: -1,
                               left: `${hoverLeft}%`,
                               width: 2,
                               transform: 'translateX(-50%)',
@@ -3137,9 +3172,9 @@ const HUDPanel = React.memo(function HUDPanel({
           <div ref={coverRef} className={`absolute hud-cover-pos ${inConsole ? 'hud-cover-pos-console' : ''}`} style={{
             // Center the cover in the blue display on the full-screen cockpit layout.
             ...(inConsole
-              ? { top: '9%', left: '50%', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
+              ? { top: consoleCoverTop ?? 'calc(9% + 40px)', '--console-cover-top': `${consoleCoverTop ?? 0}px`, left: '50%', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
               : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 54 : 46), right: 0 }),
-            width: inConsole ? 300 : 'auto',
+            width: inConsole ? 400 : 'auto',
             display: showPlanets ? 'none' : 'flex',
             flexDirection: 'column',
             alignItems: inConsole ? 'center' : 'flex-end',
@@ -3199,7 +3234,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       transform: 'translateY(12px)' // Nudge icon down
                     }}
                   >
-                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={300} />
+                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={400} />
                   </div>
                 );
               }
@@ -3219,7 +3254,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       transform: 'translateY(12px)' // Nudge icon down
                     }}
                   >
-                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={300} />
+                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={400} />
                   </div>
                 );
               }
@@ -3394,7 +3429,7 @@ const HUDPanel = React.memo(function HUDPanel({
             left: inConsole ? '50%' : 1,
             ...(inConsole
               ? { top: consoleDropdownTop ?? 'calc(9% + 195px)', right: 'auto', width: 'min(52vw, 520px)', transform: 'translateX(-50%)' }
-              : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 20 : 80), right: oneLinerRight + 4 }),
+              : { bottom: typeof trackBarBottom === 'number' ? trackBarBottom + 20 : (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 20 : 80), right: oneLinerRight + 4 }),
             maxWidth: 'none',
             display: showPlanets ? 'none' : undefined,
             zIndex: 99999,  // Highest z-index to ensure it's above everything
@@ -3486,10 +3521,9 @@ const HUDPanel = React.memo(function HUDPanel({
                         gap: 12,
                         position: 'absolute',
                         // Keep inside blue display; nudge slightly right
-                        left: inConsole ? '50%' : 6,
-                        // Nudge right edge in by 1px more
-                        right: inConsole ? 'auto' : 13,
-                        ...(inConsole ? { width: 'max-content', transform: 'translateX(-50%)', justifyContent: 'center' } : {}),
+                        left: inConsole ? 12 : 4,
+                        right: inConsole ? 12 : 4,
+                        justifyContent: 'center',
                         // Shift the transport and media controls slightly lower in the display.
                         ...(inConsole ? { top: 15, bottom: 'auto' } : { bottom: -45 }),
                         zIndex: 1200,
@@ -3500,25 +3534,6 @@ const HUDPanel = React.memo(function HUDPanel({
                         // Only child controls should receive pointer events; container itself should not
                         pointerEvents: 'none'
                       }}>
-                      <button
-                        onClick={handlePlayPause}
-                        className="hud-play-btn-enhanced"
-                        aria-label={audioManager.playing ? "Pause" : "Play"}
-                        onMouseEnter={() => { try { sfx.play('hover', 0.35); } catch {} }}
-                        style={{ position: 'relative', marginTop: 1, width: 36, height: 36, flexShrink: 0, pointerEvents: 'auto', order: 0 }}
-                        data-tour-id="music-power-button"
-                      >
-                        {audioManager.playing ? (
-                          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
-                            <rect x="6" y="4" width="4" height="16" rx="1"/>
-                            <rect x="14" y="4" width="4" height="16" rx="1"/>
-                          </svg>
-                        ) : (
-                          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M7 4v16l12-8z"/>
-                          </svg>
-                      )}
-                      </button>
                       {(isCenterPlanet || isElementPlanet) ? (
                         <div
                           className="lyrics-btn-unavailable-hud"

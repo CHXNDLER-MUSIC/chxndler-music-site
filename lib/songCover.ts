@@ -48,6 +48,9 @@ const COVER_OVERRIDES: Record<string, string> = {
 /** A song's cover art path: overrides, then the static song data, then
  * /covers/<TITLE>.webp with diacritics stripped (POKÉMON -> POKEMON). */
 export function songCoverPath(slug: string, title: string): string {
+  if (/^AM I PRETTY WHEN I CRY\s*\(ACOUSTIC\)\??$/i.test(title.trim())) {
+    return "/covers/AM I PRETTY WHEN I CRY_ (ACOUSTIC).webp";
+  }
   // The uploaded artwork is named VACATION.webp even though the catalog
   // release is titled "I'm On Vacation".
   if (/^(?:i['’]m\s+on\s+)?vacation$/i.test(title.trim())) return "/covers/VACATION.webp";
