@@ -2927,7 +2927,7 @@ button:hover > .heart-coin-glow,
 /* Keep the console cover centered in the blue display across compact and wide layouts. */
 .hud-panel-responsive .hud-cover-pos-console {
   position: absolute !important;
-  top: 2% !important;
+  top: calc(2% + 20px) !important;
   left: 50% !important;
   right: auto !important;
   bottom: auto !important;

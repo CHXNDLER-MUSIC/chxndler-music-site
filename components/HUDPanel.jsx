@@ -2829,7 +2829,7 @@ const HUDPanel = React.memo(function HUDPanel({
                     borderRadius: 9999,
                     background: 'rgba(20,20,25,0.9)',
                     border: '1px solid rgba(25,227,255,0.6)',
-                    boxShadow: `0 0 8px rgba(25,227,255,0.5), 0 0 16px rgba(25,227,255,0.35), inset 0 0 4px rgba(25,227,255,0.25)`,
+                    boxShadow: `0 0 8px rgba(25,227,255,0.5), 0 0 16px rgba(25,227,255,0.35), inset 0 0 10px ${elementColor}66, inset 0 0 22px ${elementColor}33`,
                     overflow: 'visible',
                     cursor: 'pointer',
                     touchAction: 'none',
@@ -2890,14 +2890,17 @@ const HUDPanel = React.memo(function HUDPanel({
                   >
                     <div
                       style={{
-                        height: '100%',
+                        position: 'absolute',
+                        top: 0,
+                        bottom: 0,
+                        left: 0,
+                        boxSizing: 'border-box',
                         width: `${pct}%`,
                         borderRadius: pct >= 100 ? '9999px' : '9999px 0 0 9999px',
-                        background: `linear-gradient(90deg, ${elementColor}AA 0%, ${elementColor}DD 50%, ${elementColor}AA 100%)`,
-                    // Use inset glow on hover so it stays within the bar
-                    boxShadow: `${trackHoverPct != null ? `inset 0 0 10px ${elementColor}AA, inset 0 0 18px ${elementColor}88` : 'none'}`,
-                    filter: trackHoverPct != null ? 'brightness(1.15) saturate(1.08)' : 'none',
-                    transition: 'box-shadow 120ms ease, filter 120ms ease'
+                        background: elementColor,
+                        boxShadow: `inset 0 0 10px rgba(255,255,255,0.35), inset 0 0 22px ${elementColor}AA`,
+                        filter: trackHoverPct != null ? 'brightness(1.12)' : 'none',
+                        transition: 'box-shadow 120ms ease, filter 120ms ease'
                   }}
                 />
                     {(() => {
@@ -2921,8 +2924,8 @@ const HUDPanel = React.memo(function HUDPanel({
                               left: `${Math.min(playhead, hoverLeft)}%`,
                               // Subtract a tiny epsilon to prevent any AA spill beyond cursor
                               width: `${Math.max(0, Math.abs(hoverLeft - playhead) - 0.8)}%`,
-                              borderRadius: 9999,
-                              background: `linear-gradient(90deg, ${elementColor}AA 0%, ${elementColor}44 70%, transparent 100%)`,
+                              borderRadius: 0,
+                              background: `${elementColor}55`,
                               boxShadow: `inset 0 0 6px ${elementColor}88`,
                               pointerEvents: 'none'
                             }}
@@ -2971,22 +2974,6 @@ const HUDPanel = React.memo(function HUDPanel({
                     })()}
                     {trackHoverPct != null && trackScrubPct == null ? (
                       <>
-                        {/* Hover glow (clipped inside bar height) */}
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: 2,
-                            bottom: 2,
-                            left: `${pct}%`,
-                            transform: 'translateX(-50%)',
-                            width: 56,
-                            borderRadius: 9999,
-                            pointerEvents: 'none',
-                            background: `linear-gradient(90deg, transparent 0%, ${elementColor}66 50%, transparent 100%)`,
-                            boxShadow: `inset 0 0 10px ${elementColor}66`
-                          }}
-                          aria-hidden
-                        />
                         {/* Hover time preview (below cursor) */}
                         {liveDur > 0 ? (
                           <div
