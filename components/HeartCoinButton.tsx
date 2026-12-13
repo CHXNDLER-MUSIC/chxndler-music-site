@@ -3398,7 +3398,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             style={{
                               filter: isQuestCompleted(quest)
                                 ? 'grayscale(0.6) brightness(0.5)'
-                                : 'drop-shadow(0 0 8px yellow) drop-shadow(0 0 16px yellow)',
+                                : 'drop-shadow(0 0 4px rgba(255,255,0,0.55))',
                               opacity: isQuestCompleted(quest) ? 0.5 : 1,
                               transition: 'filter 0.3s ease, opacity 0.3s ease'
                             }}
@@ -3420,7 +3420,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 src="/elements/elementals.webp"
                                 alt=""
                                 className="w-8 h-8"
-                                style={{ filter: 'drop-shadow(0 0 8px cyan) drop-shadow(0 0 16px cyan)' }}
+                                style={{ filter: 'drop-shadow(0 0 4px rgba(0,255,255,0.45))' }}
                               />
                               Element of the Day
                             </>
@@ -3431,9 +3431,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                   <div
                                     className="absolute inset-0 rounded-full animate-pulse"
                                     style={{
-                                      background: 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(255,255,255,0.6) 40%, transparent 70%)',
-                                      transform: 'scale(1.6)',
-                                      filter: 'blur(4px)'
+                                      background: 'radial-gradient(circle, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.14) 40%, transparent 70%)',
+                                      transform: 'scale(1.25)',
+                                      filter: 'blur(2px)'
                                     }}
                                   />
                                   <img
@@ -3467,9 +3467,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 <div
                                   className="absolute inset-0 rounded-full animate-pulse"
                                   style={{
-                                    background: 'radial-gradient(circle, rgba(255,255,0,1) 0%, rgba(255,255,0,0.6) 40%, transparent 70%)',
-                                    transform: 'scale(1.6)',
-                                    filter: 'blur(4px)'
+                                    background: 'radial-gradient(circle, rgba(255,255,0,0.35) 0%, rgba(255,255,0,0.14) 40%, transparent 70%)',
+                                    transform: 'scale(1.25)',
+                                    filter: 'blur(2px)'
                                   }}
                                 />
                                 <img
@@ -3604,9 +3604,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 <div
                                   className="absolute inset-0 rounded-full animate-pulse"
                                   style={{
-                                    background: 'radial-gradient(circle, rgba(255,215,0,0.6) 0%, rgba(255,215,0,0.3) 40%, transparent 70%)',
-                                    transform: 'scale(1.8)',
-                                    filter: 'blur(8px)'
+                                    background: 'radial-gradient(circle, rgba(255,215,0,0.3) 0%, rgba(255,215,0,0.12) 40%, transparent 70%)',
+                                    transform: 'scale(1.3)',
+                                    filter: 'blur(3px)'
                                   }}
                                 />
                               )}
@@ -3821,9 +3821,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     <div
                                       className="absolute inset-0 rounded-full animate-pulse"
                                       style={{
-                                        background: 'radial-gradient(circle, rgba(255,0,255,1) 0%, rgba(255,0,255,0.6) 40%, transparent 70%)',
-                                        transform: 'scale(1.6)',
-                                        filter: 'blur(4px)'
+                                        background: 'radial-gradient(circle, rgba(255,0,255,0.35) 0%, rgba(255,0,255,0.14) 40%, transparent 70%)',
+                                        transform: 'scale(1.25)',
+                                        filter: 'blur(2px)'
                                       }}
                                     />
                                     <img src="/elements/antennas.webp" alt="" className="w-10 h-10 relative" />
@@ -3836,9 +3836,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     <div
                                       className="absolute inset-0 rounded-full animate-pulse"
                                       style={{
-                                        background: 'radial-gradient(circle, rgba(78,205,196,1) 0%, rgba(78,205,196,0.6) 40%, transparent 70%)',
-                                        transform: 'scale(1.6)',
-                                        filter: 'blur(4px)'
+                                        background: 'radial-gradient(circle, rgba(78,205,196,0.35) 0%, rgba(78,205,196,0.14) 40%, transparent 70%)',
+                                        transform: 'scale(1.25)',
+                                        filter: 'blur(2px)'
                                       }}
                                     />
                                     <img src="/elements/merch.webp" alt="" className="w-10 h-10 relative" />
@@ -3851,9 +3851,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     <div
                                       className="absolute inset-0 rounded-full animate-pulse"
                                       style={{
-                                        background: 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(255,255,255,0.6) 40%, transparent 70%)',
-                                        transform: 'scale(1.6)',
-                                        filter: 'blur(4px)'
+                                        background: 'radial-gradient(circle, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.14) 40%, transparent 70%)',
+                                        transform: 'scale(1.25)',
+                                        filter: 'blur(2px)'
                                       }}
                                     />
                                     <img

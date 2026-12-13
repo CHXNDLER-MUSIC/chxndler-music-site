@@ -49,6 +49,13 @@ interface SoulStarJournalProps {
   onClose: () => void;
   openWelcomeHome?: () => void;
   onJournalCompleted?: () => void;
+  prompt?: {
+    id?: string;
+    prompt_date: string;
+    element: string;
+    intention: string;
+    reflection: string;
+  } | null;
 }
 
 interface Profile {
@@ -107,11 +114,18 @@ const ELEMENT_EMOJIS = {
   darkness: "/elements/darkness.webp",
 };
 
-export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJournalCompleted }: SoulStarJournalProps) {
+export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJournalCompleted, prompt }: SoulStarJournalProps) {
   const { saveJournalEntry, journalEntries, profile, user, getDailyPrompts, deleteJournalEntry, updateJournalEntry, refreshProfile, loadJournalEntries } = useProfile();
   const { hasPendingReflection, markReflectionComplete } = useDailyReflectionStatus();
   const [showHistory, setShowHistory] = useState(false);
-  const [dailyPrompt, setDailyPrompt] = useState<DailyPrompt | null>(null);
+  const promptFallback = useMemo<DailyPrompt | null>(() => prompt ? {
+    id: prompt.id || '',
+    prompt_date: prompt.prompt_date,
+    element: prompt.element,
+    intention: { id: '', text: prompt.intention || '', element: prompt.element, prompt_type: 'intention' },
+    entry_text: { id: '', text: prompt.reflection || '', element: prompt.element, prompt_type: 'reflection' },
+  } : null, [prompt?.id, prompt?.prompt_date, prompt?.element, prompt?.intention, prompt?.reflection]);
+  const [dailyPrompt, setDailyPrompt] = useState<DailyPrompt | null>(promptFallback);
   const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
   const [editingEntry, setEditingEntry] = useState<string | null>(null);
   const [editResponse, setEditResponse] = useState<string>("");
@@ -201,6 +215,10 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
 
   // Load daily prompt when opened
   useEffect(() => {
+    if (promptFallback) setDailyPrompt(current => current || promptFallback);
+  }, [prompt?.id, prompt?.prompt_date, prompt?.element, prompt?.intention, prompt?.reflection]);
+
+  useEffect(() => {
     if (isOpen) {
       loadDailyPrompt();
       setShowLoginPrompt(false);
@@ -208,7 +226,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
       // Load starred entries for the private tab
       loadStarredEntries();
     }
-  }, [isOpen]);
+  }, [isOpen, promptFallback]);
 
   // Load existing entry on mount
   useEffect(() => {
@@ -247,9 +265,10 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
         throw new Error('Daily prompt contains placeholder data. Please refresh the page and try again.');
       }
       
-      setDailyPrompt(prompt);
+      setDailyPrompt(prompt || promptFallback);
     } catch (error) {
       console.error('Failed to load daily prompt:', error);
+      if (promptFallback) setDailyPrompt(promptFallback);
       
       let errorMessage = "Unable to load today's soul prompt from database. Please contact support.";
       

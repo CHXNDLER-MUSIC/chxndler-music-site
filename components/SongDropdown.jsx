@@ -338,9 +338,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
       try { sfx.play('join', 0.75); } catch {}; try { const a = clickRef.current; if (a) { a.currentTime = 0; a.volume = 0.75; a.play().catch(()=>{}); } } catch {}; setOpen((v) => { const nv = !v; try { setTimeout(() => playerStore.getState().setHover(nv ? (displayItems[highlight]?.id || null) : null), 0); } catch {}; return nv; }); 
         }}
         onKeyDown={onTriggerKeyDown}
-        className="songs-trigger w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
+        className="songs-trigger relative w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
         style={{ height: 128, minHeight: 128 }}
       >
+        {currentId && !isElementWarp && selectedSong?.icon && (
+          <span className="absolute left-5 top-1/2 -translate-y-1/2 flex items-center justify-center" aria-hidden="true">
+            <ElementIcon name={selectedSong.icon} />
+          </span>
+        )}
         <span className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 text-center">
             <span
               className="songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap"

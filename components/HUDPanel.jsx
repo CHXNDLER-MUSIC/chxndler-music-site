@@ -2463,17 +2463,18 @@ const HUDPanel = React.memo(function HUDPanel({
         controls.style.setProperty('height', '0', 'important');
         controls.style.setProperty('transform', 'none', 'important');
 
-        const transportTop = Math.max(0, barTop - 82);
+        // The play button is 64px tall; keep an 8px gap above the measured track bar.
+        const transportTop = barTop - 72;
         const servicesTop = barBottom + 12;
         const controlsToPlace = [
           ['[aria-label="Previous track"]', 'calc(50% - 58px)', transportTop + 14],
           ['[data-tour-id="music-power-button"]', '50%', transportTop, 64],
           ['[aria-label="Next track"]', 'calc(50% + 58px)', transportTop + 14],
-          ['[data-id="lyrics"]', '20%', servicesTop],
-          ['[data-id="yt"], .youtube-btn-unavailable-hud', '35%', servicesTop],
-          ['[data-id="am"], .apple-btn-unavailable-hud', '50%', servicesTop],
-          ['[data-id="sp"], .spotify-btn-unavailable-hud', '65%', servicesTop],
-          ['[data-button-id="volume-control"]', '80%', servicesTop],
+          ['[data-id="lyrics"]', '20%', servicesTop, 40],
+          ['[data-id="yt"], .youtube-btn-unavailable-hud', '35%', servicesTop, 40],
+          ['[data-id="am"], .apple-btn-unavailable-hud', '50%', servicesTop, 40],
+          ['[data-id="sp"], .spotify-btn-unavailable-hud', '65%', servicesTop, 40],
+          ['[data-button-id="volume-control"]', '80%', servicesTop, 40],
         ];
         for (const [selector, left, top, size] of controlsToPlace) {
           const button = controls.querySelector(selector);
@@ -2484,9 +2485,15 @@ const HUDPanel = React.memo(function HUDPanel({
           button.style.setProperty('left', left, 'important');
           button.style.setProperty('top', `${top}px`, 'important');
           button.style.setProperty('transform', 'translateX(-50%)', 'important');
+          button.style.setProperty('translate', '0 0', 'important');
           if (size) {
             button.style.setProperty('width', `${size}px`, 'important');
             button.style.setProperty('height', `${size}px`, 'important');
+            button.style.setProperty('min-width', `${size}px`, 'important');
+            button.style.setProperty('min-height', `${size}px`, 'important');
+            button.style.setProperty('max-width', `${size}px`, 'important');
+            button.style.setProperty('max-height', `${size}px`, 'important');
+            button.style.setProperty('box-sizing', 'border-box', 'important');
           }
         }
       });
@@ -3194,7 +3201,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       transform: 'translateY(12px)' // Nudge icon down
                     }}
                   >
-                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={185} />
+                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={300} />
                   </div>
                 );
               }
@@ -3214,7 +3221,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       transform: 'translateY(12px)' // Nudge icon down
                     }}
                   >
-                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={185} />
+                    <CoverHologram key={trackingSong} src={src} title={title} slug={trackingSong} inline={true} size={300} />
                   </div>
                 );
               }
@@ -3562,8 +3569,8 @@ const HUDPanel = React.memo(function HUDPanel({
                           data-song={isHome ? 'CHXNDLER' : (currentSong?.title || '')}
                           aria-haspopup="dialog"
                           aria-expanded={showLyricsPopover}
-                          onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'scale(1.2)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = ''; }}
+                          onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.08'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -3625,8 +3632,8 @@ const HUDPanel = React.memo(function HUDPanel({
                           data-song={currentSong?.title || ''}
                           data-slug={currentSong?.id || ''}
                           data-id="am"
-                          onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(252,84,175,0.9)) drop-shadow(0 0 18px rgba(252,84,175,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'scale(1.2)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = ''; }}
+                          onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(252,84,175,0.9)) drop-shadow(0 0 18px rgba(252,84,175,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.08'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -3697,8 +3704,8 @@ const HUDPanel = React.memo(function HUDPanel({
                               window.open(spotifyUrl, '_blank', 'noopener,noreferrer');
                             }
                           }}
-                          onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(29,185,84,0.9)) drop-shadow(0 0 18px rgba(29,185,84,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'scale(1.2)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = ''; }}
+                          onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(29,185,84,0.9)) drop-shadow(0 0 18px rgba(29,185,84,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.08'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
                         >
                           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                             <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.42 1.56-.299.421-1.02.599-1.559.3z"/>
@@ -3775,8 +3782,8 @@ const HUDPanel = React.memo(function HUDPanel({
                               try { window.open(youtubeUrl, '_blank', 'noopener,noreferrer'); } catch {}
                             }
                           }}
-                          onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,0,0,0.9)) drop-shadow(0 0 18px rgba(255,0,0,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'scale(1.2)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = ''; }}
+                          onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,0,0,0.9)) drop-shadow(0 0 18px rgba(255,0,0,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.08'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
                         >
                           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                             <path d="M10 8l6 4-6 4z" />
@@ -3788,8 +3795,8 @@ const HUDPanel = React.memo(function HUDPanel({
                         data-button-id="volume-control"
                         className="hud-volume-btn"
                         style={{ marginTop: 1, width: 32, height: 32, flexShrink: 0, pointerEvents: 'auto', touchAction: 'manipulation', order: 99, position: 'relative', zIndex: 3000, transition: 'filter 180ms ease, transform 180ms ease' }}
-                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.transform = 'scale(1.08)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.transform = ''; }}
+                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.08'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
                         onTouchStart={(e) => {
                           // Prevent touch events from propagating to underlying elements
                           e.stopPropagation();

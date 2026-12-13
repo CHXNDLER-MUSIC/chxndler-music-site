@@ -13,6 +13,7 @@ import { CARD_ASPECT_RATIO } from "@/lib/cardStyle";
 import { useAudio } from "@/app/providers/AudioProvider";
 import { getCardImageUrl, SUPABASE_CARDS_BASE_URL, encodeSupabasePath } from "@/lib/supabaseCardUrl";
 import { useAuth } from "@/app/providers/AuthProvider";
+import { songCoverPath } from "@/lib/songCover";
 
 // Helper function to determine element from title/slug
 const getTrackElement = (title: string, slug?: string): Element => {
@@ -544,6 +545,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
   // Fallback to a title-based card filename (files are stored as WEBP with title casing)
   const computedCardSrc = localCardFromCover || getCardImageUrl(title);
   const explicitCardSrc = CARD_URLS[effectiveSlug];
+  const localCoverFallbackSrc = songCoverPath(effectiveSlug, title);
 
   // Open card when dispatched from HeartverseCardModal (only for the chxndler_home instance)
   useEffect(() => {
@@ -716,6 +718,12 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
           width={size}
           height={size}
           className="cover-hologram-image rounded-2xl object-cover select-none w-full h-auto transition-all duration-150"
+          onError={(event) => {
+            const image = event.currentTarget;
+            if (image.dataset.coverFallback) return;
+            image.dataset.coverFallback = '1';
+            image.src = localCoverFallbackSrc || '/covers/CHXNDLER.webp';
+          }}
           // Mirror attributes onto the image for robust targeting
           data-song={title}
           data-slug={(slug && slug.toLowerCase()) || title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')}

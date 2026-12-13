@@ -2067,6 +2067,10 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
 
   // Handle opening journal: opens journal view in Soul Sky popover
   const handleOpenJournal = React.useCallback(() => {
+    // SoulStarJournal is rendered inside HUDPanel, so reveal its portal host
+    // before asking the panel to open the modal.
+    setBeamEnabled(true);
+    setShowHUD(true);
     setShouldOpenJournal(true);
   }, []);
 
