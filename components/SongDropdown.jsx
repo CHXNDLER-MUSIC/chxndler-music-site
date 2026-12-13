@@ -163,8 +163,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
 
   // Filtered/visible list based on selected element
   const displayItems = useMemo(() => {
-    if (!activeElement) return items;
-    return items.filter((i) => {
+    const visibleVersions = items.filter(item => {
+      const title = String(item.title || item.slug || item.id || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+      const match = title.match(/^(.+?)\s+\((?:acoustic|remix)\)$/);
+      if (!match) return true;
+      return !items.some(candidate => String(candidate.title || candidate.slug || candidate.id || '').trim().toLowerCase().replace(/[_-]+/g, ' ') === match[1]);
+    });
+    if (!activeElement) return visibleVersions;
+    return visibleVersions.filter((i) => {
       const itemIcon = String(i.icon || '').toLowerCase();
       return itemIcon === activeElement;
     });
@@ -314,8 +320,9 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         onKeyDown={onTriggerKeyDown}
         className="songs-trigger relative w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
         style={{
-          height: inConsole ? (currentOceanGirl ? 100 : 76) : 128,
-          minHeight: inConsole ? (currentOceanGirl ? 100 : 76) : 128,
+          '--console-song-trigger-height': `${inConsole ? (currentOceanGirl ? 100 : 90) : 128}px`,
+          height: inConsole ? (currentOceanGirl ? 100 : 90) : 128,
+          minHeight: inConsole ? (currentOceanGirl ? 100 : 90) : 128,
           ...(inConsole ? { backgroundColor: 'rgba(38, 88, 102, 0.92)' } : {})
         }}
       >
@@ -803,10 +810,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
             // Ensure a stable, non-empty, unique key for each row.
             // Prefer slug/id, then title, then a deterministic index-based fallback.
             const rowKey = (s && (s.id || s.slug || s.title)) ? String(s.id || s.slug || s.title) : `item-${i}`;
-            const rowSongTitle = String(s.title || s.slug || s.id || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
-            const rowVersionFamily = ['ocean girl', 'always on my mind', 'alone'].find(base =>
-              rowSongTitle === base || rowSongTitle.startsWith(`${base} (`)
-            );
+            const rowSongTitle = String(s.title || s.slug || s.id || '').trim();
+            const rowVersionFamily = (() => {
+              const baseTitle = rowSongTitle.replace(/\s+\((?:acoustic|remix)\)$/i, '').trim();
+              const hasAcoustic = allItems.some(item => String(item.title || '').trim().toLowerCase() === `${baseTitle} (acoustic)`.toLowerCase());
+              const hasRemix = allItems.some(item => String(item.title || '').trim().toLowerCase() === `${baseTitle} (remix)`.toLowerCase());
+              return hasAcoustic || hasRemix ? baseTitle.toLowerCase() : null;
+            })();
+            const showRemixVersion = rowVersionFamily && allItems.some(item => String(item.title || '').trim().toLowerCase() === `${rowVersionFamily} (remix)`);
             const rowVersionSong = mode => {
               if (!rowVersionFamily) return null;
               const title = mode === 'electric' ? rowVersionFamily : `${rowVersionFamily} (${mode})`;
@@ -931,7 +942,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     filter: isActive ? 'brightness(1.25)' : undefined,
                   }}>{s.title}</span>
                   {rowVersionFamily && <span role="group" aria-label={`${s.title} version`} className="mt-1 flex flex-wrap gap-1">
-                    {['electric', 'acoustic', 'remix'].map(mode => {
+                    {['electric', 'acoustic', ...(showRemixVersion ? ['remix'] : [])].map(mode => {
                       const target = rowVersionSong(mode);
                       const unavailableRemix = rowVersionFamily === 'always on my mind' && mode === 'remix';
                       const isVersionActive = target && normalizeSlug(target.id) === currentRowSongId;
@@ -949,8 +960,8 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                           onChange?.(target.id);
                           try { setTimeout(() => playerStore.getState().setHover(null), 0); } catch {}
                         }}
-                        className="rounded-full border px-2 py-0.5 text-[9px] font-extrabold tracking-wide transition disabled:cursor-not-allowed disabled:opacity-40"
-                        style={{ color: isVersionActive ? '#06151c' : versionColor, borderColor: `rgba(${versionRgb},${isVersionActive ? '.95' : '.55'})`, background: isVersionActive ? versionColor : 'rgba(5,20,30,.42)', boxShadow: isVersionActive ? `0 0 10px rgba(${versionRgb},.65)` : 'none' }}
+                        className="rounded-full border px-2 py-0.5 text-[9px] font-extrabold tracking-wide transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40"
+                        style={{ color: versionColor, borderColor: `rgba(${versionRgb},.55)`, background: 'rgba(5,20,30,.42)', boxShadow: 'none' }}
                       >{mode.toUpperCase()}</button>;
                     })}
                   </span>}

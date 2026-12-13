@@ -3467,7 +3467,7 @@ const HUDPanel = React.memo(function HUDPanel({
                   }
                 }}
               />
-              {inConsole && String(selectedVersionSong?.title || '').replace(/\s*\((?:ACOUSTIC|REMIX)\)$/i, '').trim().toLowerCase() !== 'ocean girl' && <div
+              {inConsole && selectedVersionSong && String(selectedVersionSong.title || '').replace(/\s*\((?:ACOUSTIC|REMIX)\)$/i, '').trim().toLowerCase() !== 'ocean girl' && <div
                 role="group"
                 aria-label="Song version"
                 className="flex w-full items-center justify-center gap-3"

@@ -1084,8 +1084,8 @@ img[src$="/elements/music.webp"] {
   }
 
   .hud-song-dropdown-pos-console .songs-trigger {
-    height: 76px !important;
-    min-height: 76px !important;
+    height: var(--console-song-trigger-height, 90px) !important;
+    min-height: var(--console-song-trigger-height, 90px) !important;
   }
 
   .hud-player-console {
@@ -2819,8 +2819,8 @@ button:hover > .heart-coin-glow,
     width: 100% !important;
     min-width: 0 !important;
     justify-content: flex-start !important;
-    height: 72px !important;
-    min-height: 72px !important;
+    height: var(--console-song-trigger-height, 90px) !important;
+    min-height: var(--console-song-trigger-height, 90px) !important;
   }
 
   .hud-console-layout .songs-label {

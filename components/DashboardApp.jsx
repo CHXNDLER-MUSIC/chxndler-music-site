@@ -3490,7 +3490,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
             right: 0,
             bottom: 0,
             // Keep visible once mounted; initial mount is deferred to avoid taking LCP
-            opacity: userClickedStart ? 1 : 0.3,
+            opacity: userClickedStart ? 1 : 0.68,
             transition: 'opacity 400ms ease-in-out',
             // Dynamically anchor PNG under the blue button when available; otherwise fallback to CSS
             backgroundPosition: beamBaseBgPos || undefined
