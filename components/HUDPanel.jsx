@@ -2393,27 +2393,15 @@ const HUDPanel = React.memo(function HUDPanel({
           const b = Math.max(0, ir.bottom - pr.top + gap);
           // Only update if there's a significant change to prevent micro-adjustments
           setPlanetBottom(prev => Math.abs(prev - b) > 2 ? b : prev);
-          // Keep the console progress bar directly below and as wide as the dropdown.
           const hudEl = hudContainerRef.current;
-          const dropdownEl = dropdownRef.current;
-          if (inConsole && hudEl && dropdownEl) {
-            const hr = hudEl.getBoundingClientRect();
-            const dr = dropdownEl.getBoundingClientRect();
-            const barEl = trackBarRef.current;
-            const br = barEl?.getBoundingClientRect();
-            const scaleX = hudEl.offsetWidth ? hr.width / hudEl.offsetWidth : 1;
-            const scaleY = hudEl.offsetHeight ? hr.height / hudEl.offsetHeight : 1;
-            const desiredTop = dr.bottom + 4;
+          if (inConsole && hudEl) {
+            const barHeight = 28;
+            const sideInset = 12;
+            const bottomInset = 20;
             const nextBounds = {
-              left: barEl && br
-                ? (parseFloat(barEl.style.left) || 0) + (dr.left - br.left) / (scaleX || 1)
-                : dr.left - hr.left,
-              top: barEl && br
-                ? (parseFloat(barEl.style.top) || 0) + (desiredTop - br.top) / (scaleY || 1)
-                : desiredTop - hr.top,
-              width: barEl && br
-                ? (parseFloat(barEl.style.width) || 0) + (dr.width - br.width) / (scaleX || 1)
-                : dr.width,
+              left: sideInset,
+              top: Math.max(0, hudEl.clientHeight - bottomInset - barHeight),
+              width: Math.max(0, hudEl.clientWidth - sideInset * 2),
             };
             setTrackBarBounds(prev => (
               prev && Math.abs(prev.left - nextBounds.left) < 1 &&
@@ -2423,11 +2411,11 @@ const HUDPanel = React.memo(function HUDPanel({
           } else if (!inConsole && hudEl && controlsRef.current) {
             const hr = hudEl.getBoundingClientRect();
             const cr = controlsRef.current.getBoundingClientRect();
-            // Keep the progress bar above the transport row.
-            const TB_GAP = 8; // px gap between track bar bottom and controls top
+            // Place the progress bar immediately below the transport row.
+            const TB_GAP = 8; // px gap between controls bottom and track bar top
             const BAR_HEIGHT = 16; // matches style height of the bar
-            // Position the bar immediately above the controls container.
-            const bottomPx = Math.round(hr.bottom - cr.top + TB_GAP);
+            // Position the bar directly below the controls container.
+            const bottomPx = Math.round(hr.bottom - cr.bottom + TB_GAP + BAR_HEIGHT);
             setTrackBarBottom(prev => (prev == null || Math.abs(prev - bottomPx) > 1) ? bottomPx : prev);
           }
         } catch {}
@@ -2481,7 +2469,7 @@ const HUDPanel = React.memo(function HUDPanel({
           boxShadow: 'none',
           willChange: 'opacity, transform',
           contain: 'layout',
-          overflow: 'visible',
+          overflow: inConsole ? 'hidden' : 'visible',
           height: '100%'
         }}>
           {/* Blue background overlay removed */}
@@ -2748,7 +2736,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
-                    height: 16,
+                    height: inConsole ? 28 : 16,
                     opacity: inConsole && !trackBarBounds ? 0 : 1,
                     borderRadius: 9999,
                     background: 'rgba(20,20,25,0.9)',
@@ -2816,6 +2804,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       style={{
                         height: '100%',
                         width: `${pct}%`,
+                        borderRadius: pct >= 100 ? '9999px' : '9999px 0 0 9999px',
                         background: `linear-gradient(90deg, ${elementColor}AA 0%, ${elementColor}DD 50%, ${elementColor}AA 100%)`,
                     // Use inset glow on hover so it stays within the bar
                     boxShadow: `${trackHoverPct != null ? `inset 0 0 10px ${elementColor}AA, inset 0 0 18px ${elementColor}88` : 'none'}`,
@@ -3088,7 +3077,7 @@ const HUDPanel = React.memo(function HUDPanel({
             willChange: 'auto',
             // Keep layout containment without clipping painted children
             contain: 'layout',
-            // Allow the brand button to render outside its normal box (no cutoffs)
+            // The HUD panel itself clips content to its blue display frame.
             overflow: 'visible',
             WebkitTransform: inConsole ? 'translateX(-50%) translateZ(0)' : 'translateZ(0)',
             transform: inConsole ? 'translateX(-50%) translateZ(0)' : 'translateZ(0)',
@@ -3560,7 +3549,7 @@ const HUDPanel = React.memo(function HUDPanel({
                           rel="noopener noreferrer"
                           data-button-id="apple-music"
                           className="apple-btn-waveform-hud"
-                          style={{ marginTop: 1, width: 32, height: 32, flexShrink: 0, pointerEvents: 'auto', transition: 'filter 180ms ease, transform 180ms ease' }}
+                          style={{ marginTop: 1, width: 32, height: 32, flexShrink: 0, pointerEvents: 'auto', order: 3, transition: 'filter 180ms ease, transform 180ms ease' }}
                           title={isAppleProfile ? "Open CHXNDLER on Apple Music" : "Open on Apple Music"}
                           aria-label={isAppleProfile ? "Open CHXNDLER on Apple Music" : `Open ${currentSong?.title || 'current track'} on Apple Music`}
                           data-song={currentSong?.title || ''}
@@ -3614,7 +3603,7 @@ const HUDPanel = React.memo(function HUDPanel({
                           rel="noopener noreferrer"
                           data-button-id="spotify"
                           className="spotify-btn-waveform-hud"
-                          style={{ marginTop: 1, width: 32, height: 32, flexShrink: 0, pointerEvents: 'auto', order: 3, transition: 'filter 180ms ease, transform 180ms ease' }}
+                          style={{ marginTop: 1, width: 32, height: 32, flexShrink: 0, pointerEvents: 'auto', order: 4, transition: 'filter 180ms ease, transform 180ms ease' }}
                           title={isSpotifyProfile ? "Open CHXNDLER on Spotify" : "Open on Spotify"}
                           aria-label={isSpotifyProfile ? "Open CHXNDLER on Spotify" : `Open ${currentSong?.title || 'current track'} on Spotify`}
                           data-song={currentSong?.title || ''}
@@ -3661,7 +3650,7 @@ const HUDPanel = React.memo(function HUDPanel({
                           rel="noopener noreferrer"
                           data-button-id="youtube"
                           className="youtube-btn-waveform-hud"
-                          style={{ marginTop: 1, width: 32, height: 32, flexShrink: 0, pointerEvents: 'auto', order: 5, position: 'relative', zIndex: 1000, transition: 'filter 180ms ease, transform 180ms ease' }}
+                          style={{ marginTop: 1, width: 32, height: 32, flexShrink: 0, pointerEvents: 'auto', order: 2, position: 'relative', zIndex: 1000, transition: 'filter 180ms ease, transform 180ms ease' }}
                           title={isYouTubeProfile ? "Open CHXNDLER on YouTube" : `Open ${currentSong?.title || 'current track'} on YouTube`}
                           aria-label={isYouTubeProfile ? "Open CHXNDLER on YouTube" : `Open ${currentSong?.title || 'current track'} on YouTube`}
                           data-song={currentSong?.title || ''}

@@ -235,7 +235,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   // Fixed size for START variant so it does not adjust on small screens
   const startFixedSizePx = 140;
   // Fixed vertical offset for START relative to buttons baseline so it doesn't drift by screen size
-  const startBottomOffsetPx = 145; // place START below the baseline consistently
+  const startBottomOffsetPx = 155; // Nudge START slightly lower than its previous position
   // Make wheel responsive with better minimum size scaling for small screens
   // Increase scale on narrower viewports so the wheel doesn't shrink as much
   const scaleFactor = (() => {
@@ -262,7 +262,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   const powerSizePx: number = typeof powerCfgGlobal.sizePx === 'number' ? powerCfgGlobal.sizePx : 72;
   // Fixed button positions to prevent movement on mobile
   const buttonOffsetPx = 100; // Fixed horizontal offset
-  const buttonsBottomPercent = 31; // Fixed vertical position
+  const buttonsBottomPercent = 28; // Shift the cockpit buttons and START button lower together
 
   // Mobile-specific fine tuning: align yellow hub perfectly with blue/pink on phones
   const [isMobile, setIsMobile] = useState(false);
@@ -612,9 +612,10 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
                   onMouseEnter={() => { if (!showUI || !mounted) return; try { const a = hoverRef.current; if (a) { a.currentTime = 0; a.volume = 0.3; a.play().catch(()=>{}); } } catch {} }}
                   onClick={() => {
                     if (!showUI || !isUIUnlocked) return;
-                    // Play button sound using SFX system
+                    // Match the click sound used by the yellow and pink buttons.
                     try {
-                      sfx.play('button', 0.95);
+                      const a = buttonRef.current;
+                      if (a) { a.currentTime = 0; a.volume = 0.95; a.play().catch(()=>{}); }
                     } catch {}
 
                     // Toggle behavior: if blue is active, turn OFF; otherwise turn ON blue

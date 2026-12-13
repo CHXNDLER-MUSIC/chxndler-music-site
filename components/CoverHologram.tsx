@@ -127,6 +127,8 @@ const getPurchaseUrl = (title: string) => {
 };
 
 export default function CoverHologram({ src, title, slug, inline = false, size = 180, onCardOpen }: { src: string; title: string; slug?: string; inline?: boolean; size?: number; onCardOpen?: () => void }) {
+  const coverRootRef = useRef<HTMLDivElement | null>(null);
+  const [coverDisplayRect, setCoverDisplayRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
   // Determine the element type for this track to get appropriate neon glow
   const trackElement = getTrackElement(title, slug);
   const elementColor = ELEMENT_COLORS[trackElement];
@@ -204,6 +206,30 @@ export default function CoverHologram({ src, title, slug, inline = false, size =
   const [sendCardPressed, setSendCardPressed] = useState(false);
   const [heartParticles, setHeartParticles] = useState<{id: number, x: number, y: number}[]>([]);
   const [showYoureIn, setShowYoureIn] = useState(false);
+
+  // In the cockpit, expand the card into the blue display viewport itself.
+  // Measuring its frame keeps the top bar clear and fills the display to its bottom.
+  useEffect(() => {
+    if (!showCard || !inline) return;
+    const panel = coverRootRef.current?.closest('.hud-panel-responsive');
+    if (!panel) return;
+    const updateRect = () => {
+      const rect = panel.getBoundingClientRect();
+      const top = Math.max(0, rect.top);
+      const bottom = Math.min(window.innerHeight, rect.bottom);
+      setCoverDisplayRect({ top, left: rect.left, width: rect.width, height: Math.max(0, bottom - top) });
+    };
+    updateRect();
+    const observer = new ResizeObserver(updateRect);
+    observer.observe(panel);
+    window.addEventListener('resize', updateRect);
+    window.addEventListener('scroll', updateRect, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateRect);
+      window.removeEventListener('scroll', updateRect, true);
+    };
+  }, [showCard, inline]);
   
   // Get current track info from unified audio provider
   const { currentTrack } = useAudio();
@@ -650,6 +676,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
 
   return (
     <motion.div
+      ref={coverRootRef}
       className={`cover-hologram-container ${inline ? 'cover-hologram-inline' : ''} ${hovered ? 'hovered' : ''} ${inline ? 'relative rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 shadow-[0_0_18px_rgba(25,227,255,0.35)] backdrop-blur-xl' : 'absolute left-1/2 z-30 -translate-x-1/2 rounded-2xl cursor-pointer border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl'}`}
       style={inline ? { 
         // Make the cover touch the sides of the blue box: no extra padding compensation
@@ -701,11 +728,20 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
         <div
           className="fixed z-[2147483647]"
           style={{
-            top: '62px',
-            bottom: 'calc(var(--light-beam-boundary) + var(--beam-height, 68px))',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: 'calc(var(--display-width) + 32px)',
+            ...(inline && coverDisplayRect
+              ? {
+                  top: coverDisplayRect.top,
+                  left: coverDisplayRect.left,
+                  width: coverDisplayRect.width,
+                  height: coverDisplayRect.height,
+                }
+              : {
+                  top: '62px',
+                  bottom: 'calc(var(--light-beam-boundary) + var(--beam-height, 68px))',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  width: 'calc(var(--display-width) + 32px)',
+                }),
           }}
           onClick={() => {
             try { const a = closeCoverRef.current; if (a && a.readyState >= 2) { a.currentTime = 0; a.volume = 0.6; a.play().catch(()=>{}); } } catch {}

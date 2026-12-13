@@ -153,7 +153,7 @@
   /* Fine-tune the vertical alignment of the light beam base PNG */
   /* Negative moves the PNG up; positive moves it down */
   /* Move the lightbeam base up very slightly */
-  --beam-base-nudge: -442px;
+  --beam-base-nudge: -432px;
   --display-touch-top: calc(var(--buttons-bottom, 36%) + var(--beam-gap-px));
   --display-touch-bottom: var(--beam-bottom);
   
@@ -1057,6 +1057,11 @@ img[src$="/elements/music.webp"] {
 }
 
 @media (min-width: 1101px) and (orientation: landscape) {
+  .hud-console-layout .hud-cover-pos-console {
+    transform: translateY(32px) !important;
+    -webkit-transform: translateY(32px) !important;
+  }
+
   .hud-cover-pos-console {
     left: 50% !important;
     align-items: center !important;
@@ -1065,7 +1070,7 @@ img[src$="/elements/music.webp"] {
   }
 
   .hud-cover-pos-console .cover-art-glow-inline {
-    transform: none !important;
+    transform: scale(1.2) !important;
     transform-origin: center top !important;
   }
 
@@ -1080,10 +1085,6 @@ img[src$="/elements/music.webp"] {
 
   .hud-song-dropdown-pos-console .songs-trigger {
     min-height: 64px !important;
-  }
-
-  .hud-track-bar-console {
-    top: calc(2% + 265px) !important;
   }
 
   .hud-player-console {
@@ -2729,8 +2730,8 @@ button:hover > .heart-coin-glow,
     bottom: auto !important;
     width: 190px !important;
     height: 145px !important;
-    transform: none !important;
-    -webkit-transform: none !important;
+    transform: translateY(14px) !important;
+    -webkit-transform: translateY(14px) !important;
   }
 
   .hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
@@ -2809,7 +2810,7 @@ button:hover > .heart-coin-glow,
     grid-template-rows: 38px 32px !important;
     grid-template-areas:
       ". previous play next ."
-      "lyrics apple spotify youtube volume" !important;
+      "lyrics youtube apple spotify volume" !important;
     justify-content: center !important;
     align-content: start !important;
     gap: 5px 8px !important;
@@ -2869,7 +2870,7 @@ button:hover > .heart-coin-glow,
   }
 
   .hud-track-bar-console {
-    height: 12px !important;
+    height: 28px !important;
     z-index: 11 !important;
   }
 }
@@ -2910,7 +2911,7 @@ button:hover > .heart-coin-glow,
     grid-template-rows: 38px 32px !important;
     grid-template-areas:
       ". previous play next ."
-      "lyrics apple spotify youtube volume" !important;
+      "lyrics youtube apple spotify volume" !important;
     column-gap: 2px !important;
     row-gap: 0 !important;
   }

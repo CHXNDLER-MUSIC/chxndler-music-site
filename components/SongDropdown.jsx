@@ -13,7 +13,8 @@ import { useProfile } from "@/contexts/ProfileContext";
 import { useAuth } from "@/app/providers/AuthProvider";
 import { isAdminEmail } from "@/lib/adminAccess";
 import { slugify } from "@/lib/slug";
-import { SONG_ELEMENT_MAPPING as PLANET_SONG_ELEMENTS } from "@/lib/planetConfig";
+import { songCoverPath } from "@/lib/songCover";
+import { canonicalSongMeaning } from "@/lib/songMeanings";
 
 function ElementIcon({ name }) {
   const colorFor = (key) => {
@@ -41,9 +42,18 @@ function ElementIcon({ name }) {
   
   return (
     <span className="holo-icon" style={glowStyle}>
-      <OptimizedElementIcon name={iconKey} alt={name} className="w-6 h-6 object-contain" width={24} height={24} />
+      <OptimizedElementIcon name={iconKey} alt={name} className="w-7 h-7 object-contain" width={28} height={28} />
     </span>
   );
+}
+
+function songTitleColor(element) {
+  const key = String(element || '').toLowerCase();
+  if (key.includes('heart')) return '#FC54AF';
+  if (key.includes('lightning') || key.includes('electric') || key.includes('fire')) return '#F2EF1D';
+  if (key.includes('dark')) return '#FFFFFF';
+  if (key.includes('water') || key.includes('air')) return '#38B6FF';
+  return '#9EEBFF';
 }
 
 export default function SongDropdown({ items = [], allItems = [], initialActiveId, onChange, currentId }) {
@@ -108,6 +118,29 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
     const a = normalizeSlug(activeId);
     return items.find(i => normalizeSlug(i.id) === a) || items[0];
   }, [items, activeId]);
+  const selectedSong = useMemo(() => {
+    const id = normalizeSlug(currentId || activeId);
+    return allItems.find(i => normalizeSlug(i.id) === id)
+      || items.find(i => normalizeSlug(i.id) === id)
+      || current;
+  }, [allItems, items, currentId, activeId, current]);
+  const selectedSongOneLiner = useMemo(
+    () => selectedSong?.subtitle || canonicalSongMeaning(selectedSong?.title || '') || '',
+    [selectedSong]
+  );
+
+  const openCoverArt = useCallback((song) => {
+    if (!song) return;
+    const targetSlug = normalizeSlug(song.slug || song.id);
+    const targetTitle = normalizeSlug(song.title);
+    const covers = Array.from(document.querySelectorAll('.cover-hologram-container[data-slug]'));
+    const cover = covers.find((node) => {
+      const slug = normalizeSlug(node.getAttribute('data-slug'));
+      const title = normalizeSlug(node.getAttribute('data-song'));
+      return (targetSlug && slug === targetSlug) || (targetTitle && title === targetTitle);
+    });
+    cover?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }, []);
 
   // Check if currentId is an element planet (not in items list) - used for display
   const isElementWarp = useMemo(() => {
@@ -307,68 +340,62 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
       try { sfx.play('join', 0.75); } catch {}; try { const a = clickRef.current; if (a) { a.currentTime = 0; a.volume = 0.75; a.play().catch(()=>{}); } } catch {}; setOpen((v) => { const nv = !v; try { setTimeout(() => playerStore.getState().setHover(nv ? (displayItems[highlight]?.id || null) : null), 0); } catch {}; return nv; }); 
         }}
         onKeyDown={onTriggerKeyDown}
-        className="songs-trigger w-full flex items-center justify-between gap-2 px-1.5 py-2.5 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
+        className="songs-trigger w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
+        style={{ height: 128, minHeight: 128 }}
       >
-        <span className="flex items-center gap-2 min-w-0">
-          {(() => {
-            // Prefer the element based on the currently selected/playing song slug.
-            let headerIconName = 'music';
-            if (currentId) {
-              if (isElementWarp) {
-                headerIconName = String(currentId).toLowerCase();
-              } else {
-                const slug = normalizeSlug(currentId);
-                const mapped = PLANET_SONG_ELEMENTS[slug];
-                if (mapped) {
-                  headerIconName = mapped;
-                } else {
-                  // Fallback: infer from currently playing track id
-                  const playId = normalizeSlug(audioManager?.currentTrack?.id || '');
-                  const inferred = PLANET_SONG_ELEMENTS[playId];
-                  if (inferred) headerIconName = inferred;
-                  else if (current?.icon) headerIconName = String(current.icon).toLowerCase();
+        <span className="flex items-center gap-3 min-w-0 flex-1">
+          {selectedSong?.title && currentId && !isElementWarp ? (
+            <img
+              src={selectedSong.cover || songCoverPath(selectedSong.slug || selectedSong.id, selectedSong.title)}
+              alt=""
+              role="button"
+              tabIndex={0}
+              aria-label={`Open ${selectedSong.title} cover art`}
+              className="h-[88px] w-[88px] shrink-0 rounded-md border border-cyan-300/40 object-cover shadow-[0_0_14px_rgba(25,227,255,0.25)]"
+              onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); openCoverArt(selectedSong); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openCoverArt(selectedSong);
                 }
-              }
-            }
-            const dataIcon = headerIconName === 'music' ? 'music' : 'element';
-            return (
-              <span
-                className="songs-icon"
-                data-icon={dataIcon}
-              >
-                <OptimizedElementIcon
-                  name={headerIconName}
-                  alt={!currentId ? "Music" : (isElementWarp ? elementDisplayName : (current?.title || "Music"))}
-                  className="w-7 h-7 object-contain"
-                  width={28}
-                  height={28}
-                  priority
-                />
+              }}
+            />
+          ) : (
+            <span className="songs-icon" data-icon="music">
+              <OptimizedElementIcon name="music" alt="Music" className="w-7 h-7 object-contain" width={28} height={28} priority />
+            </span>
+          )}
+          <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-1 text-left">
+            <span
+              className="songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap"
+              style={!currentId ? {
+                color: '#ffffff',
+                // Tight, close white glow around the letters (no halo)
+                textShadow: '0 0 2px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.65)'
+              } : undefined}
+            >
+              {(() => {
+                if (!currentId) return 'MUSIC';
+                if (isElementWarp) return elementDisplayName;
+                // Real song titles first — the dropdown list only holds released songs, so look
+                // early-access/unreleased songs up in allItems. Slug-derived names (audio player /
+                // fallback) drop punctuation like "(ACOUSTIC)", so they're last resorts.
+                const currentSlug = normalizeSlug(currentId);
+                const fromAll = allItems.find(i => normalizeSlug(i.id) === currentSlug)?.title;
+                const fromItems = items.find(i => normalizeSlug(i.id) === currentSlug)?.title;
+                const fromNextDrop = nextDrop && normalizeSlug(nextDrop.slug) === currentSlug ? nextDrop.title : null;
+                const audioTitle = audioManager?.currentTrack?.title;
+                const fallbackFromSlug = String(currentId).toUpperCase().replace(/-/g, ' ');
+                return fromAll || fromItems || fromNextDrop || audioTitle || current?.title || fallbackFromSlug || 'SONGS';
+              })()}
+            </span>
+            {currentId && selectedSongOneLiner && !isElementWarp && (
+              <span className="w-full whitespace-normal break-words text-xs leading-4 text-cyan-100/75">
+                {selectedSongOneLiner}
               </span>
-            );
-          })()}
-          <span
-            className="songs-label truncate text-[17px] font-semibold tracking-wide flex-1 min-w-0 whitespace-nowrap"
-            style={!currentId ? {
-              color: '#ffffff',
-              // Tight, close white glow around the letters (no halo)
-              textShadow: '0 0 2px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.65)'
-            } : undefined}
-          >
-            {(() => {
-              if (!currentId) return 'MUSIC';
-              if (isElementWarp) return elementDisplayName;
-              // Real song titles first — the dropdown list only holds released songs, so look
-              // early-access/unreleased songs up in allItems. Slug-derived names (audio player /
-              // fallback) drop punctuation like "(ACOUSTIC)", so they're last resorts.
-              const currentSlug = normalizeSlug(currentId);
-              const fromAll = allItems.find(i => normalizeSlug(i.id) === currentSlug)?.title;
-              const fromItems = items.find(i => normalizeSlug(i.id) === currentSlug)?.title;
-              const fromNextDrop = nextDrop && normalizeSlug(nextDrop.slug) === currentSlug ? nextDrop.title : null;
-              const audioTitle = audioManager?.currentTrack?.title;
-              const fallbackFromSlug = String(currentId).toUpperCase().replace(/-/g, ' ');
-              return fromAll || fromItems || fromNextDrop || audioTitle || current?.title || fallbackFromSlug || 'SONGS';
-            })()}
+            )}
           </span>
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="opacity-80 text-[#9EEBFF]"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
@@ -664,7 +691,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                 </span>
                 {/* Right column: countdown + lock aligned to far right of entire row */}
                 {baseLocked && countdownStr ? (
-                  <span className="ml-auto shrink-0 flex items-center gap-2" style={{ transform: 'translateY(-7px)' }}>
+                  <span className="ml-auto shrink-0 flex flex-col-reverse items-center gap-1">
                     <span style={{
                       fontSize: '11px',
                       fontFamily: "'SF Mono', 'Fira Code', monospace",
@@ -891,12 +918,26 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                   } catch {}
                 }}
               >
-                <span className="shrink-0" style={{ marginLeft: '-2px' }}>
-                  <ElementIcon name={s.icon} />
-                </span>
-                <span className={`song-title truncate font-semibold ${isLocked ? 'text-[#5a7a88]' : isActive ? 'text-[#CFF7FF]' : 'text-[#9EEBFF]'}`} style={{ marginLeft: '-2px' }}>{s.title}</span>
+                <img
+                  src={s.cover || songCoverPath(s.slug || s.id, s.title || '')}
+                  alt=""
+                  loading="lazy"
+                  className="h-10 w-10 shrink-0 rounded-md border border-cyan-300/30 object-cover shadow-[0_0_10px_rgba(25,227,255,0.18)]"
+                  onError={(e) => {
+                    const image = e.currentTarget;
+                    const fallback = songCoverPath(s.slug || s.id, s.title || '');
+                    if (!image.dataset.fallbackTried && fallback && image.src !== new URL(fallback, window.location.href).href) {
+                      image.dataset.fallbackTried = 'true';
+                      image.src = fallback;
+                      return;
+                    }
+                    image.style.visibility = 'hidden';
+                  }}
+                />
+                <span className="song-title min-w-0 flex-1 truncate font-semibold" style={{ color: songTitleColor(s.icon) }}>{s.title}</span>
+                <span className="ml-auto shrink-0"><ElementIcon name={s.icon} /></span>
                 {isLocked && (
-                  <span className="ml-auto flex items-center gap-1.5 shrink-0">
+                  <span className="ml-2 flex items-center gap-1.5 shrink-0">
                     {lockCountdown && (
                       <span style={{
                         fontSize: '10px',
@@ -1020,7 +1061,6 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           animation-duration: 1.5s; 
         }
         .opt:hover .song-title{ 
-          color: rgba(255, 255, 255, 1) !important; 
           text-shadow: none; 
           filter: none;
         }
