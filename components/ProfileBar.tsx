@@ -699,22 +699,24 @@ export default function ProfileBar({
               fontSize: 'clamp(12px, 1.5vw, 14px)',
               lineHeight: 1.35,
               color: '#FFFFFF !important', 
+              background: 'transparent',
+              backgroundColor: 'transparent',
               textShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 15px rgba(255,255,255,0.7)', 
               overflowWrap: 'anywhere',
               wordBreak: 'break-word',
             }}
           >
-            <div className="flex items-start">
-              <span className="mr-3" style={{ color: '#FF1493 !important', textShadow: '0 0 8px rgba(255,20,147,0.9), 0 0 15px rgba(255,20,147,0.7)' }}>♥</span>
-              <span>We believe being your <span style={{ color: '#0099FF !important', textShadow: '0 0 5px #0099FF, 0 0 10px #0099FF, 0 0 15px #0099FF, 0 0 20px #0099FF', fontWeight: 'inherit !important', WebkitTextFillColor: '#0099FF !important', textFillColor: '#0099FF !important', filter: 'drop-shadow(0 0 3px #0099FF)' }}>truest self</span> is the beginning of freedom.</span>
+            <div className="flex items-start" style={{ background: 'transparent', backgroundColor: 'transparent' }}>
+              <span className="mr-3" style={{ color: '#0099FF', WebkitTextFillColor: '#0099FF', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(0,153,255,0.95)) drop-shadow(0 0 9px rgba(0,153,255,0.8))' }}>♥</span>
+              <span>We believe being your <span style={{ color: '#0099FF', WebkitTextFillColor: '#0099FF', textShadow: '0 0 6px rgba(0,153,255,0.95), 0 0 14px rgba(0,153,255,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>truest self</span> is the beginning of freedom.</span>
             </div>
-            <div className="flex items-start">
-              <span className="mr-3" style={{ color: '#FF1493 !important', textShadow: '0 0 8px rgba(255,20,147,0.9), 0 0 15px rgba(255,20,147,0.7)' }}>♥</span>
-              <span>We believe <span style={{ color: '#FFD700 !important', textShadow: '0 0 5px #FFD700, 0 0 10px #FFD700, 0 0 15px #FFD700, 0 0 20px #FFD700', fontWeight: 'inherit !important', WebkitTextFillColor: '#FFD700 !important', textFillColor: '#FFD700 !important', filter: 'drop-shadow(0 0 3px #FFD700)' }}>passion</span> is sacred and should be pursued loudly.</span>
+            <div className="flex items-start" style={{ background: 'transparent', backgroundColor: 'transparent' }}>
+              <span className="mr-3" style={{ color: '#FFD700', WebkitTextFillColor: '#FFD700', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(255,215,0,0.95)) drop-shadow(0 0 9px rgba(255,215,0,0.8))' }}>♥</span>
+              <span>We believe <span style={{ color: '#FFD700', WebkitTextFillColor: '#FFD700', textShadow: '0 0 6px rgba(255,215,0,0.95), 0 0 14px rgba(255,215,0,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>passion</span> is sacred and should be pursued loudly.</span>
             </div>
-            <div className="flex items-start">
-              <span className="mr-3" style={{ color: '#FF1493 !important', textShadow: '0 0 8px rgba(255,20,147,0.9), 0 0 15px rgba(255,20,147,0.7)' }}>♥</span>
-              <span>We believe <span style={{ color: '#FF1493 !important', textShadow: '0 0 5px #FF1493, 0 0 10px #FF1493, 0 0 15px #FF1493, 0 0 20px #FF1493', fontWeight: 'inherit !important', WebkitTextFillColor: '#FF1493 !important', textFillColor: '#FF1493 !important', filter: 'drop-shadow(0 0 3px #FF1493)' }}>love</span> is the force that connects every soul.</span>
+            <div className="flex items-start" style={{ background: 'transparent', backgroundColor: 'transparent' }}>
+              <span className="mr-3" style={{ color: '#FF1493', WebkitTextFillColor: '#FF1493', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(255,20,147,0.95)) drop-shadow(0 0 9px rgba(255,20,147,0.8))' }}>♥</span>
+              <span>We believe <span style={{ color: '#FF1493', WebkitTextFillColor: '#FF1493', textShadow: '0 0 6px rgba(255,20,147,0.95), 0 0 14px rgba(255,20,147,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>love</span> is the force that connects every soul.</span>
             </div>
           </div>
           </div>
@@ -879,7 +881,8 @@ export default function ProfileBar({
                 style={{ 
                   fontSize: 15, 
                   color: '#FFFFFF !important', 
-                  textShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 15px rgba(255,255,255,0.7)', 
+                  textShadow: 'none',
+                  background: 'transparent',
                   lineHeight: 1.5,
                   marginTop: '20px'
                 }}
@@ -904,16 +907,16 @@ export default function ProfileBar({
                 }}
               >
                 <div className="flex items-start">
-                  <span className="mr-2" style={{ color: '#FF1493 !important', textShadow: '0 0 8px rgba(255,20,147,0.9), 0 0 15px rgba(255,20,147,0.7)' }}>♥</span>
-                  <span>We believe being your <span style={{ color: '#0099FF !important', textShadow: '0 0 5px #0099FF, 0 0 10px #0099FF, 0 0 15px #0099FF, 0 0 20px #0099FF', fontWeight: 'inherit !important' }}>truest self</span> is the beginning of freedom.</span>
+                  <span className="mr-2" style={{ color: '#0099FF', WebkitTextFillColor: '#0099FF', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(0,153,255,0.95)) drop-shadow(0 0 9px rgba(0,153,255,0.8))' }}>♥</span>
+                  <span>We believe being your <span style={{ color: '#0099FF', WebkitTextFillColor: '#0099FF', textShadow: '0 0 6px rgba(0,153,255,0.95), 0 0 14px rgba(0,153,255,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>truest self</span> is the beginning of freedom.</span>
                 </div>
                 <div className="flex items-start">
-                  <span className="mr-2" style={{ color: '#FF1493 !important', textShadow: '0 0 8px rgba(255,20,147,0.9), 0 0 15px rgba(255,20,147,0.7)' }}>♥</span>
-                  <span>We believe <span style={{ color: '#FFD700 !important', textShadow: '0 0 5px #FFD700, 0 0 10px #FFD700, 0 0 15px #FFD700, 0 0 20px #FFD700', fontWeight: 'inherit !important' }}>passion</span> is sacred and should be pursued loudly.</span>
+                  <span className="mr-2" style={{ color: '#FFD700', WebkitTextFillColor: '#FFD700', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(255,215,0,0.95)) drop-shadow(0 0 9px rgba(255,215,0,0.8))' }}>♥</span>
+                  <span>We believe <span style={{ color: '#FFD700', WebkitTextFillColor: '#FFD700', textShadow: '0 0 6px rgba(255,215,0,0.95), 0 0 14px rgba(255,215,0,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>passion</span> is sacred and should be pursued loudly.</span>
                 </div>
                 <div className="flex items-start">
-                  <span className="mr-2" style={{ color: '#FF1493 !important', textShadow: '0 0 8px rgba(255,20,147,0.9), 0 0 15px rgba(255,20,147,0.7)' }}>♥</span>
-                  <span>We believe <span style={{ color: '#FF1493 !important', textShadow: '0 0 5px #FF1493, 0 0 10px #FF1493, 0 0 15px #FF1493, 0 0 20px #FF1493', fontWeight: 'inherit !important' }}>love</span> is the force that connects every soul.</span>
+                  <span className="mr-2" style={{ color: '#FF1493', WebkitTextFillColor: '#FF1493', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(255,20,147,0.95)) drop-shadow(0 0 9px rgba(255,20,147,0.8))' }}>♥</span>
+                  <span>We believe <span style={{ color: '#FF1493', WebkitTextFillColor: '#FF1493', textShadow: '0 0 6px rgba(255,20,147,0.95), 0 0 14px rgba(255,20,147,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>love</span> is the force that connects every soul.</span>
                 </div>
               </div>
             </>

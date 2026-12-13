@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { getLocalDateString } from '@/utils/dateHelpers';
+import { ensureTodaySoulPrompt } from '@/lib/ensureTodaySoulPrompt';
 
 // Server-side Supabase client with service role
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -85,18 +86,26 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // If no database entry exists, we cannot create one without the soul_prompts table
-    // This should prompt the admin to create the entry manually
-    if (process.env.NODE_ENV !== "production") console.warn(`No daily prompt found in database for ${today}. Database should be the source of truth.`);
-    
-    return NextResponse.json(
-      { 
-        error: 'No daily prompt configured',
-        message: `No soul prompt entry found for ${today}. Please create an entry in the soul_daily_prompts table.`,
-        date: today
+    // Keep the journal usable on dates without a curated database row. The
+    // fallback is display-only; saving an entry will leave prompt_id null.
+    const fallback = await ensureTodaySoulPrompt();
+    return NextResponse.json({
+      id: fallback.id || '',
+      prompt_date: fallback.prompt_date || today,
+      element: fallback.element,
+      intention: {
+        id: fallback.id || '',
+        text: fallback.intention,
+        element: fallback.element,
+        prompt_type: 'intention'
       },
-      { status: 404 }
-    );
+      entry_text: {
+        id: fallback.id || '',
+        text: fallback.reflection,
+        element: fallback.element,
+        prompt_type: 'reflection'
+      }
+    });
 
   } catch (error) {
     console.error('Error in daily prompts API:', error);

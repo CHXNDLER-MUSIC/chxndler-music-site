@@ -3504,9 +3504,8 @@ const HUDPanel = React.memo(function HUDPanel({
                         onClick={handlePlayPause}
                         className="hud-play-btn-enhanced"
                         aria-label={audioManager.playing ? "Pause" : "Play"}
-                        onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.2'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
-                        style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)', marginTop: 1, width: 36, height: 36, pointerEvents: 'auto', transition: 'filter 180ms ease, scale 180ms ease' }}
+                        onMouseEnter={() => { try { sfx.play('hover', 0.35); } catch {} }}
+                        style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)', transformOrigin: 'center center', marginTop: 1, width: 36, height: 36, pointerEvents: 'auto' }}
                         data-tour-id="music-power-button"
                       >
                         {audioManager.playing ? (
@@ -4679,13 +4678,13 @@ const HUDPanel = React.memo(function HUDPanel({
                               </div>
                               <ul style={{ margin: 0, paddingLeft: 8, listStyle: 'disc' }}>
                                 <li style={{ fontSize: 13, lineHeight: 1.4, marginBottom: 2, color: '#fff' }}>
-                                  We believe being your <span style={{ color: '#0099FF !important', textShadow: '0 0 5px #0099FF, 0 0 10px #0099FF, 0 0 15px #0099FF, 0 0 20px #0099FF', fontWeight: 'inherit !important', WebkitTextFillColor: '#0099FF !important', textFillColor: '#0099FF !important', filter: 'drop-shadow(0 0 3px #0099FF)' }}>truest self</span> is the beginning of freedom.
+                                  We believe being your <span style={{ color: '#0099FF', WebkitTextFillColor: '#0099FF', textShadow: '0 0 6px rgba(0,153,255,0.95), 0 0 14px rgba(0,153,255,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>truest self</span> is the beginning of freedom.
                                 </li>
                                 <li style={{ fontSize: 13, lineHeight: 1.4, marginBottom: 2, color: '#fff' }}>
-                                  We believe <span style={{ color: '#FFD700 !important', textShadow: '0 0 5px #FFD700, 0 0 10px #FFD700, 0 0 15px #FFD700, 0 0 20px #FFD700', fontWeight: 'inherit !important', WebkitTextFillColor: '#FFD700 !important', textFillColor: '#FFD700 !important', filter: 'drop-shadow(0 0 3px #FFD700)' }}>passion</span> is sacred and should be pursued loudly.
+                                  We believe <span style={{ color: '#FFD700', WebkitTextFillColor: '#FFD700', textShadow: '0 0 6px rgba(255,215,0,0.95), 0 0 14px rgba(255,215,0,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>passion</span> is sacred and should be pursued loudly.
                                 </li>
                                 <li style={{ fontSize: 13, lineHeight: 1.4, marginBottom: 2, color: '#fff' }}>
-                                  We believe <span style={{ color: '#FF1493 !important', textShadow: '0 0 5px #FF1493, 0 0 10px #FF1493, 0 0 15px #FF1493, 0 0 20px #FF1493', fontWeight: 'inherit !important', WebkitTextFillColor: '#FF1493 !important', textFillColor: '#FF1493 !important', filter: 'drop-shadow(0 0 3px #FF1493)' }}>love</span> is the force that connects every soul.
+                                  We believe <span style={{ color: '#FF1493', WebkitTextFillColor: '#FF1493', textShadow: '0 0 6px rgba(255,20,147,0.95), 0 0 14px rgba(255,20,147,0.75)', fontWeight: 'inherit', backgroundColor: 'transparent', filter: 'none' }}>love</span> is the force that connects every soul.
                                 </li>
                               </ul>
                             </div>
@@ -8400,13 +8399,13 @@ const HUDPanel = React.memo(function HUDPanel({
                               </div>
                               <ul style={{ margin: 0, paddingLeft: 16, listStyle: 'disc', color: '#F2EF1D' }}>
                                 <li style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 6 }}>
-                                  We believe being your <span style={{ color: '#0099FF', textShadow: '0 0 8px #0099FF', fontWeight: 600 }}>truest self</span> is the beginning of freedom.
+                                  We believe being your <span style={{ color: '#0099FF', WebkitTextFillColor: '#0099FF', textShadow: '0 0 6px rgba(0,153,255,0.95), 0 0 14px rgba(0,153,255,0.75)', fontWeight: 600, backgroundColor: 'transparent', filter: 'none' }}>truest self</span> is the beginning of freedom.
                                 </li>
                                 <li style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 6 }}>
-                                  We believe <span style={{ color: '#FFD700', textShadow: '0 0 8px #FFD700', fontWeight: 600 }}>passion</span> is sacred and should be pursued loudly.
+                                  We believe <span style={{ color: '#FFD700', WebkitTextFillColor: '#FFD700', textShadow: '0 0 6px rgba(255,215,0,0.95), 0 0 14px rgba(255,215,0,0.75)', fontWeight: 600, backgroundColor: 'transparent', filter: 'none' }}>passion</span> is sacred and should be pursued loudly.
                                 </li>
                                 <li style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 6 }}>
-                                  We believe <span style={{ color: '#FF1493', textShadow: '0 0 8px #FF1493', fontWeight: 600 }}>love</span> is the force that connects every soul.
+                                  We believe <span style={{ color: '#FF1493', WebkitTextFillColor: '#FF1493', textShadow: '0 0 6px rgba(255,20,147,0.95), 0 0 14px rgba(255,20,147,0.75)', fontWeight: 600, backgroundColor: 'transparent', filter: 'none' }}>love</span> is the force that connects every soul.
                                 </li>
                               </ul>
                             </div>

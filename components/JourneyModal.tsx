@@ -135,13 +135,12 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
       </div>
       
       <div
-        className="fixed z-[100005] flex justify-center items-start"
+        className="fixed z-[100005] flex justify-center items-stretch"
         style={{
-          top: 0,
+          top: '70px',
           left: 0,
           right: 0,
           bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))',
-          paddingTop: '70px',
           overflow: 'hidden'
         }}
         onClick={(e) => {
@@ -158,7 +157,6 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
           className="journey-container"
           style={{
             width: 'min(94vw, 740px)',
-            maxHeight: '50vh',
             height: '100%',
             padding: '15px',
             overflow: 'auto',

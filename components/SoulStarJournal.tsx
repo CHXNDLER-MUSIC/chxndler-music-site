@@ -118,13 +118,22 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
   const { saveJournalEntry, journalEntries, profile, user, getDailyPrompts, deleteJournalEntry, updateJournalEntry, refreshProfile, loadJournalEntries } = useProfile();
   const { hasPendingReflection, markReflectionComplete } = useDailyReflectionStatus();
   const [showHistory, setShowHistory] = useState(false);
-  const promptFallback = useMemo<DailyPrompt | null>(() => prompt ? {
-    id: prompt.id || '',
-    prompt_date: prompt.prompt_date,
-    element: prompt.element,
-    intention: { id: '', text: prompt.intention || '', element: prompt.element, prompt_type: 'intention' },
-    entry_text: { id: '', text: prompt.reflection || '', element: prompt.element, prompt_type: 'reflection' },
-  } : null, [prompt?.id, prompt?.prompt_date, prompt?.element, prompt?.intention, prompt?.reflection]);
+  const promptFallback = useMemo<DailyPrompt>(() => {
+    const fallback = {
+      id: prompt?.id || '',
+      prompt_date: prompt?.prompt_date || getLocalDateString(),
+      element: prompt?.element || 'heart',
+      intention: prompt?.intention || 'Lead with softness, that is where the strongest magic lives.',
+      reflection: prompt?.reflection || 'What does my heart need from me today to feel safe and open?',
+    };
+    return {
+      id: fallback.id,
+      prompt_date: fallback.prompt_date,
+      element: fallback.element,
+      intention: { id: fallback.id, text: fallback.intention, element: fallback.element, prompt_type: 'intention' },
+      entry_text: { id: fallback.id, text: fallback.reflection, element: fallback.element, prompt_type: 'reflection' },
+    };
+  }, [prompt?.id, prompt?.prompt_date, prompt?.element, prompt?.intention, prompt?.reflection]);
   const [dailyPrompt, setDailyPrompt] = useState<DailyPrompt | null>(promptFallback);
   const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
   const [editingEntry, setEditingEntry] = useState<string | null>(null);

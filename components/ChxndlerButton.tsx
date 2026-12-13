@@ -274,7 +274,8 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
                   style={{ 
                     fontSize: '18px', 
                     color: '#FFFFFF !important', 
-                    textShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 15px rgba(255,255,255,0.7)', 
+                    textShadow: 'none',
+                    background: 'transparent',
                     lineHeight: '1.6'
                   }}
                 >
@@ -293,23 +294,25 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
                     fontSize: 'clamp(15px, 2.2vw, 22px)',
                     lineHeight: 1.35,
                     color: '#FFFFFF !important',
-                    textShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 15px rgba(255,255,255,0.7)',
+                    background: 'transparent',
+                    backgroundColor: 'transparent',
+                    textShadow: 'none',
                     marginTop: '16px',
                     overflowWrap: 'anywhere',
                     wordBreak: 'break-word',
                   }}
                 >
-                  <div className="flex items-start">
-                    <span className="mr-3" style={{ color: '#00BFFF !important', textShadow: '0 0 8px rgba(0,191,255,0.9), 0 0 15px rgba(0,191,255,0.7)' }}>♥</span>
-                    <span>We believe being your <span style={{ color: '#00E5FF !important', fontWeight: 'bold !important', textShadow: '0 0 10px #00E5FF, 0 0 20px #00E5FF, 0 0 30px #00E5FF', filter: 'brightness(1.8) saturate(1.8)' }}>truest self</span> is the beginning of freedom.</span>
+                  <div className="flex items-start" style={{ background: 'transparent', backgroundColor: 'transparent' }}>
+                    <span className="mr-3" style={{ color: '#0099FF', WebkitTextFillColor: '#0099FF', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(0,153,255,0.95)) drop-shadow(0 0 9px rgba(0,153,255,0.8))' }}>♥</span>
+                    <span>We believe being your <span style={{ color: '#0099FF', WebkitTextFillColor: '#0099FF', fontWeight: 'bold', backgroundColor: 'transparent', textShadow: '0 0 6px rgba(0,153,255,0.95), 0 0 14px rgba(0,153,255,0.75)', filter: 'none' }}>truest self</span> is the beginning of freedom.</span>
                   </div>
-                  <div className="flex items-start">
-                    <span className="mr-3" style={{ color: '#FFFF00 !important', textShadow: '0 0 8px rgba(255,255,0,0.9), 0 0 15px rgba(255,255,0,0.7)' }}>♥</span>
-                    <span>We believe <span style={{ color: '#FFFF00 !important', fontWeight: 'inherit !important', textShadow: '0 0 10px #FFFF00, 0 0 20px #FFFF00, 0 0 30px #FFFF00', filter: 'brightness(1.8) saturate(2.0)' }}>passion</span> is sacred and should be pursued loudly.</span>
+                  <div className="flex items-start" style={{ background: 'transparent', backgroundColor: 'transparent' }}>
+                    <span className="mr-3" style={{ color: '#FFD700', WebkitTextFillColor: '#FFD700', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(255,215,0,0.95)) drop-shadow(0 0 9px rgba(255,215,0,0.8))' }}>♥</span>
+                    <span>We believe <span style={{ color: '#FFD700', WebkitTextFillColor: '#FFD700', fontWeight: 'inherit', backgroundColor: 'transparent', textShadow: '0 0 6px rgba(255,215,0,0.95), 0 0 14px rgba(255,215,0,0.75)', filter: 'none' }}>passion</span> is sacred and should be pursued loudly.</span>
                   </div>
-                  <div className="flex items-start">
-                    <span className="mr-3" style={{ color: '#FF1493 !important', textShadow: '0 0 8px rgba(255,20,147,0.9), 0 0 15px rgba(255,20,147,0.7)' }}>♥</span>
-                    <span>We believe <span style={{ color: '#FF1493 !important', fontWeight: 'inherit !important', textShadow: '0 0 10px #FF1493, 0 0 20px #FF1493, 0 0 30px #FF1493', filter: 'brightness(1.8) saturate(2.0)' }}>love</span> is the force that connects every soul.</span>
+                  <div className="flex items-start" style={{ background: 'transparent', backgroundColor: 'transparent' }}>
+                    <span className="mr-3" style={{ color: '#FF1493', WebkitTextFillColor: '#FF1493', textShadow: 'none', filter: 'drop-shadow(0 0 4px rgba(255,20,147,0.95)) drop-shadow(0 0 9px rgba(255,20,147,0.8))' }}>♥</span>
+                    <span>We believe <span style={{ color: '#FF1493', WebkitTextFillColor: '#FF1493', fontWeight: 'inherit', backgroundColor: 'transparent', textShadow: '0 0 6px rgba(255,20,147,0.95), 0 0 14px rgba(255,20,147,0.75)', filter: 'none' }}>love</span> is the force that connects every soul.</span>
                   </div>
                 </div>
               </>
@@ -323,18 +326,32 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
                   style={{
                     fontSize: '16px',
                     color: '#FFFFFF !important',
-                    textShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 15px rgba(255,255,255,0.7)',
+                    textShadow: 'none',
+                    background: 'transparent',
                     lineHeight: '1.4'
                   }}
                 >
                   The Elements shape the Heartverse. Each one carries its own energy, guiding souls on their journey.
                 </div>
                 <div
+                  className="text-center mt-1"
+                  style={{
+                    fontSize: '16px',
+                    color: '#FFFFFF !important',
+                    textShadow: 'none',
+                    background: 'transparent',
+                    lineHeight: '1.4'
+                  }}
+                >
+                  Together, they create the emotional ecosystem of the Heartverse — the foundation of every story and song.
+                </div>
+                <div
                   className="flex justify-center mt-0.5"
                   style={{ 
                     fontSize: '16px', 
                     color: '#FFFFFF !important', 
-                    textShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 15px rgba(255,255,255,0.7)', 
+                    textShadow: 'none',
+                    background: 'transparent',
                     lineHeight: '1.6'
                   }}
                 >
@@ -440,17 +457,6 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
                       )}
                     </button>
                   </div>
-                </div>
-                <div 
-                  className="text-center mt-1"
-                  style={{ 
-                    fontSize: '16px', 
-                    color: '#FFFFFF !important', 
-                    textShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 15px rgba(255,255,255,0.7)', 
-                    lineHeight: '1.6'
-                  }}
-                >
-                  Together, they create the emotional ecosystem of the Heartverse — the foundation of every story and song.
                 </div>
               </>
             )}

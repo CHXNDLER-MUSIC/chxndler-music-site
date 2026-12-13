@@ -1252,19 +1252,18 @@ img[src$="/elements/music.webp"] {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 180ms ease, box-shadow 200ms ease, background-color 180ms ease, border-color 180ms ease;
+  transform-origin: center center;
   box-shadow: 0 0 12px rgba(25,227,255,.4);
   flex-shrink: 0;
 }
 .hud-play-btn-enhanced:hover{
   background: rgba(25,227,255,1);
-  transform: translateX(-50%) !important;
-  transform-origin: center center;
-  scale: 1.2;
-  box-shadow: 0 0 18px rgba(25,227,255,.6);
+  transform: translateX(-50%) scale(1.08) !important;
+  box-shadow: 0 0 22px rgba(25,227,255,.75), 0 0 40px rgba(25,227,255,.4);
   border-color: #19E3FF;
 }
-.hud-play-btn-enhanced:active{ transform: scale(0.95); }
+.hud-play-btn-enhanced:active{ transform: translateX(-50%) scale(0.96) !important; }
 
 /* Media player responsive positioning to avoid cover art */
 .media-player-responsive { right: calc(5rem + 1rem); }
