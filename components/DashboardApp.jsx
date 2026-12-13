@@ -288,6 +288,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
   const onboardingModeRef = React.useRef(false);
   // Track which welcome audio to play after warp: 'heartverse' | 'back' | 'home' | null
   const welcomeAudioTypeRef = React.useRef(null);
+  const postWarpMusicTriggeredRef = React.useRef(false);
   const [nextSky, setNextSky] = useState(null);
   const [beamOnly, setBeamOnly] = useState(true);
   const [beamEnabled, setBeamEnabled] = useState(false);
@@ -1602,6 +1603,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
 
     if (startInFlightRef.current) return;
     startInFlightRef.current = true;
+    postWarpMusicTriggeredRef.current = false;
 
     // Start the warp immediately from the user gesture. Auth, profile and
     // live-status checks can continue while the lightspeed transition plays.
@@ -1939,17 +1941,20 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
 
           // Unblock audio watchdog before playing any element/heart track
           try { if (typeof window !== 'undefined') window.__BLOCK_MAIN_AUDIO = false; } catch {}
-          // Respect an explicit element warp first; otherwise use the logged-in
-          // user's associated element music or anonymous space ambience.
-          if (pendingElementWarpRef.current) {
-            elementWarpUsedRef.current = true;
-            const backupElementKey = pendingElementWarpRef.current;
-            pendingElementWarpRef.current = null;
-            try { audioManager?.playTrack(backupElementKey); } catch {}
-            // Exit home mode so the user lands in their element world (backup path)
-            try { setHomeMode(false); } catch {}
-          } else {
-            audioManager?.playTrack(getPostWarpMusicTrack(welcomeType));
+          if (!postWarpMusicTriggeredRef.current) {
+            postWarpMusicTriggeredRef.current = true;
+            // Respect an explicit element warp first; otherwise use the logged-in
+            // user's associated element music or anonymous space ambience.
+            if (pendingElementWarpRef.current) {
+              elementWarpUsedRef.current = true;
+              const backupElementKey = pendingElementWarpRef.current;
+              pendingElementWarpRef.current = null;
+              try { audioManager?.playTrack(backupElementKey); } catch {}
+              // Exit home mode so the user lands in their element world (backup path)
+              try { setHomeMode(false); } catch {}
+            } else {
+              audioManager?.playTrack(getPostWarpMusicTrack(welcomeType));
+            }
           }
 
           let welcomeAudioPath = null;
@@ -2900,9 +2905,6 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
           // Notify unified audio system that warp completed so pending tracks auto-play
           try { audioManager?.markWarpCompleted(); } catch {}
 
-          // Guard: only play space-music once per warp
-          let spaceMusicTriggered = false;
-
           // FALLBACK: Ensure supporting systems are ready if Start button warp
           // NOTE: Beam/HUD enabling is handled by playButtonAndRevealUI below
           // to ensure proper sequence: warp.mp3 -> button.mp3 -> beam -> HUD
@@ -2939,8 +2941,8 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
           // If landing on home (no song pending), start music via main player
           // and play welcome track as independent one-shot audio based on auth/profile state
           try {
-            if (!pendingTrackPlay && !userSelected && !spaceMusicTriggered && !pendingElementWarpRef.current) {
-              spaceMusicTriggered = true;
+            if (!pendingTrackPlay && !userSelected && !postWarpMusicTriggeredRef.current && !pendingElementWarpRef.current) {
+              postWarpMusicTriggeredRef.current = true;
               // Clear the audio block flag so music can play
               if (typeof window !== 'undefined') { window.__BLOCK_MAIN_AUDIO = false; }
 

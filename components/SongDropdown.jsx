@@ -305,7 +305,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         style={{
           height: inConsole ? 76 : 128,
           minHeight: inConsole ? 76 : 128,
-          ...(inConsole ? { backgroundColor: 'rgba(19, 52, 63, 0.94)' } : {})
+          ...(inConsole ? { backgroundColor: 'rgba(27, 66, 78, 0.94)' } : {})
         }}
       >
         {currentId && !isElementWarp && selectedSong?.icon && (
