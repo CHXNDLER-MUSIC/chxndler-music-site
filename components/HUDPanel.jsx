@@ -2358,15 +2358,23 @@ const HUDPanel = React.memo(function HUDPanel({
   const dropdownSongs = React.useMemo(
     // Static fallback songs do not carry release metadata; keep them available
     // while still filtering database songs explicitly marked unreleased.
-    () => (resolvedSongs || []).filter(s => s && (isAdmin || s.is_released !== false)),
+    () => (resolvedSongs || []).filter(s => {
+      if (!s || (!isAdmin && s.is_released === false)) return false;
+      const title = String(s.title || '').trim().toLowerCase();
+      const slug = String(s.slug || s.id || '').trim().toLowerCase();
+      // Ocean Girl versions are selected from the version controls in its row.
+      if ((title === 'ocean girl (acoustic)' || title === 'ocean girl (remix)') || /ocean-girl-(acoustic|remix)$/.test(slug)) return false;
+      return true;
+    }),
     [resolvedSongs, isAdmin]
   );
 
   const isElementTrack = ['heart', 'water', 'lightning', 'darkness', 'center'].includes(String(currentId || '').toLowerCase());
+  const normalizeVersionKey = value => String(value || '').toLowerCase().replace(/\s*\(acoustic\)$/i, ' acoustic').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const selectedVersionSong = !currentId || isElementTrack ? null : (
-    resolvedSongs.find(song => song.id === currentId) ||
-    resolvedSongs.find(song => song.id === active) ||
-    resolvedSongs.find(song => song.title === track?.title) || null
+    resolvedSongs.find(song => normalizeVersionKey(song.id) === normalizeVersionKey(currentId) || normalizeVersionKey(song.title) === normalizeVersionKey(currentId)) ||
+    resolvedSongs.find(song => normalizeVersionKey(song.id) === normalizeVersionKey(active) || normalizeVersionKey(song.title) === normalizeVersionKey(active)) ||
+    resolvedSongs.find(song => normalizeVersionKey(song.title) === normalizeVersionKey(track?.title || track?.slug)) || null
   );
   const isAcousticVersion = song => /\s*\(ACOUSTIC\)$/i.test(String(song?.title || '')) || /[-_]acoustic$/i.test(String(song?.id || ''));
   const getVersionSong = mode => {
@@ -2439,7 +2447,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 const artHeight = artRect.height / (scaleY || 1);
                 const layoutTop = layoutRect ? (layoutRect.top - hudRect.top) / (scaleY || 1) : 0;
                 const artTop = (artRect.top - hudRect.top) / (scaleY || 1);
-                const nextDropdownTop = Math.max(0, Math.round(artTop + artHeight + 20 - layoutTop));
+                const nextDropdownTop = Math.max(0, Math.round(artTop + artHeight + 16 - layoutTop));
                 setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
                 const nextCoverTop = Math.max(0, Math.round(artTop - layoutTop));
                 setConsoleCoverTop(prev => prev == null || Math.abs(prev - nextCoverTop) > 1 ? nextCoverTop : prev);
@@ -2448,7 +2456,7 @@ const HUDPanel = React.memo(function HUDPanel({
             const barHeight = 22;
             const sideInset = 12;
             // Leave room under the progress bar for lyrics, streaming, and volume buttons.
-            const bottomInset = 70;
+            const bottomInset = 50;
             const nextBounds = {
               left: sideInset,
               top: Math.max(0, hudEl.clientHeight - bottomInset - barHeight),
@@ -2518,7 +2526,7 @@ const HUDPanel = React.memo(function HUDPanel({
 
         // The play button is 64px tall; keep an 8px gap above the measured track bar.
         const transportTop = barTop - 72;
-        const servicesTop = barBottom + 12;
+        const servicesTop = barBottom + 4;
         const controlsToPlace = [
           ['[aria-label="Previous track"]', 'calc(50% - 58px)', transportTop + 14],
           ['[data-tour-id="music-power-button"]', '50%', transportTop, 64],
@@ -3459,11 +3467,11 @@ const HUDPanel = React.memo(function HUDPanel({
                   }
                 }}
               />
-              {inConsole && <div
+              {inConsole && String(selectedVersionSong?.title || '').replace(/\s*\((?:ACOUSTIC|REMIX)\)$/i, '').trim().toLowerCase() !== 'ocean girl' && <div
                 role="group"
                 aria-label="Song version"
                 className="flex w-full items-center justify-center gap-3"
-                style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 30, pointerEvents: 'auto' }}
+                style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 100001, pointerEvents: 'auto' }}
               >
                 {([
                   { mode: 'electric', label: 'ELECTRIC', color: '#F2EF1D', glow: 'rgba(242,239,29,.55)' },
@@ -3479,7 +3487,7 @@ const HUDPanel = React.memo(function HUDPanel({
                     aria-pressed={selected}
                     disabled={!target || !!target.locked}
                     onClick={() => switchSongVersion(option.mode)}
-                    className="min-h-8 rounded-full border px-4 py-1 text-[10px] font-extrabold tracking-[.12em] transition disabled:cursor-not-allowed disabled:opacity-35"
+                    className="min-h-8 rounded-full border px-4 py-1 text-[10px] font-extrabold tracking-[.12em] transition disabled:cursor-not-allowed disabled:opacity-75"
                     style={{
                       color: option.color,
                       borderColor: `${option.color}99`,

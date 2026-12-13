@@ -722,7 +722,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
                   transform: 'none',
                 }
               : {
-                  top: '62px',
+                  top: 'var(--profile-bar-boundary, 64px)',
                   bottom: 'calc(var(--light-beam-boundary) + var(--beam-height, 68px))',
                   left: '50%',
                   transform: 'translateX(-50%)',

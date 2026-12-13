@@ -13,10 +13,10 @@ type Milestone = { key: string; label: string; Icon: LucideIcon; color?: string;
 export type SongWorkspaceMilestone = Milestone;
 
 export const productionMilestones: Milestone[] = [
-  { key: "instrumental", label: "Instrumental", Icon: AudioLines, color: "#38BDF8", patterns: [/^finish instrumental(?:\s|$)/i, /instrumental/i], preferred: /^finish instrumental/i, fallback: song => song.production_stages?.instrumental === true },
-  { key: "lyrics", label: "Lyrics", Icon: FileText, color: "#C084FC", patterns: [/^finish lyrics(?:\s|$)/i, /^write lyrics(?:\s|$)/i], preferred: /^finish lyrics/i, fallback: song => song.production_stages?.lyrics === true || song.production_stages?.write === true },
-  { key: "vocals", label: "Vocals", Icon: Mic2, color: "#FF4FA3", patterns: [/^record vocals(?:\s|$)/i, /^record lyrics(?:\s|$)/i], preferred: /^record vocals/i, fallback: song => song.production_stages?.recorded === true || song.production_stages?.record === true },
-  { key: "mix", label: "Mix", Icon: SlidersHorizontal, color: "#A3E635", patterns: [/^mix song(?:\s|$)/i, /^mix and master(?:\s|$)/i, /^mix(?:\s|$)/i], preferred: /^mix song/i, fallback: song => song.production_stages?.mixed === true || song.production_stages?.mix === true },
+  { key: "instrumental", label: "Instrumental", Icon: AudioLines, color: "#38BDF8", patterns: [/^(?:finish|complete) instrumental(?:\s|$)/i, /instrumental/i], preferred: /^(?:finish|complete) instrumental/i, fallback: song => song.production_stages?.instrumental === true },
+  { key: "lyrics", label: "Lyrics", Icon: FileText, color: "#C084FC", patterns: [/^(?:finish|complete|write) lyrics(?:\s|$)/i], preferred: /^(?:finish|complete) lyrics/i, fallback: song => song.production_stages?.lyrics === true || song.production_stages?.write === true },
+  { key: "vocals", label: "Vocals", Icon: Mic2, color: "#FF4FA3", patterns: [/^(?:complete|finish|record) vocals(?:\s|$)/i, /^record lyrics(?:\s|$)/i], preferred: /^(?:complete|finish|record) vocals/i, fallback: song => song.production_stages?.recorded === true || song.production_stages?.record === true },
+  { key: "mix", label: "Mix", Icon: SlidersHorizontal, color: "#A3E635", patterns: [/^(?:complete|finish) mix(?:\s|$)/i, /^mix song(?:\s|$)/i, /^mix and master(?:\s|$)/i, /^mix(?:\s|$)/i], preferred: /^(?:complete|finish) mix|^mix song/i, fallback: song => song.production_stages?.mixed === true || song.production_stages?.mix === true },
 ];
 export const releaseAssetMilestones: Milestone[] = [
   { key: "cover", label: "Cover Art", Icon: Image, color: "#F472B6", patterns: [/^(create|make) cover art(?:\s|$)/i], preferred: /^make cover art/i, fallback: song => song.production_stages?.cover_art === true, openTab: "Content" },
@@ -31,8 +31,8 @@ const rank: Record<string, number> = { instrumental: 0, lyrics: 1, vocals: 2, mi
 
 function matchTask(task: Pick<Task, "title" | "song_workflow_key">, milestone: Milestone) {
   if (task.song_workflow_key) {
-    const key = milestone.key === "vocals" ? "recorded" : milestone.key;
-    if (task.song_workflow_key === key) return true;
+    const aliases: Record<string, string[]> = { vocals: ["vocals", "recorded"], mix: ["mix", "mixed"] };
+    if ((aliases[milestone.key] || [milestone.key]).includes(task.song_workflow_key)) return true;
   }
   return milestone.patterns.some(pattern => pattern.test(task.title.replace(/\s*[-–—]\s*.+$/, "")) || pattern.test(task.title));
 }

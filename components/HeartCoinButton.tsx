@@ -14,7 +14,7 @@ import { BonusQuestWithCompletion } from '@/types/bonusQuests';
 import { useMerchItems } from '@/hooks/useMerchItems';
 import { useMerchPurchase } from '@/hooks/useMerchPurchase';
 import { MerchItem } from '@/types/merch';
-import TiltSpinCard from '@/components/TiltSpinCard';
+import TiltSpinCard, { type TiltSpinCardControls } from '@/components/TiltSpinCard';
 import TradingCardFace from "@/components/TradingCardFace";
 import MerchCheckout, { type MerchCheckoutItem } from '@/components/merch/MerchCheckout';
 import { usePlanetRewardsContext } from '@/components/PlanetRewardsProvider';
@@ -598,6 +598,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   const [selectedRarity, setSelectedRarity] = useState<string>('');
   const [isLoadingCards, setIsLoadingCards] = useState(false);
   const cardsFetchPromiseRef = useRef<Promise<void> | null>(null);
+  const [elementCardCounts, setElementCardCounts] = useState<Record<string, number>>({ lightning: 0, darkness: 0, water: 0, heart: 0 });
+  const [isLoadingElementCardCounts, setIsLoadingElementCardCounts] = useState(false);
+  const elementCountsFetchPromiseRef = useRef<Promise<void> | null>(null);
 
   // Update journal completion state when external prop changes
   useEffect(() => {
@@ -1231,21 +1234,39 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
 
   // Get card counts for each element
   const getElementCardCounts = () => {
-    const counts: { [key: string]: number } = {
-      lightning: 0,
-      darkness: 0, 
-      water: 0,
-      heart: 0
-    };
-    
-    cards.forEach(card => {
-      if (card.element?.toLowerCase() in counts) {
-        counts[card.element.toLowerCase()]++;
-      }
-    });
-    
-    return counts;
+    return elementCardCounts;
   };
+
+  // Load compact count data separately so the element chooser does not wait
+  // for the full card catalog and all its metadata.
+  const fetchElementCardCounts = useCallback(async () => {
+    if (elementCountsFetchPromiseRef.current) return elementCountsFetchPromiseRef.current;
+    setIsLoadingElementCardCounts(true);
+    const request = (async () => {
+      try {
+        const { data, error } = await supabaseBrowser.from('cards').select('element');
+        if (error) throw error;
+        const counts: Record<string, number> = { lightning: 0, darkness: 0, water: 0, heart: 0 };
+        (data || []).forEach((row: any) => {
+          const element = String(row?.element || '').toLowerCase();
+          if (Object.prototype.hasOwnProperty.call(counts, element)) counts[element] += 1;
+        });
+        setElementCardCounts(counts);
+      } catch (error) {
+        console.error('Error fetching element card counts:', error);
+      } finally {
+        setIsLoadingElementCardCounts(false);
+      }
+    })();
+    elementCountsFetchPromiseRef.current = request;
+    try { await request; } finally {
+      if (elementCountsFetchPromiseRef.current === request) elementCountsFetchPromiseRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) fetchElementCardCounts();
+  }, [open, fetchElementCardCounts]);
 
   // Helper: after coin-related changes, refresh profile from server
   const updateHeartCoins = async (_newAmount: number) => {
@@ -1263,7 +1284,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   const [isEnlargedCardFlipped, setIsEnlargedCardFlipped] = useState(false);
   const [cardRotation, setCardRotation] = useState(0); // For 360° spin mode
   const [isAnimatingFlip, setIsAnimatingFlip] = useState(false); // For smooth flip transition
-  const [merchRotation, setMerchRotation] = useState(0); // For merch 360° spin mode
+  const merchSpinControlsRef = useRef<TiltSpinCardControls | null>(null);
   const [isMerchAnimatingFlip, setIsMerchAnimatingFlip] = useState(false); // For merch flip transition
   const [isMerchFlipped, setIsMerchFlipped] = useState(false); // Which side of merch is showing
   // In-site card checkout for PAY WITH $ (replaces opening the Stripe Payment Link)
@@ -4902,7 +4923,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             SELECT AN ELEMENT TO VIEW CARDS
                           </div>
 
-                          {isLoadingCards && (
+                          {isLoadingElementCardCounts && (
                             <div className="py-2 text-center text-xs text-white/60">Loading card counts…</div>
                           )}
                           <div className="grid grid-cols-4 gap-1 justify-center place-items-center mx-auto" style={{ marginTop: '0px' }}>
@@ -5949,7 +5970,6 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
               className="absolute inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 rounded-lg"
               onClick={() => {
                 setActiveMerchItem(null);
-                setMerchRotation(0);
                 setIsMerchFlipped(false);
                 setMerchFlipScale(1);
                 setShowEnlargedConfirm(false);
@@ -5973,7 +5993,6 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                   e.stopPropagation();
                   try { sfx.play('close', 0.7); } catch {}
                   setActiveMerchItem(null);
-                  setMerchRotation(0);
                   setShowEnlargedConfirm(false);
                 }}
                 onMouseEnter={() => { playHoverSfx(0.3) }}
@@ -6172,12 +6191,21 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                       }
 
                       return (
-                        <div
-                          className="relative w-full h-[360px] flex items-center justify-center cursor-pointer group"
-                          style={{ animation: 'merchFloat 2.5s ease-in-out infinite' }}
+                        <TiltSpinCard
+                          className="relative w-full h-[360px] flex items-center justify-center cursor-grab active:cursor-grabbing group"
+                          maxRotateX={10}
+                          maxRotateY={18}
+                          sensitivity={0.3}
+                          returnDuration={400}
+                          enableSpin={true}
+                          spinSensitivity={0.8}
+                          controlsRef={merchSpinControlsRef}
                           onClick={() => {
-                            if (!backImage) return;
                             try { sfx.play('flip', 0.8); } catch {}
+                            merchSpinControlsRef.current?.addSpinRotation(180);
+                            if (!backImage) {
+                              return;
+                            }
                             setMerchFlipScale(0);
                             setTimeout(() => {
                               setIsMerchFlipped(prev => !prev);
@@ -6196,7 +6224,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             }}
                             draggable={false}
                           />
-                        </div>
+                        </TiltSpinCard>
                       );
                     })()}
 

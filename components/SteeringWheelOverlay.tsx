@@ -254,7 +254,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   const vsBase = Math.round(clamp(vmin * (scaleFactor * 0.97), vsMin, 980));
   // Apply global 80% size reduction to the wheel
   const vs = Math.round(vsBase * 0.8); // wheel square size at 80%
-  const yellowHubSize = 72; // Fixed size - yellow hub should never change size
+  const yellowHubSize = 68; // Slightly smaller than the blue power button
   const yellowItemSize = 68; // Fixed size - social media buttons should never change size
   // Resolve power (blue) button size responsively so beam can be positioned relative to it
   const powerCfgGlobal: any = getResponsiveValue((POS?.wheel as any)?.power) || {};
@@ -653,8 +653,8 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
           position: "absolute",
           bottom: `${buttonsBottomPercent}%`, // Same vertical level as blue button
           // Position to the left of center
-          left: `calc(50% - ${buttonOffsetPx}px - 4px)`,
-          transform: 'translate(-50%, 8px)',
+          left: `calc(50% - ${buttonOffsetPx}px - 14px)`,
+          transform: 'translate(-50%, 12px)',
           zIndex: 92,
           pointerEvents: showUI && !isDimmingOverlayActive && isUIUnlocked ? 'auto' : 'none',
           opacity: showUI ? 1 : 0,
@@ -740,8 +740,8 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         style={{
           position: "absolute",
           bottom: `${buttonsBottomPercent}%`, // Same vertical level as blue and yellow buttons
-          left: `calc(50% + ${buttonOffsetPx}px + 10px)`, // Nudge slightly further right
-          transform: 'translate(-50%, 8px)',
+          left: `calc(50% + ${buttonOffsetPx}px + 20px)`, // Nudge slightly further right
+          transform: 'translate(-50%, 12px)',
           zIndex: 92,
           pointerEvents: showUI && !isDimmingOverlayActive && isUIUnlocked ? 'auto' : 'none',
           opacity: showUI ? 1 : 0,
@@ -750,7 +750,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         }}
       >
         {(() => {
-          const joinSize: number = 72; // Fixed size to match yellow and blue buttons
+          const joinSize: number = 68; // Match yellow hub, slightly smaller than blue
           return (
             <div style={{ pointerEvents: showUI && !isDimmingOverlayActive && isUIUnlocked ? 'auto' : 'none' }}>
               {/* Signal button for live stream */}
@@ -857,7 +857,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
       {!hideStartButton && <button
         onClick={handleLaunch}
         data-no-track
-        className={`pointer-events-auto wheel-play${isStart ? ' chx' : ''} no-spotlight${isStart && startPulseOn ? ' start-pulse' : ''}`}
+        className={`pointer-events-auto wheel-play${isStart ? ' chx' : ''} no-spotlight${isStart && startPulseOn ? ' start-pulse' : ''}${isStart && !startPulseOn ? ' start-dimmed' : ''}`}
         style={{
           position: "absolute",
           // Anchor to cockpit buttons baseline with a fixed offset so position doesn't change across breakpoints
@@ -1169,6 +1169,10 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         .wheel-play.chx:hover .chx-icon{
           transform: none;
           filter: saturate(1.25) brightness(1.12);
+        }
+        .wheel-play.chx.start-dimmed {
+          opacity: .88;
+          filter: brightness(.9) saturate(.92) !important;
         }
         
         /* Power button styles */

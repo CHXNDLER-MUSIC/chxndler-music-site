@@ -293,6 +293,13 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
   const [beamOnly, setBeamOnly] = useState(true);
   const [beamEnabled, setBeamEnabled] = useState(false);
   const [powerBusy, setPowerBusy] = useState(false);
+  useEffect(() => {
+    if (!showWelcomeHomeModal) return;
+    // Keep the blue beam and its power control active while Welcome Home is shown
+    // after the initial warp.
+    setBeamColor('blue');
+    setBeamEnabled(true);
+  }, [showWelcomeHomeModal]);
   const [uiCloseSignal, setUiCloseSignal] = useState(0); // increment to force-close buttons/menus during warp
   // Gate overlay + HUD power-up until Start is pressed (or deep link)
   // NOTE: Do NOT auto-run warp on homepage; only enable after START click or deep link
@@ -3483,7 +3490,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
             right: 0,
             bottom: 0,
             // Keep visible once mounted; initial mount is deferred to avoid taking LCP
-            opacity: 1,
+            opacity: userClickedStart ? 1 : 0.3,
             transition: 'opacity 400ms ease-in-out',
             // Dynamically anchor PNG under the blue button when available; otherwise fallback to CSS
             backgroundPosition: beamBaseBgPos || undefined
@@ -3500,7 +3507,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
         uiUnlocked={isLanded}
         joinAlienOpen={joinAlienOpen}
         // Only show power as active when the blue display (HUD) is open
-        blueActive={beamColor === 'blue' && !!(showHUD)}
+        blueActive={beamColor === 'blue' && !!(showHUD || beamEnabled)}
         onJoinToggle={setJoinAlienOpen}
         onBeamColorChange={handleBeamToggle}
         closeAllSignal={uiCloseSignal}
@@ -3570,7 +3577,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
               transform: 'translateX(-50%)',
               width: 'calc(var(--display-width) + 32px)',
               paddingTop: '0px',
-              zIndex: 93,
+              zIndex: 101,
               ['--hud-y']: `${hudYOffset}px`,
               pointerEvents: cockpitVisible ? 'auto' : 'none'
             }}

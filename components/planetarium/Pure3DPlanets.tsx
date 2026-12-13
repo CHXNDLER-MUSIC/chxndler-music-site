@@ -791,6 +791,8 @@ export default function Pure3DPlanets({
 
     // Song orbit groups for animation
     const songOrbitGroups: { group: THREE.Group; speed: number }[] = [];
+    // Acoustic variants orbit their original song planet instead of the element planet.
+    const songVariantOrbitGroups: { group: THREE.Group; speed: number }[] = [];
 
     debug('Building planets with songsByElement:', songsByElement, 'songs count:', songs.length);
 
@@ -828,18 +830,25 @@ export default function Pure3DPlanets({
       // Add song planets orbiting around this element
       const elementSongs = songsByElement[p.id] || [];
       debug(`Element ${p.id} has ${elementSongs.length} songs`);
+      const isOceanGirlAcoustic = (song: any) => {
+        const slug = String(song.slug || song.id || '').toLowerCase().replace(/_/g, '-');
+        const title = String(song.title || '').trim().toLowerCase();
+        return slug === 'ocean-girl-acoustic' || title === 'ocean girl (acoustic)';
+      };
+      const oceanGirlAcoustic = p.id === 'water' ? elementSongs.find(isOceanGirlAcoustic) : undefined;
+      const orbitingSongs = p.id === 'water' ? elementSongs.filter((song: any) => !isOceanGirlAcoustic(song)) : elementSongs;
       // Distance from element planet — add a bit more room for HEART songs
       const songOrbitBase = 10;
       const songOrbitRadius = p.id === 'heart' ? songOrbitBase + 4 : songOrbitBase;
 
-      if (elementSongs.length > 0) {
+      if (orbitingSongs.length > 0) {
         // Create song orbit group centered at the element position
         const songGroup = new THREE.Group();
         // Position the song group at the element's location
         songGroup.position.set(p.pos[0], p.pos[1], p.pos[2]);
 
-        elementSongs.forEach((song: any, idx: number) => {
-          const angle = (idx / elementSongs.length) * Math.PI * 2;
+        orbitingSongs.forEach((song: any, idx: number) => {
+          const angle = (idx / orbitingSongs.length) * Math.PI * 2;
           // Position relative to songGroup center (0,0,0)
           const songX = Math.cos(angle) * songOrbitRadius;
           const songZ = Math.sin(angle) * songOrbitRadius;
@@ -857,6 +866,29 @@ export default function Pure3DPlanets({
           // Add halo first (renders behind), then sphere
           songGroup.add(songHalo);
           songGroup.add(songSphere);
+
+          // Keep Ocean Girl Acoustic attached to Ocean Girl and animate it as a moon.
+          const isOceanGirl = String(song.slug || song.id || '').toLowerCase().replace(/_/g, '-') === 'ocean-girl'
+            || String(song.title || '').trim().toLowerCase() === 'ocean girl';
+          if (isOceanGirl && oceanGirlAcoustic) {
+            const acousticOrbit = new THREE.Group();
+            acousticOrbit.position.set(songX, 0, songZ);
+            const acousticSlug = oceanGirlAcoustic.slug || oceanGirlAcoustic.id;
+            const acousticReleased = oceanGirlAcoustic.is_released !== false;
+            const acousticRadius = 2.2;
+            const { mesh: acousticSphere, halo: acousticHalo } = createSongSphere(
+              p.id,
+              0.58,
+              [acousticRadius, 0, 0],
+              acousticReleased,
+            );
+            (acousticSphere as any).userData = { slug: acousticSlug, element: p.id, parentSong: songSlug };
+            songMeshMapRef.current.set(String(acousticSlug).toLowerCase(), acousticSphere);
+            acousticOrbit.add(acousticHalo);
+            acousticOrbit.add(acousticSphere);
+            songGroup.add(acousticOrbit);
+            songVariantOrbitGroups.push({ group: acousticOrbit, speed: 0.65 });
+          }
         });
 
         group.add(songGroup);
@@ -1284,6 +1316,9 @@ export default function Pure3DPlanets({
 
       // Orbit songs around their element planets
       songOrbitGroups.forEach(sg => {
+        sg.group.rotation.y = elapsed * sg.speed;
+      });
+      songVariantOrbitGroups.forEach(sg => {
         sg.group.rotation.y = elapsed * sg.speed;
       });
 

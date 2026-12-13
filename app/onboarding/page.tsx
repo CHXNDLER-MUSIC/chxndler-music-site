@@ -528,8 +528,12 @@ function OnboardingContent() {
                           alt={element.name}
                           className="w-14 h-14"
                           style={{
-                            filter: isHovered || isSelected ? `drop-shadow(0 0 8px ${elementColor})` : 'drop-shadow(0 0 2px #00FFFF)',
-                            transition: 'filter 0.3s ease'
+                            filter: isSelected
+                              ? `drop-shadow(0 0 5px ${elementColor}) drop-shadow(0 0 13px ${elementColor}) drop-shadow(0 0 24px ${elementColor})`
+                              : isHovered
+                                ? `drop-shadow(0 0 10px ${elementColor}) drop-shadow(0 0 18px ${elementColor}99)`
+                                : 'drop-shadow(0 0 2px #00FFFF)',
+                            transition: 'filter 0.3s ease',
                           }}
                         />
                       </div>

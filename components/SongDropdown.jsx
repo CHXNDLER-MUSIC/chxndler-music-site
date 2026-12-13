@@ -28,7 +28,7 @@ function ElementIcon({ name }) {
   if (!validIcons.includes(iconKey)) return null;
   
   return (
-    <span className="holo-icon">
+    <span className="holo-icon" data-element={iconKey}>
       <OptimizedElementIcon name={iconKey} alt={name} className="w-9 h-9 shrink-0 object-contain" width={36} height={36} />
     </span>
   );
@@ -122,11 +122,22 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
     () => selectedSong?.subtitle || canonicalSongMeaning(selectedSong?.title || '') || '',
     [selectedSong]
   );
-
   const currentElementId = ['heart', 'water', 'lightning', 'darkness'].includes(normalizeSlug(currentId))
     ? currentId
     : null;
   const selectedElementColor = songElementColor(currentElementId || selectedSong?.icon || currentId);
+  const currentOceanGirl = String(selectedSong?.title || '').trim().toLowerCase() === 'ocean girl'
+    || String(selectedSong?.title || '').trim().toLowerCase().startsWith('ocean girl (')
+    || String(selectedSong?.slug || selectedSong?.id || currentId || '').trim().toLowerCase().replace(/_/g, '-').startsWith('ocean-girl');
+  const oceanGirlVersionTitle = `${selectedSong?.title || ''} ${selectedSong?.id || currentId || ''}`.toLowerCase();
+  const songLabelColor = currentOceanGirl
+    ? /acoustic/.test(oceanGirlVersionTitle) ? '#38B6FF' : /remix/.test(oceanGirlVersionTitle) ? '#FC54AF' : '#F2EF1D'
+    : selectedElementColor;
+  const getOceanGirlVersion = mode => {
+    const title = mode === 'electric' ? 'ocean girl' : `ocean girl (${mode})`;
+    return allItems.find(item => String(item.title || '').trim().toLowerCase() === title)
+      || (mode === 'electric' ? selectedSong : allItems.find(item => String(item.slug || item.id || '').toLowerCase().replace(/_/g, '-') === `ocean-girl-${mode}`));
+  };
 
   // Check if currentId is an element planet (not in items list) - used for display
   const isElementWarp = useMemo(() => {
@@ -303,8 +314,8 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         onKeyDown={onTriggerKeyDown}
         className="songs-trigger relative w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
         style={{
-          height: inConsole ? 76 : 128,
-          minHeight: inConsole ? 76 : 128,
+          height: inConsole ? (currentOceanGirl ? 100 : 76) : 128,
+          minHeight: inConsole ? (currentOceanGirl ? 100 : 76) : 128,
           ...(inConsole ? { backgroundColor: 'rgba(38, 88, 102, 0.92)' } : {})
         }}
       >
@@ -313,7 +324,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
             <ElementIcon name={selectedSong.icon} />
           </span>
         )}
-        <span className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 text-center">
+        <span className={`flex min-w-0 flex-1 flex-col items-center text-center ${currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'}`}>
             <span
               className={`songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap ${!currentId ? 'songs-label-music' : ''}`}
               style={!currentId ? {
@@ -324,7 +335,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                 gap: 8,
                 // Tight, close white glow around the letters (no halo)
                 textShadow: '0 0 2px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.65)'
-              } : { color: selectedElementColor }}
+              } : { color: songLabelColor }}
             >
               {(() => {
                 if (!currentId) return <><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>MUSIC</span></>;
@@ -344,6 +355,26 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="opacity-80 text-[#9EEBFF]"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
       </button>
+      {currentOceanGirl && <div role="group" aria-label="Ocean Girl version" className="absolute bottom-2 left-1/2 z-[100001] flex -translate-x-1/2 items-center justify-center gap-1.5">
+        {['electric', 'acoustic', 'remix'].map(mode => {
+          const target = getOceanGirlVersion(mode);
+          const isVersionActive = target && normalizeSlug(target.id) === normalizeSlug(currentId || activeId);
+          const versionColor = mode === 'electric' ? '#F2EF1D' : mode === 'remix' ? '#FC54AF' : '#38DFF5';
+          const versionRgb = mode === 'electric' ? '242,239,29' : mode === 'remix' ? '252,84,175' : '56,223,245';
+          return <button key={mode} type="button" disabled={!target || (!!target.locked && !isAdmin)} aria-pressed={!!isVersionActive}
+            onClick={event => {
+              event.stopPropagation();
+              if (!target || (!!target.locked && !isAdmin)) return;
+              setActiveId(target.id);
+              setOpen(false);
+              onChange?.(target.id);
+              try { setTimeout(() => playerStore.getState().setHover(null), 0); } catch {}
+            }}
+            className="rounded-full border px-2 py-0.5 text-[9px] font-extrabold tracking-wide transition disabled:cursor-not-allowed disabled:opacity-40"
+            style={{ color: versionColor, borderColor: `rgba(${versionRgb},${isVersionActive ? '1' : '.6'})`, background: isVersionActive ? `rgba(${versionRgb},.2)` : 'rgba(5,20,30,.82)', boxShadow: isVersionActive ? `0 0 12px rgba(${versionRgb},.85), inset 0 0 8px rgba(${versionRgb},.35)` : 'none', textShadow: isVersionActive ? `0 0 7px rgba(${versionRgb},.95)` : 'none' }}
+          >{mode.toUpperCase()}</button>;
+        })}
+      </div>}
       {/* Dropdown list rendered via portal to escape stacking context */}
       {open && mounted && triggerRect && typeof window !== 'undefined' ? createPortal(
         <div
@@ -718,11 +749,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     default: return 'rgba(25, 227, 255, 0.4)';
                   }
                 };
+                const elementLabel = el.toUpperCase();
+                const elementLabelColor = songElementColor(el);
                 return (
                   <button
                     key={el}
                     type="button"
                     data-element={el}
+                    aria-label={`Filter ${elementLabel}`}
                     onMouseEnter={() => {
                       try { const a = elementFilterHoverRef.current; if (a) { a.currentTime = 0; a.volume = 0.3; a.play().catch(()=>{}); } } catch {}
                     }}
@@ -734,7 +768,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                       setHighlight(0);
                       try { sfx.play('change', 0.35); } catch {}
                     }}
-                    className={`filter-pill inline-flex items-center justify-center p-1 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
+                    className={`filter-pill inline-flex flex-col items-center justify-center gap-0.5 p-1 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
                       active 
                         ? '' 
                         : 'hover:bg-cyan-400/10'
@@ -742,6 +776,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     aria-pressed={active}
                   >
                     <OptimizedElementIcon name={el} alt={el} className={`element-filter-icon element-filter-icon-${el} w-10 h-10 object-contain`} width={40} height={40} />
+                    <span aria-hidden="true" style={{ color: elementLabelColor, fontSize: 8, lineHeight: '10px', fontWeight: 800, letterSpacing: '.08em', textShadow: `0 0 4px ${elementLabelColor}88` }}>{elementLabel}</span>
                   </button>
                 );
               })}
@@ -768,6 +803,18 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
             // Ensure a stable, non-empty, unique key for each row.
             // Prefer slug/id, then title, then a deterministic index-based fallback.
             const rowKey = (s && (s.id || s.slug || s.title)) ? String(s.id || s.slug || s.title) : `item-${i}`;
+            const rowSongTitle = String(s.title || s.slug || s.id || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+            const rowVersionFamily = ['ocean girl', 'always on my mind', 'alone'].find(base =>
+              rowSongTitle === base || rowSongTitle.startsWith(`${base} (`)
+            );
+            const rowVersionSong = mode => {
+              if (!rowVersionFamily) return null;
+              const title = mode === 'electric' ? rowVersionFamily : `${rowVersionFamily} (${mode})`;
+              return allItems.find(item => String(item.title || '').trim().toLowerCase() === title)
+                || (mode === 'electric' && !/\((?:acoustic|remix)\)/i.test(String(s.title || '')) ? s : null)
+                || allItems.find(item => String(item.slug || item.id || '').toLowerCase().replace(/_/g, '-') === title.replace(/ /g, '-'));
+            };
+            const currentRowSongId = normalizeSlug(currentId || activeId);
 
             return (
               <div
@@ -877,7 +924,37 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     image.style.visibility = 'hidden';
                   }}
                 />
-                <span className="song-title min-w-0 flex-1 truncate font-semibold" style={{ color: songTitleColor(s.icon), textShadow: '0 0 1px currentColor, 0 0 2px currentColor' }}>{s.title}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="song-title block truncate font-semibold" style={{
+                    color: songTitleColor(s.icon),
+                    textShadow: isActive ? `0 0 2px ${songTitleColor(s.icon)}, 0 0 4px ${songTitleColor(s.icon)}66` : '0 0 1px currentColor',
+                    filter: isActive ? 'brightness(1.25)' : undefined,
+                  }}>{s.title}</span>
+                  {rowVersionFamily && <span role="group" aria-label={`${s.title} version`} className="mt-1 flex flex-wrap gap-1">
+                    {['electric', 'acoustic', 'remix'].map(mode => {
+                      const target = rowVersionSong(mode);
+                      const unavailableRemix = rowVersionFamily === 'always on my mind' && mode === 'remix';
+                      const isVersionActive = target && normalizeSlug(target.id) === currentRowSongId;
+                      const versionColor = mode === 'electric' ? '#F2EF1D' : mode === 'remix' ? '#FC54AF' : '#38DFF5';
+                      const versionRgb = mode === 'electric' ? '242,239,29' : mode === 'remix' ? '252,84,175' : '56,223,245';
+                      return <button key={mode} type="button" disabled={unavailableRemix || !target || (!!target.locked && !isAdmin)} aria-pressed={!!isVersionActive}
+                        onPointerDown={event => { event.stopPropagation(); }}
+                        onTouchStart={event => { event.stopPropagation(); touchStateRef.current = { id: null, startX: 0, startY: 0, moved: true }; }}
+                        onTouchEnd={event => { event.stopPropagation(); event.preventDefault(); }}
+                        onClick={event => {
+                          event.stopPropagation();
+                          if (unavailableRemix || !target || (!!target.locked && !isAdmin)) return;
+                          setActiveId(target.id);
+                          setOpen(false);
+                          onChange?.(target.id);
+                          try { setTimeout(() => playerStore.getState().setHover(null), 0); } catch {}
+                        }}
+                        className="rounded-full border px-2 py-0.5 text-[9px] font-extrabold tracking-wide transition disabled:cursor-not-allowed disabled:opacity-40"
+                        style={{ color: isVersionActive ? '#06151c' : versionColor, borderColor: `rgba(${versionRgb},${isVersionActive ? '.95' : '.55'})`, background: isVersionActive ? versionColor : 'rgba(5,20,30,.42)', boxShadow: isVersionActive ? `0 0 10px rgba(${versionRgb},.65)` : 'none' }}
+                      >{mode.toUpperCase()}</button>;
+                    })}
+                  </span>}
+                </span>
                 <span className="ml-auto shrink-0"><ElementIcon name={s.icon} /></span>
                 {isLocked && (
                   <span className="ml-2 flex items-center gap-1.5 shrink-0">
@@ -1003,6 +1080,10 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           transform: scale(1.1); 
           animation-duration: 1.5s; 
         }
+        .opt[aria-selected="true"] .holo-icon[data-element="heart"] img { filter: drop-shadow(0 0 5px rgba(252,84,175,1)) drop-shadow(0 0 14px rgba(252,84,175,.8)); }
+        .opt[aria-selected="true"] .holo-icon[data-element="water"] img { filter: drop-shadow(0 0 5px rgba(56,182,255,1)) drop-shadow(0 0 14px rgba(56,182,255,.8)); }
+        .opt[aria-selected="true"] .holo-icon[data-element="lightning"] img { filter: drop-shadow(0 0 5px rgba(242,239,29,1)) drop-shadow(0 0 14px rgba(242,239,29,.8)); }
+        .opt[aria-selected="true"] .holo-icon[data-element="darkness"] img { filter: drop-shadow(0 0 5px rgba(255,255,255,1)) drop-shadow(0 0 14px rgba(255,255,255,.75)); }
         .opt:hover .song-title{ 
           text-shadow: 0 0 1px currentColor, 0 0 2px currentColor; 
           filter: none;
@@ -1090,6 +1171,28 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         }
         .filter-pill[data-element="darkness"][aria-pressed="true"] {
           box-shadow: 0 0 10px rgba(255,255,255,.8), 0 0 22px rgba(255,255,255,.45), inset 0 0 8px rgba(255,255,255,.5);
+        }
+        .filter-pill[data-element]:hover,
+        .filter-pill[data-element][aria-pressed="true"] {
+          background: transparent !important;
+          box-shadow: none !important;
+        }
+        .filter-pill[data-element="heart"]:is(:hover, [aria-pressed="true"]) .element-filter-icon-heart {
+          filter: brightness(1.35) saturate(1.25) drop-shadow(0 0 2px rgba(252,84,175,1)) drop-shadow(0 0 7px rgba(252,84,175,.95)) drop-shadow(0 0 13px rgba(252,84,175,.7)) !important;
+        }
+        .filter-pill[data-element="water"]:is(:hover, [aria-pressed="true"]) .element-filter-icon-water {
+          filter: brightness(1.35) saturate(1.25) drop-shadow(0 0 2px rgba(56,182,255,1)) drop-shadow(0 0 7px rgba(56,182,255,.95)) drop-shadow(0 0 13px rgba(56,182,255,.7)) !important;
+        }
+        .filter-pill[data-element="lightning"]:is(:hover, [aria-pressed="true"]) .element-filter-icon-lightning {
+          filter: brightness(1.35) saturate(1.25) drop-shadow(0 0 2px rgba(242,239,29,1)) drop-shadow(0 0 7px rgba(242,239,29,.95)) drop-shadow(0 0 13px rgba(242,239,29,.7)) !important;
+        }
+        .filter-pill[data-element="darkness"]:is(:hover, [aria-pressed="true"]) .element-filter-icon-darkness {
+          filter: brightness(1.35) saturate(1.25) drop-shadow(0 0 2px rgba(255,255,255,1)) drop-shadow(0 0 7px rgba(255,255,255,.95)) drop-shadow(0 0 13px rgba(255,255,255,.7)) !important;
+        }
+        .filter-pill[data-element]:hover span[aria-hidden="true"],
+        .filter-pill[data-element][aria-pressed="true"] span[aria-hidden="true"] {
+          filter: brightness(1.35);
+          text-shadow: 0 0 6px currentColor, 0 0 12px currentColor !important;
         }
       `}</style>
     </div>
