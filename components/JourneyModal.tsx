@@ -262,7 +262,7 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
               opacity: 0.9
             }}
           >
-            Choose the path that feels true to your heart right now.
+            Choose the path that feels true to your heart.
           </div>
         </div>
         

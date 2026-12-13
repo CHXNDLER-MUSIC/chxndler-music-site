@@ -265,7 +265,7 @@ export default function JourneyButton({ asChild = false, children, onClick, onHo
                   opacity: 0.9
                 }}
               >
-                Choose the path that feels true to your heart right now.
+                Choose the path that feels true to your heart.
               </div>
             </div>
             

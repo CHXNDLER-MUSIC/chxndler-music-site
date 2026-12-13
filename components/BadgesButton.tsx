@@ -455,7 +455,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
             </button>
             
             {/* Header */}
-            <div className="flex justify-between items-center mb-3 pt-4">
+            <div className="flex justify-between items-center mb-2 pt-1">
               {selectedCategory && (
                 <button
                   onClick={() => {

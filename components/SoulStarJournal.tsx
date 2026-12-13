@@ -1691,12 +1691,10 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                   try { sfx.play('hover', 0.6); } catch {}
                   const color = journalState.isPrivate ? '#FF69B4' : '#00FF00';
                   e.currentTarget.style.transform = 'scale(1.08)';
-                  e.currentTarget.style.boxShadow = `0 0 20px ${color}, 0 0 35px ${color}80, 0 0 50px ${color}60`;
                   e.currentTarget.style.textShadow = `0 0 10px ${color}, 0 0 18px ${color}, 0 0 28px ${color}`;
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.transform = 'scale(1)';
-                  e.currentTarget.style.boxShadow = '';
                   e.currentTarget.style.textShadow = journalState.isPrivate ? '0 0 8px #FF69B4, 0 0 15px #FF69B4' : '0 0 8px #00FF00, 0 0 15px #00FF00';
                 }}
                 className="absolute top-0 right-0 px-3 py-1 rounded text-sm font-semibold transition-all duration-200 z-10"

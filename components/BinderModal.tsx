@@ -1274,7 +1274,7 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
                 style={{
                   background: 'rgba(255,105,180,0.1)',
                   border: '2px solid #FF69B4',
-                  boxShadow: '0 0 20px rgba(255,105,180,0.8), 0 0 30px rgba(255,105,180,0.6), 0 0 40px rgba(255,105,180,0.4)',
+                  boxShadow: 'none',
                   textShadow: '0 0 10px rgba(255,105,180,0.8)',
                   backdropFilter: 'blur(10px)',
                 }}

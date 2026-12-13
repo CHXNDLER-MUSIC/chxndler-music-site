@@ -3140,7 +3140,7 @@ const HUDPanel = React.memo(function HUDPanel({
               ? { top: '9%', left: '50%', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
               : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 54 : 46), right: 0 }),
             width: inConsole ? 300 : 'auto',
-            display: 'flex',
+            display: showPlanets ? 'none' : 'flex',
             flexDirection: 'column',
             alignItems: inConsole ? 'center' : 'flex-end',
             // Slightly larger gap so the button isn't attached to the cover

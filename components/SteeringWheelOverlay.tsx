@@ -863,9 +863,9 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
           // Anchor to cockpit buttons baseline with a fixed offset so position doesn't change across breakpoints
           bottom: `calc(${buttonsBottomPercent}% - ${startBottomOffsetPx}px)`,
           left: '50%',
-          // Slightly larger start button for better prominence
-          width: startButtonSizePx * 1.02,
-          height: startButtonSizePx * 1.02,
+          // Keep the START control slightly smaller than its configured size.
+          width: startButtonSizePx * 0.95,
+          height: startButtonSizePx * 0.95,
           borderRadius: 9999,
           transform: `translate(-50%, 0)`,
           zIndex: 9999, // HIGHEST z-index to ensure always clickable
