@@ -153,7 +153,7 @@
   /* Fine-tune the vertical alignment of the light beam base PNG */
   /* Negative moves the PNG up; positive moves it down */
   /* Align the grey base asset's visible center mark with the blue button's top center. */
-  --beam-base-nudge: -353px;
+  --beam-base-nudge: -343px;
   --display-touch-top: calc(var(--buttons-bottom, 36%) + var(--beam-gap-px));
   --display-touch-bottom: var(--beam-bottom);
   

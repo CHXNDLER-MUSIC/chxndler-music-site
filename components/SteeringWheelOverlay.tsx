@@ -261,7 +261,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   const powerSizePx: number = typeof powerCfgGlobal.sizePx === 'number' ? powerCfgGlobal.sizePx : 72;
   // Fixed button positions to prevent movement on mobile
   const buttonOffsetPx = 100; // Fixed horizontal offset
-  const buttonsBottomPercent = 22.5; // Shared baseline for the yellow, blue, and pink buttons
+  const buttonsBottomPercent = 20.5; // Shared baseline for the yellow, blue, and pink buttons, nudged toward START
   const startButtonBottomPercent = 25.5; // Keep START at its existing position
 
   // Mobile-specific fine tuning: align yellow hub perfectly with blue/pink on phones

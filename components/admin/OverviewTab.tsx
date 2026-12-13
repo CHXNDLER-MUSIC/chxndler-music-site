@@ -165,6 +165,8 @@ export default function OverviewTab() {
   const [practiceCalendarPosition, setPracticeCalendarPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const [practiceHistoryOpen, setPracticeHistoryOpen] = useState(false);
   const [practiceHistory, setPracticeHistory] = useState<Array<{ title: string; count: number }>>([]);
+  const [practiceHistoryDays, setPracticeHistoryDays] = useState<string[]>([]);
+  const [practiceHistoryPeriod, setPracticeHistoryPeriod] = useState<"week" | "month">("week");
   const [focusCollapsed, setFocusCollapsed] = useState(false);
   const [taskListCollapsed, setTaskListCollapsed] = useState(false);
   const [songMenuOpen, setSongMenuOpen] = useState(false);
@@ -176,15 +178,19 @@ export default function OverviewTab() {
     try {
       const all = JSON.parse(localStorage.getItem(PRACTICE_STORAGE_KEY) || "{}");
       const counts = new Map<string, number>();
-      Object.values(all).forEach(entries => {
+      const days: string[] = [];
+      Object.entries(all).forEach(([date, entries]) => {
         if (!Array.isArray(entries)) return;
+        if (entries.length && /^\d{4}-\d{2}-\d{2}$/.test(date)) days.push(date);
         entries.forEach((entry: { title?: unknown }) => {
           if (typeof entry?.title !== "string" || !entry.title.trim()) return;
           counts.set(entry.title, (counts.get(entry.title) || 0) + 1);
         });
       });
       setPracticeHistory([...counts].map(([title, count]) => ({ title, count })).sort((a, b) => b.count - a.count || a.title.localeCompare(b.title)));
-    } catch { setPracticeHistory([]); }
+      setPracticeHistoryDays([...new Set(days)].sort());
+      setPracticeHistoryPeriod("week");
+    } catch { setPracticeHistory([]); setPracticeHistoryDays([]); }
     setPracticeHistoryOpen(true);
   }
 
@@ -397,6 +403,14 @@ export default function OverviewTab() {
   const calendarDays = Array.from({ length: 42 }, (_, index) => new Date(calendarGridStart.getFullYear(), calendarGridStart.getMonth(), calendarGridStart.getDate() + index));
   const calendarMonthLabel = practiceCalendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   const practiceDateLabel = parseLocalDate(practiceDate).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+  const historyToday = parseLocalDate(localToday());
+  const historyWeekStart = new Date(historyToday.getFullYear(), historyToday.getMonth(), historyToday.getDate() - ((historyToday.getDay() + 6) % 7));
+  const historyMonthStart = new Date(historyToday.getFullYear(), historyToday.getMonth(), 1);
+  const historyWeekDates = practiceHistoryDays.filter(value => { const date = parseLocalDate(value); return date >= historyWeekStart && date <= historyToday; });
+  const historyMonthDates = practiceHistoryDays.filter(value => { const date = parseLocalDate(value); return date >= historyMonthStart && date <= historyToday; });
+  const historyPeriodCount = practiceHistoryPeriod === "week" ? historyWeekDates.length : historyMonthDates.length;
+  const historyPeriodGoal = practiceHistoryPeriod === "week" ? 7 : 30;
+  const historyPiePercent = Math.min(100, historyPeriodCount / historyPeriodGoal * 100);
 
   const chooser = <div ref={songChooserRef} className="relative">
     <button type="button" aria-label={savingSong ? "Saving song selection" : "Change featured song"} title={savingSong ? "Saving song selection" : "Change featured song"} aria-haspopup="listbox" aria-expanded={songMenuOpen} disabled={savingSong || loading || !songs.length} onClick={() => setSongMenuOpen(open => !open)} className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[.12] bg-black/20 text-sm font-semibold text-[#FD52AF] transition hover:border-[#FD52AF]/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
@@ -418,7 +432,7 @@ export default function OverviewTab() {
             <button ref={practiceDateButtonRef} type="button" aria-label={`Choose practice date, ${practiceDateLabel}`} aria-expanded={practiceCalendarOpen} onClick={() => { const date = parseLocalDate(practiceDate); setPracticeCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1)); setPracticeCalendarOpen(open => !open); }} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-3 py-2 text-base font-black text-[#ff66b4] transition hover:bg-[#FD52AF]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]">{practiceDateLabel}<ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${practiceCalendarOpen ? "rotate-180" : ""}`}/></button>
             <button type="button" aria-label="View previous practice sessions" title="Previous sessions" onClick={openPracticeHistory} className="grid h-10 w-10 place-items-center rounded-lg border border-white/10 text-[#ff9dcd] transition hover:border-[#FD52AF]/45 hover:bg-[#FD52AF]/10"><BookOpen size={19}/></button>
           </div>
-          {practiceFinishConfirm ? <div className="flex items-center gap-2"><span className="hidden text-sm font-semibold text-white/75 sm:inline">Are you sure?</span><button type="button" disabled={practiceFinishSaving} onClick={() => { setPracticeFinishConfirm(false); setPracticeFinishError(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold text-white/65 disabled:opacity-50">Cancel</button><button type="button" disabled={practiceFinishSaving} onClick={finishPracticeSession} className="rounded-lg bg-[#FD52AF] px-3 py-2 text-sm font-bold text-black disabled:opacity-60">{practiceFinishSaving ? "Saving…" : "Finish"}</button></div> : <button type="button" onClick={() => { setPracticeFinishError(""); setPracticeFinishConfirm(true); }} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-bold text-black transition hover:bg-[#ff79c3]">Finish</button>}
+          {practiceFinishConfirm ? <div className="flex items-center gap-2"><span className="hidden text-sm font-semibold text-white/75 sm:inline">Are you sure?</span><button type="button" disabled={practiceFinishSaving} onClick={() => { setPracticeFinishConfirm(false); setPracticeFinishError(""); }} className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold text-white/65 disabled:opacity-50">Cancel</button><button type="button" disabled={practiceFinishSaving} onClick={finishPracticeSession} aria-label={practiceFinishSaving ? "Saving practice session" : "Confirm finish"} title={practiceFinishSaving ? "Saving…" : "Finish"} className="grid h-10 w-10 place-items-center rounded-full border border-[#F2EF1D]/55 text-[#F2EF1D] transition hover:bg-[#F2EF1D]/10 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6"/></svg></button></div> : <button type="button" onClick={() => { setPracticeFinishError(""); setPracticeFinishConfirm(true); }} aria-label="Finish practice session" title="Finish" className="grid h-10 w-10 place-items-center rounded-full border border-[#F2EF1D]/55 text-[#F2EF1D] transition hover:bg-[#F2EF1D]/10"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6"/></svg></button>}
         </header>
         {practiceFinishError && <p role="alert" className="shrink-0 border-b border-red-400/20 bg-red-400/[.07] px-4 py-2 text-sm text-red-200 sm:px-6">{practiceFinishError}</p>}
         {practiceCalendarOpen && practiceCalendarPosition && createPortal(<div ref={practiceCalendarRef} role="dialog" aria-label="Choose practice date" style={{ position: "fixed", top: practiceCalendarPosition.top, left: practiceCalendarPosition.left, width: practiceCalendarPosition.width }} className="z-[1300] rounded-2xl border border-[#FD52AF]/35 bg-[#111116] p-4 shadow-[0_20px_70px_rgba(0,0,0,.8)]">
@@ -430,7 +444,23 @@ export default function OverviewTab() {
           })}</div>
         </div>, document.body)}
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><PracticeTab date={practiceDate}/></div>
-        {practiceHistoryOpen && <div className="fixed inset-0 z-[1250] grid place-items-center bg-black/65 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPracticeHistoryOpen(false); }}><section role="dialog" aria-modal="true" aria-label="Practice totals by song" className="max-h-[80dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#FD52AF]/30 bg-[#111116] p-5 shadow-2xl sm:p-6"><div className="mb-6 flex items-center"><h2 className="mr-auto flex items-center gap-2 text-lg font-bold text-white"><BookOpen size={20} className="text-[#ff9dcd]"/>Practice history</h2><button type="button" onClick={() => setPracticeHistoryOpen(false)} aria-label="Close history" className="rounded-lg px-2 py-1 text-xl text-white/55 hover:bg-white/10">×</button></div>{practiceHistory.length ? <div role="img" aria-label={`Horizontal bar chart of practice totals for ${practiceHistory.length} songs`} className="space-y-3">{practiceHistory.map((song, index) => { const colors = ["#ff52ad", "#38bdf8", "#facc15", "#a78bfa", "#4ade80", "#fb923c", "#2dd4bf", "#f472b6", "#818cf8", "#f87171"]; const color = colors[index % colors.length]; const maxCount = practiceHistory[0]?.count || 1; const width = Math.max(34, song.count / maxCount * 100); return <div key={song.title} className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-3"><div className="h-11 overflow-hidden rounded-lg bg-white/[.05]"><div className="flex h-full min-w-0 items-center overflow-hidden rounded-lg px-3 text-sm font-bold text-white transition-[width]" title={song.title} style={{ width: `${width}%`, backgroundColor: color, boxShadow: `0 0 14px ${color}55` }}><span className="truncate">{song.title}</span></div></div><span className="text-right text-base font-black tabular-nums" style={{ color }}>{song.count}</span></div>; })}</div> : <p className="rounded-xl border border-dashed border-white/10 p-8 text-center text-sm text-white/45">No practice sessions recorded yet.</p>}</section></div>}
+        {practiceHistoryOpen && <div className="fixed inset-0 z-[1250] grid place-items-center bg-black/65 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPracticeHistoryOpen(false); }}><section role="dialog" aria-modal="true" aria-label="Practice history" className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#FD52AF]/30 bg-[#111116] p-5 shadow-2xl sm:p-6">
+          <div className="mb-5 flex items-center"><h2 className="mr-auto flex items-center gap-2 text-lg font-bold text-white"><BookOpen size={20} className="text-[#ff9dcd]"/>Practice history</h2><button type="button" onClick={() => setPracticeHistoryOpen(false)} aria-label="Close history" className="rounded-lg px-2 py-1 text-xl text-white/55 hover:bg-white/10">×</button></div>
+          <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(0,.8fr)_minmax(0,1.4fr)]">
+            <div className="rounded-2xl border border-[#FD52AF]/25 bg-[#FD52AF]/[.07] p-4"><p className="text-[.65rem] font-bold uppercase tracking-[.16em] text-[#ff9dcd]">Total days practiced</p><p className="mt-2 text-4xl font-black tabular-nums text-white">{practiceHistoryDays.length}</p><p className="mt-1 text-xs text-white/45">Unique days with songs logged</p></div>
+            <div className="rounded-2xl border border-white/[.08] bg-white/[.025] p-3">
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Practice progress period">
+                {[{ id: "week" as const, label: "This week", count: historyWeekDates.length, goal: 7, color: "#38B6FF" }, { id: "month" as const, label: "This month", count: historyMonthDates.length, goal: 30, color: "#F2B84B" }].map(period => <button key={period.id} type="button" aria-pressed={practiceHistoryPeriod === period.id} onClick={() => setPracticeHistoryPeriod(period.id)} className={`rounded-xl border p-3 text-left transition ${practiceHistoryPeriod === period.id ? "bg-white/[.06]" : "border-transparent opacity-65 hover:opacity-100"}`} style={{ borderColor: practiceHistoryPeriod === period.id ? `${period.color}80` : "transparent", boxShadow: practiceHistoryPeriod === period.id ? `0 0 18px ${period.color}20` : undefined }}><span className="block text-xs font-bold" style={{ color: period.color }}>{period.label}</span><span className="mt-1 block text-2xl font-black tabular-nums text-white">{period.count}<span className="text-sm text-white/40">/{period.goal}</span></span></button>)}
+              </div>
+            </div>
+          </div>
+          <div className="mb-6 flex flex-col items-center gap-4 rounded-2xl border border-white/[.08] bg-black/15 p-4 sm:flex-row sm:justify-center sm:gap-8">
+            <div role="img" aria-label={`${historyPeriodCount} practice days out of ${historyPeriodGoal} ${practiceHistoryPeriod === "week" ? "days this week" : "days this month"}`} className="grid h-36 w-36 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(${practiceHistoryPeriod === "week" ? "#38B6FF" : "#F2B84B"} ${historyPiePercent}%, rgba(255,255,255,.09) ${historyPiePercent}% 100%)` }}><div className="grid h-28 w-28 place-content-center rounded-full bg-[#111116] text-center"><span className="text-3xl font-black tabular-nums text-white">{historyPeriodCount}<span className="text-sm text-white/40">/{historyPeriodGoal}</span></span><span className="mt-1 text-[.6rem] font-bold uppercase tracking-[.14em] text-white/40">days practiced</span></div></div>
+            <div className="space-y-2 text-sm"><p className="font-bold text-white">{practiceHistoryPeriod === "week" ? "This week" : "This month"}</p><p className="flex items-center gap-2 text-white/55"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: practiceHistoryPeriod === "week" ? "#38B6FF" : "#F2B84B" }}/>Practiced: {historyPeriodCount} days</p><p className="flex items-center gap-2 text-white/40"><span className="h-2.5 w-2.5 rounded-full bg-white/15"/>Remaining: {Math.max(0, historyPeriodGoal - historyPeriodCount)} days</p></div>
+          </div>
+          <h3 className="mb-3 text-xs font-bold uppercase tracking-[.16em] text-white/45">Songs practiced</h3>
+          {practiceHistory.length ? <div role="img" aria-label={`Bar chart of practice totals for ${practiceHistory.length} songs`} className="space-y-3">{practiceHistory.map((song, index) => { const colors = ["#ff52ad", "#38bdf8", "#facc15", "#a78bfa", "#4ade80", "#fb923c", "#2dd4bf", "#f472b6", "#818cf8", "#f87171"]; const color = colors[index % colors.length]; const maxCount = practiceHistory[0]?.count || 1; const width = Math.max(34, song.count / maxCount * 100); return <div key={song.title} className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-3"><div className="h-11 overflow-hidden rounded-lg bg-white/[.05]"><div className="flex h-full min-w-0 items-center overflow-hidden rounded-lg px-3 text-sm font-bold text-white transition-[width]" title={song.title} style={{ width: `${width}%`, backgroundColor: color, boxShadow: `0 0 14px ${color}55` }}><span className="truncate">{song.title}</span></div></div><span className="text-right text-base font-black tabular-nums" style={{ color }}>{song.count}</span></div>; })}</div> : <p className="rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-white/45">No practice sessions recorded yet.</p>}
+        </section></div>}
       </section>
     </div>, document.body)}
 
