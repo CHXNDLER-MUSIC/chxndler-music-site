@@ -1,53 +1,47 @@
-I want to love somebody
-I want somebody to love 
+YOU ARE YOU ARE A SU-PER-STAR
+YOU ARE YOU ARE A SU-PER-STAR
+ You tell me all your big dreams In the backseat of the car You say it like you mean it Like you know just who you are
+You ask, “What if nothing changes? What if I don't get that far?” Then you stare out the window Like you're wishing on a star
 
-I picked you flowers from the man who hangs on H street 
-Stopped by Maman to grab a coffee and your favorite pastry
-Spent my whole paycheck on two tickets to see Taylor swift
-Thought my love story would be more like this
+[PRE-CHORUS]
+And you don't even know it That's my favorite part—
 
-You’d look best in that dress
-with your legs around my chest
-I want tell you you’re beautiful  
-Just because you’re beautiful
-You’d look best in that dress
-with your legs around my chest
-I want tell you you’re beautiful  
-Just because you’re beautiful
+[CHORUS] YOU ARE YOU ARE A SU-PER-STAR
+YOU ARE YOU ARE A SU-PER-STAR
+I know that you’ll go far
+That's just who you are
+YOU ARE YOU ARE A SU-PER-STAR
 
-I want to love 
-I want to love somebody
-I want somebody to love 
+[VERSE 2] You dance around the kitchen Like nobody’s watching
+You reach for the moon
+Like nothing can stop you 
+You light up the whole room
+Anywhere you go
+Everybody's watching
+The star of the show
 
-3 shots at the bar, want to love in your car, I don’t know where we went wrong 
-But I can’t see us in the backyard with two kids and a dog
-I want to slow dance in the moonlight 
-Feel the sand between my toes
-How can love grow when the wind always blows
+[PRE-CHORUS]
+And you don't even know it That's my favorite part—
 
-Our feet in the sand
-Live free on the land
-How can love grow in a world made of sand
-Can love take root in ever-shifting sands?
+[CHORUS] YOU ARE YOU ARE A SU-PER-STAR
+YOU ARE YOU ARE A SU-PER-STAR
+I know that you’ll go far
+That's just who you are
+YOU ARE YOU ARE A SU-PER-STAR
 
-Pushing me on on on
-Pushing me on on on
-I want tell you you’re beautiful  
-Just because you’re beautiful
-Pushing me on on on
-Pushing me on on on
-I want tell you you’re beautiful  
-Just because you’re beautiful
+[BRIDGE]
+I hope your dreams come true
+Every wish on every star
+You keep chasing who you'll be She's already who you are
+Even if our paths divide
+And we end up worlds apart 
+I'll still see you shining  No matter how far
 
-I want to love 
-I want to love somebody
-I want somebody to love 
+[BUILD] And you don't even know it That's my favorite part
 
-It’s just love, it’s just love, it’s just love, it’s just love 
-It’s just love, it’s just love, it’s just love, it’s just love
-It’s just love, it’s just love, it’s just love, it’s just love
-It’s just love, it’s just love, it’s just love, it’s just love
-
-I want to love 
-I want to love somebody
-I want somebody to love 
+[FINAL CHORUS] [CHORUS] YOU ARE YOU ARE A SU-PER-STAR
+YOU ARE YOU ARE A SU-PER-STAR
+I know that you’ll go far
+I knew it from the start
+That's just who you are
+YOU ARE YOU ARE A SU-PER-STAR

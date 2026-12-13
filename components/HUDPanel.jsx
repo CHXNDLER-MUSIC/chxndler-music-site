@@ -2615,7 +2615,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 background: 'rgba(0, 20, 30, 0.7)',
                 border: '1px solid rgba(61, 245, 255, 0.4)',
                 borderRadius: '8px',
-                padding: '9px',
+                padding: '10px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -2637,7 +2637,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 e.currentTarget.style.transform = 'scale(1)';
               }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3DF5FF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3DF5FF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 {showPlanets ? (
                   <>
                     <path d="M4 6h16M4 12h16M4 18h16" />
@@ -3035,43 +3035,9 @@ const HUDPanel = React.memo(function HUDPanel({
                         ) : null}
                       </>
                     ) : null}
-                    {trackHoverPct != null && trackScrubPct == null ? (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: '50%',
-                          left: `${pct}%`,
-                          transform: 'translate(-50%, -50%)',
-                          width: 12,
-                          height: 12,
-                          borderRadius: '9999px',
-                          background: '#FFFFFF',
-                          boxShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 14px rgba(255,255,255,0.6)'
-                        }}
-                        aria-hidden
-                      />
-                    ) : null}
-
                     {/* Dragging cursor + time preview (below cursor, always at pointer position while dragging) */}
                     {trackScrubPct != null && liveDur > 0 ? (
                       <>
-                        {/* White circular handle at drag position */}
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: '50%',
-                            left: `${Math.max(0, Math.min(100, trackScrubPct * 100))}%`,
-                            transform: 'translate(-50%, -50%)',
-                            width: 12,
-                            height: 12,
-                            borderRadius: '9999px',
-                            background: '#FFFFFF',
-                            boxShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 14px rgba(255,255,255,0.6)',
-                            pointerEvents: 'none',
-                            zIndex: 3
-                          }}
-                          aria-hidden
-                        />
                         <div
                           style={{
                             position: 'absolute',

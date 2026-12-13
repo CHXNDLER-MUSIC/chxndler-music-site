@@ -17,19 +17,6 @@ import { songCoverPath } from "@/lib/songCover";
 import { canonicalSongMeaning } from "@/lib/songMeanings";
 
 function ElementIcon({ name }) {
-  const colorFor = (key) => {
-    const k = String(key || '').toLowerCase();
-    if (k.includes('water')) return '#38B6FF';
-  if (k.includes('heart')) return '#FC54AF';
-  if (k.includes('lightning') || k.includes('electric')) return '#FFC700';
-    if (k.includes('earth')) return '#F2EF1D';
-    if (k.includes('air')) return '#8BF9FF';
-    if (k.includes('dark')) return '#000000';
-    return '#38B6FF';
-  };
-  const outer = String(name || '').toLowerCase().includes('dark') ? '#19E3FF' : colorFor(name);
-  const glowStyle = { filter: `brightness(1.35) saturate(1.6) drop-shadow(0 0 16px ${outer}) drop-shadow(0 0 40px ${outer}) drop-shadow(0 0 70px ${outer})`, transform: 'translateZ(0)' };
-  
   // Map names to icon keys
   let iconKey = name;
   if (name === "electric") iconKey = "lightning";
@@ -41,8 +28,8 @@ function ElementIcon({ name }) {
   if (!validIcons.includes(iconKey)) return null;
   
   return (
-    <span className="holo-icon" style={glowStyle}>
-      <OptimizedElementIcon name={iconKey} alt={name} className="w-7 h-7 object-contain" width={28} height={28} />
+    <span className="holo-icon">
+      <OptimizedElementIcon name={iconKey} alt={name} className="w-9 h-9 shrink-0 object-contain" width={36} height={36} />
     </span>
   );
 }
@@ -88,7 +75,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
   const dragStartThumbPosRef = useRef(0);
   const dragTrackLenRef = useRef(0);
   const dragMaxScrollRef = useRef(0);
-  const GUTTER_W = 22; // px region at right edge treated as scrollbar gutter
+  const GUTTER_W = 26; // px region at right edge treated as scrollbar gutter
 
   // Tap vs scroll detection (mobile): register taps only when movement is small
   const TAP_MOVE_THRESHOLD = 12; // px
@@ -318,7 +305,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         style={{
           height: inConsole ? 76 : 128,
           minHeight: inConsole ? 76 : 128,
-          ...(inConsole ? { backgroundColor: 'rgba(5, 27, 32, 0.94)' } : {})
+          ...(inConsole ? { backgroundColor: 'rgba(19, 52, 63, 0.94)' } : {})
         }}
       >
         {currentId && !isElementWarp && selectedSong?.icon && (
@@ -328,7 +315,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         )}
         <span className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 text-center">
             <span
-              className="songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap"
+              className={`songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap ${!currentId ? 'songs-label-music' : ''}`}
               style={!currentId ? {
                 color: '#ffffff',
                 display: 'inline-flex',
@@ -1028,7 +1015,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           padding-right: 6px; /* small buffer to avoid overlap on macOS overlay scrollbars */
         }
         .holo-scrollbar::-webkit-scrollbar {
-          width: 16px;
+          width: 18px;
           background: rgba(8, 26, 32, 0.8);
           border-radius: 8px;
         }

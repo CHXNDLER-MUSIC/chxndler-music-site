@@ -1,5 +1,3 @@
-SOMEBODY TOO
-
 Somebody, somebody Somebody too (too-too)
 Somebody, somebody Just like you (you-you)
 

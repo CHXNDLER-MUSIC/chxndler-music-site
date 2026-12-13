@@ -1,5 +1,4 @@
 WHO TAUGHT YOU TO LOVE?
-
 Ooh, ooh
 Who taught you?
 Who taught you?

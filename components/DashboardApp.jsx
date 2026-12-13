@@ -166,6 +166,13 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     profileRef.current = profile;
   }, [profile]);
 
+  const getPostWarpMusicTrack = (welcomeType) => {
+    if (!authUserRef.current) return 'space-music';
+    const element = String(profileRef.current?.element || '').trim().toLowerCase();
+    if (['heart', 'water', 'lightning', 'darkness', 'center'].includes(element)) return element;
+    return welcomeType === 'home' ? 'heart' : 'space-music';
+  };
+
   // Tracks if user arrived via magic link (kept for backwards compatibility but no longer auto-opens modals)
   // After magic link login, user stays on opening page and START button routes to /onboarding if profile incomplete
   const cameFromMagicLinkRef = React.useRef(false);
@@ -1624,6 +1631,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     try {
       // Step 1: Check if user is logged in
       const { data: { session } } = await getSessionWithTimeout();
+      authUserRef.current = session?.user || null;
 
       let needsOnboarding = false;
       let needsWelcomeHome = false;
@@ -1686,6 +1694,9 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
 
         // Set welcome audio type: logged out → welcome-to-the-heartverse
         welcomeAudioTypeRef.current = 'heartverse';
+        if (startInFlightRef.current && !userSelected && !pendingTrackPlay) {
+          try { audioManager?.preloadTrack('space-music'); } catch {}
+        }
       } else {
         // Step 2: Fetch profile_complete directly from Supabase
         if (process.env.NODE_ENV !== "production") console.log("🚀 Fetching profile_complete from Supabase for user:", session.user.id);
@@ -1694,6 +1705,10 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
           .select('profile_complete, element')
           .eq('id', session.user.id)
           .single();
+
+        if (profileData?.element) {
+          profileRef.current = { ...(profileRef.current || {}), element: profileData.element };
+        }
 
         // Determine if we need onboarding (profile missing or incomplete)
         needsOnboarding = profileError || profileData?.profile_complete !== true;
@@ -1744,8 +1759,8 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
         // Warm the home soundtrack while the lightspeed warp runs so it can
         // start immediately when the transition completes. Skip destinations
         // that have their own pending song or onboarding audio.
-        if (startInFlightRef.current && !userSelected && !pendingTrackPlay && !pendingElementWarpRef.current && welcomeAudioTypeRef.current !== 'home') {
-          try { audioManager?.preloadTrack('space-music'); } catch {}
+        if (startInFlightRef.current && !userSelected && !pendingTrackPlay && !pendingElementWarpRef.current) {
+          try { audioManager?.preloadTrack(getPostWarpMusicTrack(welcomeAudioTypeRef.current)); } catch {}
         }
 
         if (process.env.NODE_ENV !== "production") console.log("🚀 Profile data:", profileData, "needsOnboarding:", needsOnboarding, "welcomeAudioType:", welcomeAudioTypeRef.current);
@@ -1924,10 +1939,9 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
 
           // Unblock audio watchdog before playing any element/heart track
           try { if (typeof window !== 'undefined') window.__BLOCK_MAIN_AUDIO = false; } catch {}
-          // Play element music, heart (onboarding), or space-music
-          if (welcomeType === 'home') {
-            audioManager?.playTrack('heart');
-          } else if (pendingElementWarpRef.current) {
+          // Respect an explicit element warp first; otherwise use the logged-in
+          // user's associated element music or anonymous space ambience.
+          if (pendingElementWarpRef.current) {
             elementWarpUsedRef.current = true;
             const backupElementKey = pendingElementWarpRef.current;
             pendingElementWarpRef.current = null;
@@ -1935,7 +1949,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
             // Exit home mode so the user lands in their element world (backup path)
             try { setHomeMode(false); } catch {}
           } else {
-            audioManager?.playTrack('space-music');
+            audioManager?.playTrack(getPostWarpMusicTrack(welcomeType));
           }
 
           let welcomeAudioPath = null;
@@ -2934,14 +2948,9 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
               const welcomeType = welcomeAudioTypeRef.current;
               welcomeAudioTypeRef.current = null; // Clear immediately to prevent duplicate plays
 
-              // Play heart.MP3 for onboarding users (profile_complete = false), space-music for others
-              if (welcomeType === 'home') {
-                if (process.env.NODE_ENV !== "production") console.log('🎵 Playing heart.MP3 through AudioProvider (onboarding user)');
-                audioManager?.playTrack('heart');
-              } else {
-                if (process.env.NODE_ENV !== "production") console.log('🎵 Playing space-music through AudioProvider');
-                audioManager?.playTrack('space-music');
-              }
+              const postWarpTrack = getPostWarpMusicTrack(welcomeType);
+              if (process.env.NODE_ENV !== "production") console.log(`🎵 Playing ${postWarpTrack} through AudioProvider after warp`);
+              audioManager?.playTrack(postWarpTrack);
 
               let welcomeAudioPath = null;
 

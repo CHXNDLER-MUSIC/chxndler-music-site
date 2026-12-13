@@ -192,6 +192,7 @@ export default function CoverHologram({ src, title, slug, inline = false, size =
     'whats-my-age-again': getCardImageUrl("WHAT'S MY AGE AGAIN?"),
   };
   const [showCard, setShowCard] = useState(false);
+  const [coverImageSrc, setCoverImageSrc] = useState(src);
   const [cardFlipped, setCardFlipped] = useState(false); // legacy flag, kept for compatibility
   // Drag-to-rotate state like HeartCoin cards tab
   const [cardRotation, setCardRotation] = useState(0);
@@ -522,6 +523,10 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
   const explicitCardSrc = CARD_URLS[effectiveSlug];
   const localCoverFallbackSrc = songCoverPath(effectiveSlug, title);
 
+  useEffect(() => {
+    setCoverImageSrc(src);
+  }, [src]);
+
   // Open card when dispatched from HeartverseCardModal (only for the chxndler_home instance)
   useEffect(() => {
     if (slug !== 'chxndler_home') return;
@@ -688,16 +693,14 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
     >
       <div className={inline ? 'cover-hologram-inner' : 'cover-hologram-inner p-0.5'}>
         <Image
-          src={src}
+          src={coverImageSrc}
           alt={`${title} cover`}
           width={size}
           height={size}
           className="cover-hologram-image rounded-2xl object-cover select-none w-full h-auto transition-all duration-150"
           onError={(event) => {
-            const image = event.currentTarget;
-            if (image.dataset.coverFallback) return;
-            image.dataset.coverFallback = '1';
-            image.src = localCoverFallbackSrc || '/covers/CHXNDLER.webp';
+            const fallback = localCoverFallbackSrc || '/covers/CHXNDLER.webp';
+            setCoverImageSrc(current => current !== fallback ? fallback : '/covers/CHXNDLER.webp');
           }}
           // Mirror attributes onto the image for robust targeting
           data-song={title}

@@ -3015,3 +3015,10 @@ button:hover > .heart-coin-glow,
   transform: scale(.75) !important;
   transform-origin: center top !important;
 }
+.hud-console-layout .songs-label-music {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 100% !important;
+  text-align: center !important;
+}
