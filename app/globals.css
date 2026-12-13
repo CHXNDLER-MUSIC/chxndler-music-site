@@ -152,8 +152,8 @@
   --hud-player-bottom-offset: 26px;
   /* Fine-tune the vertical alignment of the light beam base PNG */
   /* Negative moves the PNG up; positive moves it down */
-  /* Move the lightbeam base up very slightly */
-  --beam-base-nudge: -412px;
+  /* Align the grey base asset's visible center mark with the blue button's top center. */
+  --beam-base-nudge: -353px;
   --display-touch-top: calc(var(--buttons-bottom, 36%) + var(--beam-gap-px));
   --display-touch-bottom: var(--beam-bottom);
   
@@ -1041,8 +1041,6 @@ img[src$="/elements/music.webp"] {
     width: min(92%, 520px) !important;
     transform: translateX(-50%) !important;
     -webkit-transform: translateX(-50%) !important;
-    transform: none !important;
-    -webkit-transform: none !important;
   }
 
   .hud-song-dropdown-pos-console > div {
@@ -1558,7 +1556,7 @@ img[src$="/elements/music.webp"] {
 .spotify-btn-waveform-hud:hover{
   background: linear-gradient(135deg, #1ed760, #22e55c);
   box-shadow: 0 0 18px rgba(29, 185, 84, 0.6);
-  border-color: rgba(255,255,255,.6);
+  border-color: #19E3FF;
 }
 .spotify-btn-waveform-hud:active{ }
 
@@ -2664,7 +2662,11 @@ button:hover > .heart-coin-glow,
 
   /* HUD breathing panel - static border instead of animated shadow */
   .hud-panel-breathing {
-    box-shadow: 0 0 0 1px rgba(0, 255, 255, 0.15) !important;
+    border-color: rgba(0, 255, 255, 0.85) !important;
+    box-shadow:
+      0 0 12px 2px rgba(0, 255, 255, 0.48),
+      0 0 30px 5px rgba(0, 255, 255, 0.28),
+      inset 0 0 18px rgba(0, 255, 255, 0.09) !important;
   }
 
   /* Keep the yellow communications hub and pink signal hub on their own colors. */

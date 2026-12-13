@@ -305,7 +305,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         style={{
           height: inConsole ? 76 : 128,
           minHeight: inConsole ? 76 : 128,
-          ...(inConsole ? { backgroundColor: 'rgba(27, 66, 78, 0.94)' } : {})
+          ...(inConsole ? { backgroundColor: 'rgba(38, 88, 102, 0.92)' } : {})
         }}
       >
         {currentId && !isElementWarp && selectedSong?.icon && (
@@ -466,7 +466,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
             } catch {}
           }}
           ref={listRef}
-          className="fixed z-[100000] overflow-y-auto overflow-x-hidden rounded-[8px] border border-[#19E3FF]/60 bg-[rgba(8,26,32,0.82)] backdrop-blur-xl shadow-[0_6px_18px_rgba(0,0,0,0.45)] holo-scrollbar"
+          className="fixed z-[100000] overflow-y-auto overflow-x-hidden rounded-[8px] border border-[#19E3FF]/60 bg-[rgba(38,88,102,0.84)] backdrop-blur-xl shadow-[0_6px_18px_rgba(0,0,0,0.45)] holo-scrollbar"
           style={{
             position: 'fixed',
             top: triggerRect.bottom + 2,
@@ -741,7 +741,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     }`}
                     aria-pressed={active}
                   >
-                    <OptimizedElementIcon name={el} alt={el} className="w-10 h-10 object-contain" width={40} height={40} />
+                    <OptimizedElementIcon name={el} alt={el} className={`element-filter-icon element-filter-icon-${el} w-10 h-10 object-contain`} width={40} height={40} />
                   </button>
                 );
               })}
@@ -877,7 +877,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     image.style.visibility = 'hidden';
                   }}
                 />
-                <span className="song-title min-w-0 flex-1 truncate font-semibold" style={{ color: songTitleColor(s.icon) }}>{s.title}</span>
+                <span className="song-title min-w-0 flex-1 truncate font-semibold" style={{ color: songTitleColor(s.icon), textShadow: '0 0 1px currentColor, 0 0 2px currentColor' }}>{s.title}</span>
                 <span className="ml-auto shrink-0"><ElementIcon name={s.icon} /></span>
                 {isLocked && (
                   <span className="ml-2 flex items-center gap-1.5 shrink-0">
@@ -1004,7 +1004,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           animation-duration: 1.5s; 
         }
         .opt:hover .song-title{ 
-          text-shadow: none; 
+          text-shadow: 0 0 1px currentColor, 0 0 2px currentColor; 
           filter: none;
         }
         /* Holographic scrollbar styling */
@@ -1055,6 +1055,10 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         .filter-pill { 
           transition: all .2s ease;
         }
+        .element-filter-icon-heart { filter: drop-shadow(0 0 4px rgba(252,84,175,.95)) drop-shadow(0 0 10px rgba(252,84,175,.7)); }
+        .element-filter-icon-water { filter: drop-shadow(0 0 4px rgba(56,182,255,.95)) drop-shadow(0 0 10px rgba(56,182,255,.7)); }
+        .element-filter-icon-lightning { filter: drop-shadow(0 0 4px rgba(242,239,29,.95)) drop-shadow(0 0 10px rgba(242,239,29,.7)); }
+        .element-filter-icon-darkness { filter: drop-shadow(0 0 4px rgba(255,255,255,.95)) drop-shadow(0 0 10px rgba(255,255,255,.65)); }
         .filter-pill:hover {
           outline: none;
         }
@@ -1074,6 +1078,18 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         .filter-pill[data-element="darkness"]:hover,
         .filter-pill[data-element="darkness"][aria-pressed="true"] {
           box-shadow: inset 0 0 3px rgba(255, 255, 255, 1), inset 0 0 6px rgba(255, 255, 255, 0.7), inset 0 0 10px rgba(255, 255, 255, 0.4);
+        }
+        .filter-pill[data-element="heart"][aria-pressed="true"] {
+          box-shadow: 0 0 10px rgba(252,84,175,.8), 0 0 22px rgba(252,84,175,.5), inset 0 0 8px rgba(252,84,175,.55);
+        }
+        .filter-pill[data-element="water"][aria-pressed="true"] {
+          box-shadow: 0 0 10px rgba(56,182,255,.8), 0 0 22px rgba(56,182,255,.5), inset 0 0 8px rgba(56,182,255,.55);
+        }
+        .filter-pill[data-element="lightning"][aria-pressed="true"] {
+          box-shadow: 0 0 10px rgba(242,239,29,.8), 0 0 22px rgba(242,239,29,.5), inset 0 0 8px rgba(242,239,29,.55);
+        }
+        .filter-pill[data-element="darkness"][aria-pressed="true"] {
+          box-shadow: 0 0 10px rgba(255,255,255,.8), 0 0 22px rgba(255,255,255,.45), inset 0 0 8px rgba(255,255,255,.5);
         }
       `}</style>
     </div>

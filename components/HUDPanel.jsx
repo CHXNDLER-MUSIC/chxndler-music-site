@@ -2361,6 +2361,34 @@ const HUDPanel = React.memo(function HUDPanel({
     () => (resolvedSongs || []).filter(s => s && (isAdmin || s.is_released !== false)),
     [resolvedSongs, isAdmin]
   );
+
+  const isElementTrack = ['heart', 'water', 'lightning', 'darkness', 'center'].includes(String(currentId || '').toLowerCase());
+  const selectedVersionSong = !currentId || isElementTrack ? null : (
+    resolvedSongs.find(song => song.id === currentId) ||
+    resolvedSongs.find(song => song.id === active) ||
+    resolvedSongs.find(song => song.title === track?.title) || null
+  );
+  const isAcousticVersion = song => /\s*\(ACOUSTIC\)$/i.test(String(song?.title || '')) || /[-_]acoustic$/i.test(String(song?.id || ''));
+  const getVersionSong = mode => {
+    if (!selectedVersionSong) return null;
+    const wantsAcoustic = mode === 'acoustic';
+    const baseTitle = String(selectedVersionSong.title || '').replace(/\s*\(ACOUSTIC\)$/i, '').trim();
+    const targetTitle = wantsAcoustic ? `${baseTitle} (ACOUSTIC)` : baseTitle;
+    const matchByTitle = resolvedSongs.find(song => String(song.title || '').trim().toLowerCase() === targetTitle.toLowerCase());
+    if (matchByTitle) return matchByTitle;
+    const baseId = String(selectedVersionSong.id || '').replace(/[-_]acoustic$/i, '');
+    const targetId = wantsAcoustic ? `${baseId}-acoustic` : baseId;
+    return resolvedSongs.find(song => String(song.id || '').toLowerCase() === targetId.toLowerCase()) || null;
+  };
+  const switchSongVersion = mode => {
+    const target = getVersionSong(mode);
+    if (!target || target.locked || target.id === selectedVersionSong?.id) return;
+    try { onCloseBlueDisplay?.(); } catch {}
+    setActive(target.id);
+    try { onSongChange?.(target.id); } catch (error) {
+      if (DEBUG_MEDIA) dwarn('HUDPanel: song version switch failed', error);
+    }
+  };
   
   // Initialize player store with holoSongs for 3D planet system
   useEffect(() => {
@@ -2404,15 +2432,16 @@ const HUDPanel = React.memo(function HUDPanel({
               const hudRect = hudEl.getBoundingClientRect();
               const scaleY = hudEl.offsetHeight ? hudRect.height / hudEl.offsetHeight : 1;
               const barTop = (barRect.top - hudRect.top) / (scaleY || 1);
-              const nextDropdownTop = Math.max(0, Math.round(barTop - dropdown.offsetHeight - 26));
-              setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
               const coverArt = coverRef.current?.querySelector('.cover-art-glow-inline');
               if (coverArt) {
                 const artRect = coverArt.getBoundingClientRect();
                 const layoutRect = innerRef.current?.getBoundingClientRect();
                 const artHeight = artRect.height / (scaleY || 1);
                 const layoutTop = layoutRect ? (layoutRect.top - hudRect.top) / (scaleY || 1) : 0;
-                const nextCoverTop = Math.max(0, Math.round(nextDropdownTop - layoutTop - artHeight - 20));
+                const artTop = (artRect.top - hudRect.top) / (scaleY || 1);
+                const nextDropdownTop = Math.max(0, Math.round(artTop + artHeight + 20 - layoutTop));
+                setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
+                const nextCoverTop = Math.max(0, Math.round(artTop - layoutTop));
                 setConsoleCoverTop(prev => prev == null || Math.abs(prev - nextCoverTop) > 1 ? nextCoverTop : prev);
               }
             }
@@ -3430,6 +3459,37 @@ const HUDPanel = React.memo(function HUDPanel({
                   }
                 }}
               />
+              {inConsole && <div
+                role="group"
+                aria-label="Song version"
+                className="flex w-full items-center justify-center gap-3"
+                style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 30, pointerEvents: 'auto' }}
+              >
+                {([
+                  { mode: 'electric', label: 'ELECTRIC', color: '#F2EF1D', glow: 'rgba(242,239,29,.55)' },
+                  { mode: 'acoustic', label: 'ACOUSTIC', color: '#38B6FF', glow: 'rgba(56,182,255,.55)' },
+                ]).map(option => {
+                  const target = getVersionSong(option.mode);
+                  const selected = selectedVersionSong
+                    ? (isAcousticVersion(selectedVersionSong) === (option.mode === 'acoustic'))
+                    : option.mode === 'electric';
+                  return <button
+                    key={option.mode}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={!target || !!target.locked}
+                    onClick={() => switchSongVersion(option.mode)}
+                    className="min-h-8 rounded-full border px-4 py-1 text-[10px] font-extrabold tracking-[.12em] transition disabled:cursor-not-allowed disabled:opacity-35"
+                    style={{
+                      color: option.color,
+                      borderColor: `${option.color}99`,
+                      background: selected ? `${option.color}26` : 'rgba(5,20,30,.5)',
+                      boxShadow: selected ? `0 0 10px ${option.glow}, inset 0 0 8px ${option.glow}` : 'none',
+                      textShadow: `0 0 5px ${option.glow}`,
+                    }}
+                  >{option.label}</button>;
+                })}
+              </div>}
           </div>
 
           {/* Waveform Media Player - positioned below dropdown with proper spacing */}
@@ -3593,24 +3653,7 @@ const HUDPanel = React.memo(function HUDPanel({
                           data-id="am"
                           onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(252,84,175,0.9)) drop-shadow(0 0 18px rgba(252,84,175,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.08'; }}
                           onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            // Prevent accidental cross-trigger when YouTube was just pressed
-                            try {
-                              const recent = (Date.now() - (lastTopControlAtRef.current || 0)) < 600;
-                              if (lastTopControlRef.current === 'yt' || recent) { lastTopControlRef.current = ''; return; }
-                            } catch {}
-                            try { sfx.play('join-aliens', 0.9); } catch {}
-                            try {
-                              const { toAppleEmbed } = require('@/lib/apple');
-                              const embed = toAppleEmbed(appleUrl);
-                              if (embed) { setAmEmbedUrl(embed); setShowApplePopover(true); }
-                              else { window.open(appleUrl, '_blank', 'noopener,noreferrer'); }
-                            } catch {
-                              window.open(appleUrl, '_blank', 'noopener,noreferrer');
-                            }
-                          }}
+                          onClick={(e) => { e.stopPropagation(); try { sfx.play('join-aliens', 0.9); } catch {} }}
                         >
                           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden>
                             {/* Apple Music-style beamed notes (rounded heads, rounded stems, slanted beam) */}
@@ -3645,24 +3688,7 @@ const HUDPanel = React.memo(function HUDPanel({
                           data-song={currentSong?.title || ''}
                           data-slug={currentSong?.id || ''}
                           data-id="sp"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            // Prevent accidental cross-trigger when YouTube was just pressed
-                            try {
-                              const recent = (Date.now() - (lastTopControlAtRef.current || 0)) < 600;
-                              if (lastTopControlRef.current === 'yt' || recent) { lastTopControlRef.current = ''; return; }
-                            } catch {}
-                            try { sfx.play('join-aliens', 0.9); } catch {}
-                            try {
-                              const { toSpotifyEmbed } = require('@/lib/spotify');
-                              const embed = toSpotifyEmbed(spotifyUrl);
-                              if (embed) { setSpEmbedUrl(embed); setShowSpotifyPopover(true); }
-                              else { window.open(spotifyUrl, '_blank', 'noopener,noreferrer'); }
-                            } catch {
-                              window.open(spotifyUrl, '_blank', 'noopener,noreferrer');
-                            }
-                          }}
+                          onClick={(e) => { e.stopPropagation(); try { sfx.play('join-aliens', 0.9); } catch {} }}
                           onMouseEnter={(e) => { try { sfx.play('hover', 0.35); } catch {} e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(29,185,84,0.9)) drop-shadow(0 0 18px rgba(29,185,84,0.5)) brightness(1.4)'; e.currentTarget.style.scale = '1.08'; }}
                           onMouseLeave={(e) => { e.currentTarget.style.filter = ''; e.currentTarget.style.scale = '1'; }}
                         >

@@ -101,9 +101,6 @@ export default function AuthButton({ fallbackName = '' }: { fallbackName?: strin
 
     // Mode A: Not logged in - only say LOG IN once we're sure there's no session
     if (!user) {
-      if (authLoading) {
-        return { text: fallbackName.trim() || 'LOG IN', mode: 'loading' as const };
-      }
       return { text: 'LOG IN', mode: 'login' as const };
     }
 
@@ -146,12 +143,6 @@ export default function AuthButton({ fallbackName = '' }: { fallbackName?: strin
   const handleButtonClick = () => {
     if (process.env.NODE_ENV !== "production") console.log('AuthButton: Click handler called', { buttonMode, authLoading, profileLoading, hasEnteredHeartverse });
     try { sfx.play('click', 0.4); } catch {}
-
-    // Only disable clicks before entering Heartverse
-    if (!hasEnteredHeartverse && (authLoading || profileLoading)) {
-      if (process.env.NODE_ENV !== "production") console.log('AuthButton: Click blocked due to loading state before Heartverse entry');
-      return;
-    }
 
     switch (buttonMode) {
       case 'login':
@@ -199,7 +190,7 @@ export default function AuthButton({ fallbackName = '' }: { fallbackName?: strin
   
   // Single source of truth for dimming: ONLY before entering Heartverse
   const isDimmed = !hasEnteredHeartverse;
-  const isDisabled = !hasEnteredHeartverse && (authLoading || profileLoading);
+  const isDisabled = buttonMode === 'loading';
 
   return (
     <>
@@ -230,7 +221,7 @@ export default function AuthButton({ fallbackName = '' }: { fallbackName?: strin
         }}
         disabled={isDisabled}
         className={`flex items-center font-medium text-xl relative flex-shrink-0 transition-all duration-200 cursor-pointer bg-transparent border-none focus:outline-none rounded pointer-events-auto ${
-          isDimmed ? 'opacity-50 pointer-events-none' : 'opacity-100 pointer-events-auto'
+          isDimmed ? 'opacity-50' : 'opacity-100'
         }`}
         style={{
           color: getUsernameColor(currentElement),
