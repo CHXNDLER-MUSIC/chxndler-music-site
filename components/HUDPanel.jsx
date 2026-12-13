@@ -2706,7 +2706,7 @@ const HUDPanel = React.memo(function HUDPanel({
 
               return (
                 <div
-                  className="absolute"
+                  className={`absolute ${inConsole ? 'hud-track-bar-console' : ''}`}
                   title="Click or drag to seek"
                   style={{
                     left: inConsole ? '50%' : 4,
@@ -3340,7 +3340,7 @@ const HUDPanel = React.memo(function HUDPanel({
           </div>
 
           {/* Waveform Media Player - positioned below dropdown with proper spacing */}
-          <div ref={playerRef} className="absolute" style={{
+          <div ref={playerRef} className={`absolute ${inConsole ? 'hud-player-console' : ''}`} style={{
             left: inConsole ? 0 : 4, // Match dropdown left position
             right: inConsole ? 0 : oneLinerRight + 2, // Match dropdown right position
             display: showPlanets ? 'none' : undefined,

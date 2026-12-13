@@ -1022,6 +1022,41 @@ img[src$="/elements/music.webp"] {
   }
 }
 
+@media (min-width: 1101px) and (orientation: landscape) {
+  .hud-cover-pos-console {
+    left: 50% !important;
+    align-items: center !important;
+    transform: translateX(-50%) !important;
+    -webkit-transform: translateX(-50%) !important;
+  }
+
+  .hud-cover-pos-console .cover-art-glow-inline {
+    transform: none !important;
+    transform-origin: center top !important;
+  }
+
+  .hud-song-dropdown-pos-console {
+    top: calc(2% + 194px) !important;
+    left: 50% !important;
+    right: auto !important;
+    width: min(52vw, 520px) !important;
+    transform: translateX(-50%) !important;
+    -webkit-transform: translateX(-50%) !important;
+  }
+
+  .hud-song-dropdown-pos-console .songs-trigger {
+    min-height: 64px !important;
+  }
+
+  .hud-track-bar-console {
+    top: calc(2% + 265px) !important;
+  }
+
+  .hud-player-console {
+    top: calc(2% + 295px) !important;
+  }
+}
+
 /* Ensure hover glow for all cover variants (hologram + HUD) */
 .cover-hologram-container { transition: scale 150ms ease, box-shadow 200ms ease; will-change: transform; transform-origin: 50% 50%; scale: 1; }
 .cover-hologram-container:hover { box-shadow: none; scale: 1.04; }
