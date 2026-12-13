@@ -129,7 +129,6 @@ const getPurchaseUrl = (title: string) => {
 
 export default function CoverHologram({ src, title, slug, inline = false, size = 180, onCardOpen }: { src: string; title: string; slug?: string; inline?: boolean; size?: number; onCardOpen?: () => void }) {
   const coverRootRef = useRef<HTMLDivElement | null>(null);
-  const [coverDisplayRect, setCoverDisplayRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
   // Determine the element type for this track to get appropriate neon glow
   const trackElement = getTrackElement(title, slug);
   const elementColor = ELEMENT_COLORS[trackElement];
@@ -208,30 +207,6 @@ export default function CoverHologram({ src, title, slug, inline = false, size =
   const [heartParticles, setHeartParticles] = useState<{id: number, x: number, y: number}[]>([]);
   const [showYoureIn, setShowYoureIn] = useState(false);
 
-  // In the cockpit, expand the card into the blue display viewport itself.
-  // Measuring its frame keeps the top bar clear and fills the display to its bottom.
-  useEffect(() => {
-    if (!showCard || !inline) return;
-    const panel = coverRootRef.current?.closest('.hud-panel-responsive');
-    if (!panel) return;
-    const updateRect = () => {
-      const rect = panel.getBoundingClientRect();
-      const top = Math.max(0, rect.top);
-      const bottom = Math.min(window.innerHeight, rect.bottom);
-      setCoverDisplayRect({ top, left: rect.left, width: rect.width, height: Math.max(0, bottom - top) });
-    };
-    updateRect();
-    const observer = new ResizeObserver(updateRect);
-    observer.observe(panel);
-    window.addEventListener('resize', updateRect);
-    window.addEventListener('scroll', updateRect, true);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', updateRect);
-      window.removeEventListener('scroll', updateRect, true);
-    };
-  }, [showCard, inline]);
-  
   // Get current track info from unified audio provider
   const { currentTrack } = useAudio();
   const { user } = useAuth();
@@ -736,12 +711,12 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
         <div
           className="fixed z-[2147483647]"
           style={{
-            ...(inline && coverDisplayRect
+            ...(inline
               ? {
-                  top: coverDisplayRect.top,
-                  left: coverDisplayRect.left,
-                  width: coverDisplayRect.width,
-                  height: coverDisplayRect.height,
+                  inset: 0,
+                  width: '100vw',
+                  height: '100dvh',
+                  transform: 'none',
                 }
               : {
                   top: '62px',

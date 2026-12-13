@@ -3490,8 +3490,8 @@ const HUDPanel = React.memo(function HUDPanel({
                         // Nudge right edge in by 1px more
                         right: inConsole ? 'auto' : 13,
                         ...(inConsole ? { width: 'max-content', transform: 'translateX(-50%)', justifyContent: 'center' } : {}),
-                        // Move controls down by 3px more
-                        ...(inConsole ? { top: 0, bottom: 'auto' } : { bottom: -25 }),
+                        // Lower the controls slightly to reduce the gap below them.
+                        ...(inConsole ? { top: 0, bottom: 'auto' } : { bottom: -30 }),
                         zIndex: 1200,
                         borderRadius: '8px',
                         // Remove left padding so play/pause sits closer to the container edge

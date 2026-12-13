@@ -376,12 +376,6 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="opacity-80 text-[#9EEBFF]"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
       </button>
-      {currentId && selectedSongOneLiner && !isElementWarp && (
-        <p className="song-one-liner mt-3 w-full text-center text-sm leading-5" style={{ color: '#D7CCF5' }}>
-          {selectedSongOneLiner}
-        </p>
-      )}
-
       {/* Dropdown list rendered via portal to escape stacking context */}
       {open && mounted && triggerRect && typeof window !== 'undefined' ? createPortal(
         <div
