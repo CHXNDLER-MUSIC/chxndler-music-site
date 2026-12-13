@@ -2400,7 +2400,7 @@ const HUDPanel = React.memo(function HUDPanel({
             if (cover) {
               const coverRect = cover.getBoundingClientRect();
               const hudRect = hudEl.getBoundingClientRect();
-              const nextDropdownTop = Math.max(0, Math.round(coverRect.bottom - hudRect.top + 28));
+              const nextDropdownTop = Math.max(0, Math.round(coverRect.bottom - hudRect.top + 16));
               setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
             }
             const barHeight = 28;
@@ -3394,7 +3394,7 @@ const HUDPanel = React.memo(function HUDPanel({
             left: inConsole ? '50%' : 1,
             ...(inConsole
               ? { top: consoleDropdownTop ?? 'calc(9% + 195px)', right: 'auto', width: 'min(52vw, 520px)', transform: 'translateX(-50%)' }
-              : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 8 : 92), right: oneLinerRight + 4 }),
+              : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 20 : 80), right: oneLinerRight + 4 }),
             maxWidth: 'none',
             display: showPlanets ? 'none' : undefined,
             zIndex: 99999,  // Highest z-index to ensure it's above everything
