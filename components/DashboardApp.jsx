@@ -1602,8 +1602,11 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     buttonRevealTriggeredRef.current = false;
     try { sfx.setEnabled(true); } catch {}
     try {
-      sfx.play('warp', 0.7);
-      if (typeof window !== 'undefined') window.__WARP_SOUND_PLAYED = true;
+      const warpSoundPromise = sfx.playAndWait('warp', 0.7);
+      if (typeof window !== 'undefined') {
+        window.__WARP_SOUND_PLAYED = true;
+        window.__WARP_SOUND_PROMISE = warpSoundPromise;
+      }
     } catch {}
     setUiPhase("warping");
     setUiRevealLocked(true);
@@ -1735,6 +1738,13 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
               // Keep welcomeAudioTypeRef as 'back' — Welcome-Back.mp3 is played in onWarpSfxEnd
             }
           }
+        }
+
+        // Warm the home soundtrack while the lightspeed warp runs so it can
+        // start immediately when the transition completes. Skip destinations
+        // that have their own pending song or onboarding audio.
+        if (startInFlightRef.current && !userSelected && !pendingTrackPlay && !pendingElementWarpRef.current && welcomeAudioTypeRef.current !== 'home') {
+          try { audioManager?.preloadTrack('space-music'); } catch {}
         }
 
         if (process.env.NODE_ENV !== "production") console.log("🚀 Profile data:", profileData, "needsOnboarding:", needsOnboarding, "welcomeAudioType:", welcomeAudioTypeRef.current);

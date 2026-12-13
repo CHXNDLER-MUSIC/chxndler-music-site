@@ -16,7 +16,6 @@ export default function SkyboxVideo({
   allowWarp = false,
   onBasePlaying,
   holdLightspeed = false,
-  readyToReveal = false,
   minDurationMs = 1200,
   onWarpSfxEnd,
   youtubeUrl,
@@ -66,6 +65,7 @@ export default function SkyboxVideo({
   React.useEffect(() => { onWarpSfxEndRef.current = onWarpSfxEnd; }, [onWarpSfxEnd]);
   // Track if onWarpSfxEnd has been called (prevent double calls)
   const warpSfxEndCalledRef = useRef(false);
+  const completedFlySignalRef = useRef<number | null>(null);
 
   // Helper to check if we should fire onWarpSfxEnd (both audio and visual must be done)
   const maybeFireWarpSfxEnd = () => {
@@ -73,7 +73,41 @@ export default function SkyboxVideo({
     if (!warpAudioFinishedRef.current) return; // Audio not done yet
     if (!minDurationElapsedRef.current) return; // Visual not done yet
     warpSfxEndCalledRef.current = true;
+    completedFlySignalRef.current = typeof flySignal === 'number' ? flySignal : null;
     try { onWarpSfxEndRef.current && onWarpSfxEndRef.current(); } catch {}
+  };
+  const finishWarpAudio = () => {
+    warpSoundPlayingRef.current = false;
+    warpAudioFinishedRef.current = true;
+    // For the Start transition, the lightspeed overlay should end with the
+    // actual warp sound instead of waiting for the destination UI to be ready.
+    if (holdLightspeed) {
+      minDurationElapsedRef.current = true;
+      setShowLightspeed(false);
+      if (!flyEndCalledRef.current && onFlyEndRef.current) {
+        try { onFlyEndRef.current(); } catch {}
+      }
+      flyEndCalledRef.current = true;
+    }
+    maybeFireWarpSfxEnd();
+  };
+  const waitForWarpAudio = (startedExternally: boolean) => {
+    if (warpSoundPlayingRef.current) return;
+    warpSoundPlayingRef.current = true;
+    let audioPromise: Promise<void>;
+    const globalWindow = typeof window !== 'undefined' ? (window as any) : null;
+    const externalPromise = globalWindow?.__WARP_SOUND_PROMISE as Promise<void> | undefined;
+    if (externalPromise) {
+      delete globalWindow.__WARP_SOUND_PROMISE;
+      audioPromise = Promise.resolve(externalPromise);
+    } else if (startedExternally) {
+      // Compatibility for older callers that only set the played flag.
+      audioPromise = new Promise(resolve => window.setTimeout(resolve, 2500));
+    } else {
+      audioPromise = new Promise(resolve => window.setTimeout(resolve, 100))
+        .then(() => sfx.playAndWait('warp', 0.7));
+    }
+    audioPromise.then(finishWarpAudio, finishWarpAudio);
   };
   // Stable refs for callback props to avoid effect thrash on each render
   const onFlyEndRef = useRef(onFlyEnd);
@@ -165,6 +199,7 @@ export default function SkyboxVideo({
     if (typeof flySignal !== 'number') return;
     if (!allowWarp) return; // Don't trigger warp effect if warp is disabled
     if (warpSoundPlayingRef.current) return; // Prevent double warp sounds
+    if (warpSfxEndCalledRef.current && completedFlySignalRef.current === flySignal) return;
     // Brief camera zoom/blur
     setFlying(true);
     const t = setTimeout(() => setFlying(false), 700);
@@ -184,33 +219,11 @@ export default function SkyboxVideo({
       if (warpAlreadyPlayed) {
         // Clear the flag for next warp
         (window as any).__WARP_SOUND_PLAYED = false;
-        // Warp was already played - just wait for its duration (~2.5s) then mark as finished
-        warpSoundPlayingRef.current = true;
-        setTimeout(() => {
-          warpSoundPlayingRef.current = false;
-          warpAudioFinishedRef.current = true;
-          maybeFireWarpSfxEnd();
-        }, 2500); // Approximate warp.mp3 duration
+        // The Start button already started warp audio; await its playback promise.
+        waitForWarpAudio(true);
       } else {
         // Play warp sound normally with slight delay to sync with lightspeed video
-        setTimeout(() => {
-          try {
-            warpSoundPlayingRef.current = true;
-            sfx.playAndWait('warp', 0.7).then(() => {
-              warpSoundPlayingRef.current = false;
-              warpAudioFinishedRef.current = true;
-              maybeFireWarpSfxEnd();
-            }).catch(() => {
-              warpSoundPlayingRef.current = false;
-              warpAudioFinishedRef.current = true;
-              maybeFireWarpSfxEnd();
-            });
-          } catch {
-            warpSoundPlayingRef.current = false;
-            warpAudioFinishedRef.current = true;
-            maybeFireWarpSfxEnd();
-          }
-        }, 100);
+        waitForWarpAudio(false);
       }
       flyEndCalledRef.current = false;
       if (onFlyStart) try { onFlyStart(); } catch {}
@@ -258,33 +271,11 @@ export default function SkyboxVideo({
       if (warpAlreadyPlayed2) {
         // Clear the flag for next warp
         (window as any).__WARP_SOUND_PLAYED = false;
-        // Warp was already played - just wait for its duration (~2.5s) then mark as finished
-        warpSoundPlayingRef.current = true;
-        setTimeout(() => {
-          warpSoundPlayingRef.current = false;
-          warpAudioFinishedRef.current = true;
-          maybeFireWarpSfxEnd();
-        }, 2500); // Approximate warp.mp3 duration
+        // The Start button already started warp audio; await its playback promise.
+        waitForWarpAudio(true);
       } else {
         // Play warp sound normally with slight delay to sync with lightspeed video
-        setTimeout(() => {
-          try {
-            warpSoundPlayingRef.current = true;
-            sfx.playAndWait('warp', 0.7).then(() => {
-              warpSoundPlayingRef.current = false;
-              warpAudioFinishedRef.current = true;
-              maybeFireWarpSfxEnd();
-            }).catch(() => {
-              warpSoundPlayingRef.current = false;
-              warpAudioFinishedRef.current = true;
-              maybeFireWarpSfxEnd();
-            });
-          } catch {
-            warpSoundPlayingRef.current = false;
-            warpAudioFinishedRef.current = true;
-            maybeFireWarpSfxEnd();
-          }
-        }, 100);
+        waitForWarpAudio(false);
       }
       if (!holdLightspeed) {
         if (lsTimerRef.current !== undefined) window.clearTimeout(lsTimerRef.current);
@@ -301,26 +292,6 @@ export default function SkyboxVideo({
     } catch {}
     return () => { if (lsTimerRef.current !== undefined) { window.clearTimeout(lsTimerRef.current); lsTimerRef.current = undefined; } };
   }, [allowWarp, holdLightspeed, minDurationMs, lsYtEmbedUrl]);
-
-  // When holding overlay, hide it as soon as readyToReveal is true
-  React.useEffect(() => {
-    if (!holdLightspeed) return;
-    if (!showLightspeed) return;
-    if (!readyToReveal) return;
-    const startedAt = lsStartRef.current || Date.now();
-    const elapsed = Date.now() - startedAt;
-    const remain = Math.max(0, minDurationMs - elapsed);
-    if (lsTimerRef.current !== undefined) { window.clearTimeout(lsTimerRef.current); lsTimerRef.current = undefined; }
-    lsTimerRef.current = window.setTimeout(() => {
-      setShowLightspeed(false);
-      lsTimerRef.current = undefined;
-      if (!flyEndCalledRef.current && onFlyEndRef.current) { try { onFlyEndRef.current(); } catch {} }
-      flyEndCalledRef.current = true;
-      // Mark min duration as elapsed and check if we can fire onWarpSfxEnd
-      minDurationElapsedRef.current = true;
-      maybeFireWarpSfxEnd();
-    }, remain);
-  }, [holdLightspeed, readyToReveal, showLightspeed, minDurationMs]);
 
   // Pause base sky video while lightspeed overlay is active
   React.useEffect(() => {

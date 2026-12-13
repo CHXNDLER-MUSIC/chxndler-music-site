@@ -224,7 +224,10 @@ const HUDPanel = React.memo(function HUDPanel({
   const sectionRef = useRef(null); // wraps the blue display; used as positioning context
   const hudContainerRef = useRef(null); // inner relative div — actual CSS containing block for track bar
   const controlsRef = useRef(null); // the container with play/pause, volume, etc.
+  const dropdownRef = useRef(null);
+  const trackBarRef = useRef(null);
   const [trackBarBottom, setTrackBarBottom] = useState(null);
+  const [trackBarBounds, setTrackBarBounds] = useState(null);
   const [responsiveHudBottom, setResponsiveHudBottom] = useState(100);
   const planetRef = useRef(null);
   const playerRef = useRef(null);
@@ -2390,12 +2393,36 @@ const HUDPanel = React.memo(function HUDPanel({
           const b = Math.max(0, ir.bottom - pr.top + gap);
           // Only update if there's a significant change to prevent micro-adjustments
           setPlanetBottom(prev => Math.abs(prev - b) > 2 ? b : prev);
-          // Also position the global track bar directly below the controls container
+          // Keep the console progress bar directly below and as wide as the dropdown.
           const hudEl = hudContainerRef.current;
-          const controlsEl = controlsRef.current;
-          if (hudEl && controlsEl) {
+          const dropdownEl = dropdownRef.current;
+          if (inConsole && hudEl && dropdownEl) {
             const hr = hudEl.getBoundingClientRect();
-            const cr = controlsEl.getBoundingClientRect();
+            const dr = dropdownEl.getBoundingClientRect();
+            const barEl = trackBarRef.current;
+            const br = barEl?.getBoundingClientRect();
+            const scaleX = hudEl.offsetWidth ? hr.width / hudEl.offsetWidth : 1;
+            const scaleY = hudEl.offsetHeight ? hr.height / hudEl.offsetHeight : 1;
+            const desiredTop = dr.bottom + 4;
+            const nextBounds = {
+              left: barEl && br
+                ? (parseFloat(barEl.style.left) || 0) + (dr.left - br.left) / (scaleX || 1)
+                : dr.left - hr.left,
+              top: barEl && br
+                ? (parseFloat(barEl.style.top) || 0) + (desiredTop - br.top) / (scaleY || 1)
+                : desiredTop - hr.top,
+              width: barEl && br
+                ? (parseFloat(barEl.style.width) || 0) + (dr.width - br.width) / (scaleX || 1)
+                : dr.width,
+            };
+            setTrackBarBounds(prev => (
+              prev && Math.abs(prev.left - nextBounds.left) < 1 &&
+              Math.abs(prev.top - nextBounds.top) < 1 &&
+              Math.abs(prev.width - nextBounds.width) < 1 ? prev : nextBounds
+            ));
+          } else if (!inConsole && hudEl && controlsRef.current) {
+            const hr = hudEl.getBoundingClientRect();
+            const cr = controlsRef.current.getBoundingClientRect();
             // Keep the progress bar above the transport row.
             const TB_GAP = 8; // px gap between track bar bottom and controls top
             const BAR_HEIGHT = 16; // matches style height of the bar
@@ -2411,6 +2438,7 @@ const HUDPanel = React.memo(function HUDPanel({
     if (innerRef.current) ro.observe(innerRef.current);
     if (playerRef.current) ro.observe(playerRef.current);
     if (controlsRef.current) ro.observe(controlsRef.current);
+    if (dropdownRef.current) ro.observe(dropdownRef.current);
     if (hudContainerRef.current) ro.observe(hudContainerRef.current);
     window.addEventListener('resize', measure);
     return () => { 
@@ -2448,7 +2476,7 @@ const HUDPanel = React.memo(function HUDPanel({
           >
           {/* Background removed: keep HUD box transparent */}
         {/* Single blue outline wrapping the HUD content (amped glow) */}
-        <div ref={hudContainerRef} className={`relative rounded-2xl ${inConsole ? 'pt-0 pb-2 px-1' : 'pt-0 pb-4 px-4'}`} style={{
+        <div ref={hudContainerRef} className={`relative rounded-2xl ${inConsole ? 'hud-panel-responsive pt-0 pb-2 px-1' : 'pt-0 pb-4 px-4'}`} style={{
           background: 'transparent',
           boxShadow: 'none',
           willChange: 'opacity, transform',
@@ -2461,7 +2489,7 @@ const HUDPanel = React.memo(function HUDPanel({
           {!disable3DPlanets && (
           <div
             ref={planetRef}
-            className="absolute inset-x-0"
+            className={`absolute inset-x-0 ${inConsole ? 'hud-console-planet-layer' : ''}`}
             // Position 3D display higher within blue HUD area; allow only top bleed on homepage
             style={{
               // Fade only the 3D layer when beam-only mode is active
@@ -2703,16 +2731,17 @@ const HUDPanel = React.memo(function HUDPanel({
 
               return (
                 <div
+                  ref={trackBarRef}
                   className={`absolute ${inConsole ? 'hud-track-bar-console' : ''}`}
                   title="Click or drag to seek"
                   style={{
-                    left: inConsole ? '50%' : 4,
+                    left: inConsole ? (trackBarBounds?.left ?? 0) : 4,
                     // Stretch the bar wider by minimizing right padding (allow under cover art)
                     right: inConsole ? 'auto' : 4,
                     ...(inConsole ? {
-                      width: 'min(52vw, 520px)',
-                      top: 'calc(9% + 285px)',
-                      transform: 'translateX(-50%)'
+                      width: trackBarBounds?.width ?? 0,
+                      top: trackBarBounds?.top ?? 0,
+                      transform: 'none'
                     } : {}),
                     // Position dynamically so it sits directly under the controls container
                     bottom: inConsole ? 'auto' : (trackBarBottom != null)
@@ -2720,6 +2749,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
                     height: 16,
+                    opacity: inConsole && !trackBarBounds ? 0 : 1,
                     borderRadius: 9999,
                     background: 'rgba(20,20,25,0.9)',
                     border: '1px solid rgba(25,227,255,0.6)',
@@ -2989,7 +3019,7 @@ const HUDPanel = React.memo(function HUDPanel({
           {/* Holographic beam overlays removed */}
           {/* Bloom layers removed */}
           <div
-              className={`relative ${inConsole ? 'py-2 px-1' : 'p-4'}`}
+              className={`${inConsole ? 'hud-console-layout py-2 px-1' : 'relative p-4'}`}
               style={{
                 // Keep this wrapper always visible so cover art never flashes with 3D
                 display: showPlanets ? 'none' : undefined,
@@ -3296,7 +3326,7 @@ const HUDPanel = React.memo(function HUDPanel({
           </div>
 
           {/* Song dropdown aligned within the blue display (shares baseline) */}
-          <div className={`absolute ${inConsole ? 'hud-song-dropdown-pos-console' : ''}`} style={{
+          <div ref={dropdownRef} className={`absolute ${inConsole ? 'hud-song-dropdown-pos-console' : ''}`} style={{
             left: inConsole ? '50%' : 1,
             ...(inConsole
               ? { top: 'calc(9% + 195px)', right: 'auto', width: 'min(52vw, 520px)', transform: 'translateX(-50%)' }

@@ -626,7 +626,6 @@ function CollabGalleryContent({
             meaningUrlOverride={null}
             showCollabRequest={selected.from === "collabs"}
             showStreamingLinks={selected.release.isReleased === true}
-            showSubjectToChangeNote={selected.from === "collabs"}
             hideMusicVideoTab={selected.from === "collabs"}
             listeningRoom
             onBack={() => { playCollabClickSound(); closeDetail(); }}

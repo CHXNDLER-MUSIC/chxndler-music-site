@@ -2689,3 +2689,229 @@ button:hover > .heart-coin-glow,
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+
+/* Compact cockpit HUD: cover at left, song selector and playback controls at right. */
+@media (max-width: 1500px) {
+  .hud-panel-responsive {
+    container-type: normal;
+    container-name: none;
+  }
+
+  .hud-console-layout {
+    position: relative !important;
+    display: grid !important;
+    grid-template-columns: 190px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas: "cover dropdown" "cover player" !important;
+    align-content: start !important;
+    align-items: start !important;
+    column-gap: clamp(12px, 2vw, 24px) !important;
+    row-gap: 0 !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 12px 58px 0 12px !important;
+  }
+
+  .hud-console-planet-layer {
+    z-index: 12 !important;
+  }
+
+  .hud-console-layout .hud-cover-pos-console {
+    position: relative !important;
+    grid-area: cover !important;
+    justify-self: center !important;
+    align-self: start !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 190px !important;
+    height: 145px !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+  }
+
+  .hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
+    transform: scale(.75) !important;
+    transform-origin: center top !important;
+  }
+
+  .hud-console-layout .hud-song-dropdown-pos-console {
+    position: relative !important;
+    grid-area: dropdown !important;
+    align-self: start !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+  }
+
+  .hud-console-layout .hud-song-dropdown-pos-console > div {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin-top: 0 !important;
+  }
+
+  .hud-console-layout .songs-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: flex-start !important;
+  }
+
+  .hud-console-layout .songs-label {
+    display: -webkit-box !important;
+    overflow: hidden !important;
+    white-space: normal !important;
+    text-overflow: clip !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 2 !important;
+    line-height: 1.15 !important;
+  }
+
+  .hud-console-layout .hud-player-console {
+    position: relative !important;
+    grid-area: player !important;
+    align-self: start !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    margin-top: 26px !important;
+    overflow: visible !important;
+  }
+
+  .hud-player-console .hud-waveform-player,
+  .hud-player-console .controls-row,
+  .hud-player-console .hud-main-stack {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    align-items: stretch !important;
+    overflow: visible !important;
+  }
+
+  .hud-player-console .hud-top-controls {
+    position: relative !important;
+    display: grid !important;
+    grid-template-columns: repeat(5, 36px) !important;
+    grid-template-rows: 38px 32px !important;
+    grid-template-areas:
+      ". previous play next ."
+      "lyrics apple spotify youtube volume" !important;
+    justify-content: center !important;
+    align-content: start !important;
+    gap: 5px 8px !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+    background: transparent !important;
+  }
+
+  .hud-player-console .hud-top-controls > * {
+    position: relative !important;
+    inset: auto !important;
+    justify-self: center !important;
+    align-self: center !important;
+    margin: 0 !important;
+    order: 0 !important;
+    translate: 0 0 !important;
+    transform: none !important;
+  }
+
+  .hud-player-console .hud-top-controls [aria-label="Previous track"] {
+    grid-area: previous !important;
+  }
+
+  .hud-player-console .hud-top-controls [data-tour-id="music-power-button"] {
+    grid-area: play !important;
+  }
+
+  .hud-player-console .hud-top-controls [aria-label="Next track"] {
+    grid-area: next !important;
+  }
+
+  .hud-player-console .hud-top-controls [data-id="lyrics"] {
+    grid-area: lyrics !important;
+  }
+
+  .hud-player-console .hud-top-controls [data-id="am"] {
+    grid-area: apple !important;
+  }
+
+  .hud-player-console .hud-top-controls [data-id="sp"] {
+    grid-area: spotify !important;
+  }
+
+  .hud-player-console .hud-top-controls [data-id="yt"] {
+    grid-area: youtube !important;
+  }
+
+  .hud-player-console .hud-top-controls [data-button-id="volume-control"] {
+    grid-area: volume !important;
+  }
+
+  .hud-track-bar-console {
+    height: 12px !important;
+    z-index: 11 !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .hud-console-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: 145px auto auto !important;
+    grid-template-areas: "cover" "dropdown" "player" !important;
+    row-gap: 0 !important;
+    padding: 10px 12px 0 !important;
+  }
+
+  .hud-console-layout .hud-cover-pos-console {
+    grid-row: auto !important;
+    justify-self: center !important;
+    align-self: start !important;
+    width: 190px !important;
+    height: 145px !important;
+  }
+
+  .hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
+    transform: scale(.75) !important;
+    transform-origin: center top !important;
+  }
+
+  .hud-console-layout .hud-song-dropdown-pos-console {
+    justify-self: stretch !important;
+    width: 100% !important;
+  }
+
+  .hud-console-layout .hud-player-console {
+    margin-top: 26px !important;
+  }
+
+  .hud-player-console .hud-top-controls {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-rows: 38px 32px !important;
+    grid-template-areas:
+      ". previous play next ."
+      "lyrics apple spotify youtube volume" !important;
+    column-gap: 2px !important;
+    row-gap: 0 !important;
+  }
+}

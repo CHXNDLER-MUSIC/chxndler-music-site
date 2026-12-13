@@ -76,7 +76,6 @@ export default function ArtistReleaseDetail({
   showInstrumentalControl = false,
   showCollabRequest = false,
   showStreamingLinks = true,
-  showSubjectToChangeNote = false,
   hideMusicVideoTab = false,
   invitedName = "",
   invitedEmail = "",
@@ -104,7 +103,6 @@ export default function ArtistReleaseDetail({
   showInstrumentalControl?: boolean;
   showCollabRequest?: boolean;
   showStreamingLinks?: boolean;
-  showSubjectToChangeNote?: boolean;
   hideMusicVideoTab?: boolean;
   invitedName?: string;
   invitedEmail?: string;
@@ -380,8 +378,6 @@ export default function ArtistReleaseDetail({
             </span>
           </span>}
         </button>}
-
-        {showSubjectToChangeNote && <p className={`text-center text-xs font-semibold text-[#ff3ea5] ${listeningRoom ? "listening-note" : "-mt-3 -mb-1"}`}>Lyrics and artwork are subject to change.</p>}
 
         {showCollabRequest && <button
           type="button"
