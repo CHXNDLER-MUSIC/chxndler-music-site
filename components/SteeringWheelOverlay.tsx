@@ -233,7 +233,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   const startBase = vmin * (vw <= 480 ? 0.19 : vw <= 768 ? 0.17 : 0.16);
   const startSize = Math.round(clamp(startBase, vw <= 480 ? 112 : 92, 210)); // increased minimums for better tap targets
   // Fixed size for START variant so it does not adjust on small screens
-  const startFixedSizePx = 140;
+  const startFixedSizePx = 130;
   // Fixed vertical offset for START relative to buttons baseline so it doesn't drift by screen size
   const startBottomOffsetPx = 155; // Nudge START slightly lower than its previous position
   // Make wheel responsive with better minimum size scaling for small screens
@@ -1031,7 +1031,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
           /* Transparent face: remove dark circle behind the wheel */
           background: transparent;
           border:1px solid rgba(255,255,255,.18);
-          transition: transform .12s ease, box-shadow .18s ease, filter .18s ease;
+          transition: transform .12s ease, scale .18s ease, box-shadow .18s ease, filter .18s ease;
           overflow: visible;
         }
         /* CHXNDLER element variant: icon-only, transparent background */
@@ -1044,7 +1044,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
           cursor: pointer;
           transform: translateZ(0);
           will-change: transform, box-shadow;
-          transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+          transition: transform 0.2s ease, scale 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
         }
         /* Hide all pseudo-elements for CHX variant - no ring/halo effects */
         .wheel-play.chx::before,
@@ -1135,7 +1135,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
           text-shadow: 0 0 10px rgba(255,59,48,1), 0 0 34px rgba(255,59,48,.8), 0 0 64px rgba(255,59,48,.55);
         }
         .wheel-play:hover {
-          transform: scale(1.04);
+          scale: 1.04;
           box-shadow: 0 14px 36px rgba(0,0,0,.6), 0 0 44px rgba(0,255,200,.95), 0 0 110px rgba(0,255,200,.65), inset 0 2px 0 rgba(255,255,255,.5), inset 0 -8px 20px rgba(0,0,0,.45);
           filter: brightness(1.06) saturate(1.15);
         }
@@ -1146,8 +1146,8 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         /* CHXNDLER start button hover: grow slightly with inner glow */
         .wheel-play.chx:hover{
           outline: none;
-          transform: scale(1.06) translateZ(0);
-          filter: brightness(1.12) saturate(1.2);
+          scale: 1.06;
+          filter: brightness(1.12) saturate(1.2) drop-shadow(0 0 12px rgba(25,227,255,.85)) drop-shadow(0 0 28px rgba(25,227,255,.55));
         }
         .wheel-play.chx:hover .chx-icon{
           filter:

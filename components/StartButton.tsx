@@ -82,7 +82,7 @@ const StartButton = forwardRef<HTMLButtonElement, Props>(function StartButton(
           color: #00ffd0;
           background: transparent;
           border: 1px solid rgba(255, 255, 255, 0.18);
-          transition: transform 0.12s ease, box-shadow 0.18s ease, filter 0.18s ease;
+          transition: transform 0.12s ease, scale 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
           overflow: visible;
         }
         .wheel-play.chx {
@@ -94,7 +94,7 @@ const StartButton = forwardRef<HTMLButtonElement, Props>(function StartButton(
           cursor: pointer;
           transform: translateZ(0);
           will-change: transform, box-shadow;
-          transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+          transition: transform 0.2s ease, scale 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
         }
         .wheel-play.chx::before,
         .wheel-play.chx::after {
@@ -139,8 +139,8 @@ const StartButton = forwardRef<HTMLButtonElement, Props>(function StartButton(
         }
         .wheel-play.chx:hover {
           outline: none;
-          transform: scale(1.06) translateZ(0);
-          filter: brightness(1.12) saturate(1.2);
+          scale: 1.06;
+          filter: brightness(1.12) saturate(1.2) drop-shadow(0 0 12px rgba(25, 227, 255, 0.85)) drop-shadow(0 0 28px rgba(25, 227, 255, 0.55));
         }
         .wheel-play.chx:hover .chx-icon {
           transform: scale(1.04);

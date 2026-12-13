@@ -967,7 +967,6 @@ img[src$="/elements/music.webp"] {
   }
 
   .hud-song-dropdown-pos-console {
-    top: 145px !important;
     left: 50% !important;
     right: auto !important;
     bottom: auto !important;
@@ -1031,7 +1030,6 @@ img[src$="/elements/music.webp"] {
   }
 
   .hud-song-dropdown-pos-console {
-    top: 145px !important;
     left: 50% !important;
     right: auto !important;
     bottom: auto !important;
@@ -1070,12 +1068,11 @@ img[src$="/elements/music.webp"] {
   }
 
   .hud-cover-pos-console .cover-art-glow-inline {
-    transform: scale(1.2) !important;
+    transform: scale(.72) !important;
     transform-origin: center top !important;
   }
 
   .hud-song-dropdown-pos-console {
-    top: calc(2% + 194px) !important;
     left: 50% !important;
     right: auto !important;
     width: min(52vw, 520px) !important;
@@ -1084,11 +1081,12 @@ img[src$="/elements/music.webp"] {
   }
 
   .hud-song-dropdown-pos-console .songs-trigger {
-    min-height: 64px !important;
+    height: 76px !important;
+    min-height: 76px !important;
   }
 
   .hud-player-console {
-    top: calc(2% + 295px) !important;
+    top: calc(2% + 350px) !important;
   }
 }
 
@@ -1260,7 +1258,9 @@ img[src$="/elements/music.webp"] {
 }
 .hud-play-btn-enhanced:hover{
   background: rgba(25,227,255,1);
-  transform: scale(1.08);
+  transform: translateX(-50%) !important;
+  transform-origin: center center;
+  scale: 1.2;
   box-shadow: 0 0 18px rgba(25,227,255,.6);
   border-color: #19E3FF;
 }
@@ -2699,7 +2699,7 @@ button:hover > .heart-coin-glow,
   }
 
   .hud-console-layout {
-    position: relative !important;
+    position: static !important;
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
     grid-template-rows: 275px auto auto !important;
@@ -2740,19 +2740,11 @@ button:hover > .heart-coin-glow,
   }
 
   .hud-console-layout .hud-song-dropdown-pos-console {
-    position: relative !important;
-    grid-area: dropdown !important;
-    align-self: start !important;
-    top: auto !important;
-    left: auto !important;
-    right: auto !important;
-    bottom: auto !important;
-    width: 100% !important;
+    position: absolute !important;
+    width: min(92%, 520px) !important;
     min-width: 0 !important;
     max-width: none !important;
-    margin: 16px 0 0 !important;
-    transform: none !important;
-    -webkit-transform: none !important;
+    margin: 0 !important;
   }
 
   .hud-console-layout .hud-song-dropdown-pos-console > div {
@@ -2930,4 +2922,15 @@ button:hover > .heart-coin-glow,
     column-gap: 2px !important;
     row-gap: 0 !important;
   }
+}
+
+/* Keep the console cover centered in the blue display across compact and wide layouts. */
+.hud-panel-responsive .hud-cover-pos-console {
+  position: absolute !important;
+  top: 2% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  -webkit-transform: translateX(-50%) !important;
 }

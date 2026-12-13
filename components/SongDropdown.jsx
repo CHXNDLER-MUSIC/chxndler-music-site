@@ -65,7 +65,7 @@ function songTitleColor(element) {
   return '#9EEBFF';
 }
 
-export default function SongDropdown({ items = [], allItems = [], initialActiveId, onChange, currentId }) {
+export default function SongDropdown({ items = [], allItems = [], initialActiveId, onChange, currentId, inConsole = false }) {
   const audioManager = useAudio();
   const { activeId, setActiveId, next, prev, handleKeyDown } = useCycleList(items, initialActiveId, onChange);
   const [open, setOpen] = useState(false);
@@ -138,7 +138,10 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
     [selectedSong]
   );
 
-  const selectedElementColor = songElementColor(selectedSong?.icon);
+  const currentElementId = ['heart', 'water', 'lightning', 'darkness'].includes(normalizeSlug(currentId))
+    ? currentId
+    : null;
+  const selectedElementColor = songElementColor(currentElementId || selectedSong?.icon || currentId);
 
   // Check if currentId is an element planet (not in items list) - used for display
   const isElementWarp = useMemo(() => {
@@ -325,7 +328,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
   if (!items.length) return null;
 
   return (
-    <div ref={rootRef} className="song-dropdown-root w-full relative z-[99999] mt-7" style={{ pointerEvents: 'auto' }}>
+    <div ref={rootRef} className={`song-dropdown-root w-full relative z-[99999] ${inConsole ? 'mt-0' : 'mt-7'}`} style={{ pointerEvents: 'auto' }}>
       {/* Trigger */}
       <button
         type="button"
@@ -339,7 +342,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         }}
         onKeyDown={onTriggerKeyDown}
         className="songs-trigger relative w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
-        style={{ height: 128, minHeight: 128 }}
+        style={{ height: inConsole ? 76 : 128, minHeight: inConsole ? 76 : 128 }}
       >
         {currentId && !isElementWarp && selectedSong?.icon && (
           <span className="absolute left-5 top-1/2 -translate-y-1/2 flex items-center justify-center" aria-hidden="true">

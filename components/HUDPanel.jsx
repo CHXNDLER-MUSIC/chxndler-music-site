@@ -228,6 +228,7 @@ const HUDPanel = React.memo(function HUDPanel({
   const trackBarRef = useRef(null);
   const [trackBarBottom, setTrackBarBottom] = useState(null);
   const [trackBarBounds, setTrackBarBounds] = useState(null);
+  const [consoleDropdownTop, setConsoleDropdownTop] = useState(null);
   const [responsiveHudBottom, setResponsiveHudBottom] = useState(100);
   const planetRef = useRef(null);
   const playerRef = useRef(null);
@@ -2395,6 +2396,13 @@ const HUDPanel = React.memo(function HUDPanel({
           setPlanetBottom(prev => Math.abs(prev - b) > 2 ? b : prev);
           const hudEl = hudContainerRef.current;
           if (inConsole && hudEl) {
+            const cover = coverRef.current?.querySelector('.cover-hologram-inline') || coverRef.current;
+            if (cover) {
+              const coverRect = cover.getBoundingClientRect();
+              const hudRect = hudEl.getBoundingClientRect();
+              const nextDropdownTop = Math.max(0, Math.round(coverRect.bottom - hudRect.top + 28));
+              setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
+            }
             const barHeight = 28;
             const sideInset = 12;
             // Leave room under the progress bar for lyrics, streaming, and volume buttons.
@@ -2427,6 +2435,9 @@ const HUDPanel = React.memo(function HUDPanel({
     if (innerRef.current) ro.observe(innerRef.current);
     if (playerRef.current) ro.observe(playerRef.current);
     if (controlsRef.current) ro.observe(controlsRef.current);
+    if (coverRef.current) ro.observe(coverRef.current);
+    const coverArt = coverRef.current?.querySelector('.cover-hologram-inline');
+    if (coverArt) ro.observe(coverArt);
     if (dropdownRef.current) ro.observe(dropdownRef.current);
     if (hudContainerRef.current) ro.observe(hudContainerRef.current);
     window.addEventListener('resize', measure);
@@ -3141,7 +3152,7 @@ const HUDPanel = React.memo(function HUDPanel({
             ...(inConsole
               ? { top: '9%', left: '50%', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
               : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 54 : 46), right: 0 }),
-            width: 'auto',
+            width: inConsole ? 300 : 'auto',
             display: 'flex',
             flexDirection: 'column',
             alignItems: inConsole ? 'center' : 'flex-end',
@@ -3395,7 +3406,7 @@ const HUDPanel = React.memo(function HUDPanel({
           <div ref={dropdownRef} className={`absolute ${inConsole ? 'hud-song-dropdown-pos-console' : ''}`} style={{
             left: inConsole ? '50%' : 1,
             ...(inConsole
-              ? { top: 'calc(9% + 195px)', right: 'auto', width: 'min(52vw, 520px)', transform: 'translateX(-50%)' }
+              ? { top: consoleDropdownTop ?? 'calc(9% + 195px)', right: 'auto', width: 'min(52vw, 520px)', transform: 'translateX(-50%)' }
               : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 8 : 92), right: oneLinerRight + 4 }),
             maxWidth: 'none',
             display: showPlanets ? 'none' : undefined,
@@ -3408,6 +3419,7 @@ const HUDPanel = React.memo(function HUDPanel({
               <SongDropdown
                 items={dropdownSongs}
                 allItems={resolvedSongs}
+                inConsole={inConsole}
                 initialActiveId={active || dropdownSongs[0]?.id}
                 currentId={currentId}
                 onChange={(id) => {
@@ -3529,7 +3541,9 @@ const HUDPanel = React.memo(function HUDPanel({
                           const index = resolvedSongs.findIndex(song => String(song.id) === String(active));
                           if (resolvedSongs.length) onSongChange?.(resolvedSongs[(index <= 0 ? resolvedSongs.length : index) - 1].id);
                         }}
-                        style={{ position: 'absolute', left: 'calc(50% - 50px)', top: 0, width: 32, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer', filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))' }}
+                        onMouseEnter={e => { e.currentTarget.style.scale = '1.18'; e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,1)) drop-shadow(0 0 18px rgba(25,227,255,0.9))'; }}
+                        onMouseLeave={e => { e.currentTarget.style.scale = '1'; e.currentTarget.style.filter = 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))'; }}
+                        style={{ position: 'absolute', left: 'calc(50% - 50px)', top: 0, width: 32, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer', scale: 1, transition: 'scale 160ms ease, filter 160ms ease', filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))' }}
                       ><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden><path d="M6 5h2v14H6zm13 1v12L9 12z"/></svg></button>
                       <button
                         type="button"
@@ -3539,7 +3553,9 @@ const HUDPanel = React.memo(function HUDPanel({
                           const index = resolvedSongs.findIndex(song => String(song.id) === String(active));
                           if (resolvedSongs.length) onSongChange?.(resolvedSongs[(index + 1) % resolvedSongs.length].id);
                         }}
-                        style={{ position: 'absolute', left: 'calc(50% + 18px)', top: 0, width: 32, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer', filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))' }}
+                        onMouseEnter={e => { e.currentTarget.style.scale = '1.18'; e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,1)) drop-shadow(0 0 18px rgba(25,227,255,0.9))'; }}
+                        onMouseLeave={e => { e.currentTarget.style.scale = '1'; e.currentTarget.style.filter = 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))'; }}
+                        style={{ position: 'absolute', left: 'calc(50% + 18px)', top: 0, width: 32, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer', scale: 1, transition: 'scale 160ms ease, filter 160ms ease', filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))' }}
                       ><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden><path d="M16 5h2v14h-2zM5 6v12l10-6z"/></svg></button>
                       {(isCenterPlanet || isElementPlanet) ? (
                         <div
