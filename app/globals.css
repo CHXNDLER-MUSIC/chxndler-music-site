@@ -949,6 +949,57 @@ img[src$="/elements/music.webp"] {
   box-shadow: none;
 }
 
+/* Keep the cover and song picker side by side in a narrow cockpit display. */
+@media (max-width: 1500px) {
+  .hud-cover-pos-console {
+    top: 50% !important;
+    left: 4% !important;
+    right: auto !important;
+    bottom: auto !important;
+    align-items: flex-start !important;
+    transform: translateY(-50%) !important;
+    -webkit-transform: translateY(-50%) !important;
+  }
+
+  .hud-cover-pos-console .cover-art-glow-inline {
+    transform: scale(.75) !important;
+    transform-origin: left center !important;
+  }
+
+  .hud-song-dropdown-pos-console {
+    top: 50% !important;
+    left: 35% !important;
+    right: 4% !important;
+    bottom: auto !important;
+    width: 61% !important;
+    transform: translateY(-50%) !important;
+    -webkit-transform: translateY(-50%) !important;
+  }
+
+  .hud-song-dropdown-pos-console > div {
+    min-width: 0 !important;
+    margin-top: 0 !important;
+  }
+
+  .hud-song-dropdown-pos-console .songs-trigger {
+    min-width: 0 !important;
+  }
+}
+
+@media (max-width: 1500px) and (orientation: landscape) {
+  .hud-cover-pos-console {
+    top: 12% !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+  }
+
+  .hud-song-dropdown-pos-console {
+    top: 12% !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+  }
+}
+
 /* Ensure hover glow for all cover variants (hologram + HUD) */
 .cover-hologram-container { transition: scale 150ms ease, box-shadow 200ms ease; will-change: transform; transform-origin: 50% 50%; scale: 1; }
 .cover-hologram-container:hover { box-shadow: none; scale: 1.04; }

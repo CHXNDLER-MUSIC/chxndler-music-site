@@ -3043,7 +3043,7 @@ const HUDPanel = React.memo(function HUDPanel({
 
           
           {/* Cover section at bottom right corner - using CoverHologram for pop-out functionality */}
-          <div ref={coverRef} className="absolute hud-cover-pos" style={{
+          <div ref={coverRef} className={`absolute hud-cover-pos ${inConsole ? 'hud-cover-pos-console' : ''}`} style={{
             // Center the cover in the blue display on the full-screen cockpit layout.
             ...(inConsole
               ? { top: '9%', left: '50%', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
@@ -3299,7 +3299,7 @@ const HUDPanel = React.memo(function HUDPanel({
           </div>
 
           {/* Song dropdown aligned within the blue display (shares baseline) */}
-          <div className="absolute" style={{ 
+          <div className={`absolute ${inConsole ? 'hud-song-dropdown-pos-console' : ''}`} style={{
             left: inConsole ? '50%' : 1,
             ...(inConsole
               ? { top: 'calc(9% + 195px)', right: 'auto', width: 'min(52vw, 520px)', transform: 'translateX(-50%)' }
