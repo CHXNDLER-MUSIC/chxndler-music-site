@@ -868,6 +868,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
           height: startButtonSizePx * 0.9,
           borderRadius: 9999,
           transform: `translate(-50%, 0)`,
+          scale: 1,
           zIndex: 9999, // HIGHEST z-index to ensure always clickable
           // ALWAYS allow pointer events for Start button
           pointerEvents: 'auto',
@@ -1066,7 +1067,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         }
         .wheel-play.chx:hover .chx-icon{
           animation: none;
-          transform: scale(1.06) translateY(-2px);
+          transform: translateY(-2px);
           filter:
             drop-shadow(0 4px 8px rgba(0,0,0,0.4))
             drop-shadow(0 8px 16px rgba(0,0,0,0.3));
@@ -1146,7 +1147,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         /* CHXNDLER start button hover: grow slightly with inner glow */
         .wheel-play.chx:hover{
           outline: none;
-          scale: 1.06;
+          scale: 1;
           filter: brightness(1.12) saturate(1.2) drop-shadow(0 0 12px rgba(25,227,255,.85)) drop-shadow(0 0 28px rgba(25,227,255,.55));
         }
         .wheel-play.chx:hover .chx-icon{
@@ -1166,7 +1167,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         }
         .wheel-play.chx .chx-icon{ transition: transform .12s ease, filter .15s ease; }
         .wheel-play.chx:hover .chx-icon{
-          transform: scale(1.04);
+          transform: none;
           filter: saturate(1.25) brightness(1.12);
         }
         

@@ -1978,6 +1978,59 @@ button:hover > .heart-coin-glow,
 }
 .youtube-btn-waveform-hud:active{ }
 
+/* Media controls use the same smoked-glass face as the cockpit buttons. */
+.hud-lyrics-btn,
+.apple-btn-waveform-hud,
+.spotify-btn-waveform-hud,
+.youtube-btn-waveform-hud,
+.hud-volume-btn {
+  background:
+    radial-gradient(120% 100% at 50% -10%, rgba(255,255,255,.1), transparent 52%),
+    linear-gradient(145deg, #253341 0%, #0B1018 100%) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow:
+    0 0 7px var(--media-control-glow),
+    inset 0 1px 0 rgba(255,255,255,.16),
+    inset 0 -3px 8px rgba(0,0,0,.5);
+}
+.hud-lyrics-btn { --media-control-glow: rgba(242,239,29,.38); border-color: #F2EF1D; }
+.apple-btn-waveform-hud { --media-control-glow: rgba(252,84,175,.38); border-color: #FC54AF; }
+.spotify-btn-waveform-hud { --media-control-glow: rgba(25,227,255,.38); border-color: #19E3FF; }
+.youtube-btn-waveform-hud { --media-control-glow: rgba(252,84,175,.38); border-color: #FC54AF; }
+.hud-volume-btn { --media-control-glow: rgba(25,227,255,.38); border-color: #19E3FF; }
+.hud-lyrics-btn { color: #F2EF1D; }
+.hud-play-btn-enhanced { color: #FC54AF; }
+.apple-btn-waveform-hud { color: #FC54AF; }
+.spotify-btn-waveform-hud { color: #1ED760; }
+.youtube-btn-waveform-hud { color: #FF3B3B; }
+.hud-volume-btn { color: #19E3FF; }
+.hud-lyrics-btn svg,
+.apple-btn-waveform-hud svg,
+.spotify-btn-waveform-hud svg,
+.hud-volume-btn svg { width: 20px; height: 20px; }
+.hud-play-btn-enhanced svg { width: 30px; height: 30px; }
+.youtube-btn-waveform-hud svg { width: 22px; height: 22px; }
+.hud-lyrics-btn svg { filter: drop-shadow(0 0 3px #F2EF1D) drop-shadow(0 0 8px rgba(242,239,29,.8)); }
+.hud-play-btn-enhanced svg { filter: drop-shadow(0 0 3px #FC54AF) drop-shadow(0 0 8px rgba(252,84,175,.8)); }
+.apple-btn-waveform-hud svg { filter: drop-shadow(0 0 3px #FC54AF) drop-shadow(0 0 8px rgba(252,84,175,.8)); }
+.spotify-btn-waveform-hud svg { filter: drop-shadow(0 0 3px #1ED760) drop-shadow(0 0 8px rgba(30,215,96,.8)); }
+.youtube-btn-waveform-hud svg { filter: drop-shadow(0 0 3px #FF3B3B) drop-shadow(0 0 8px rgba(255,59,59,.8)); }
+.hud-volume-btn svg { filter: drop-shadow(0 0 3px #19E3FF) drop-shadow(0 0 8px rgba(25,227,255,.8)); }
+.hud-lyrics-btn:hover,
+.apple-btn-waveform-hud:hover,
+.spotify-btn-waveform-hud:hover,
+.youtube-btn-waveform-hud:hover,
+.hud-volume-btn:hover {
+  background:
+    radial-gradient(120% 100% at 50% -10%, rgba(255,255,255,.14), transparent 52%),
+    linear-gradient(145deg, #304252 0%, #111A25 100%) !important;
+  box-shadow:
+    0 0 18px var(--media-control-glow),
+    inset 0 1px 0 rgba(255,255,255,.22),
+    inset 0 -3px 8px rgba(0,0,0,.55);
+}
+
 /* Hologram styling for HEART popout */
 .heart-hologram {
   position: relative;

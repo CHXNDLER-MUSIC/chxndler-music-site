@@ -73,8 +73,6 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
   const rootRef = useRef(null);
   const listRef = useRef(null);
   const lastScrollAtRef = useRef(0);
-  const optMeasureRef = useRef(null);
-  const [maxListHeight, setMaxListHeight] = useState(null);
   const [triggerRect, setTriggerRect] = useState(null);
   const [mounted, setMounted] = useState(false);
   const hoverRef = useRef(null);
@@ -214,31 +212,6 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
     }
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
-  }, [open]);
-
-  // When opening the menu, measure one option's height and cap list to avoid overlapping cover art
-  useEffect(() => {
-    if (!open) return;
-    const raf = requestAnimationFrame(() => {
-      try {
-        const h = optMeasureRef.current?.offsetHeight || 0;
-        const baseMax = h > 0 ? h * 10 : 380;
-
-        // Calculate available space: from trigger bottom to safe zone above cover art
-        // Cover art is at bottom: 60px with ~110px height, so reserve ~180px from viewport bottom
-        const viewportHeight = window.innerHeight;
-        const triggerBottom = rootRef.current?.getBoundingClientRect()?.bottom || 0;
-        const coverArtReserve = 100; // Reserve space for cover art container at bottom-right
-        const availableSpace = viewportHeight - triggerBottom - coverArtReserve;
-
-        // Use the smaller of calculated space or base max, with minimum of 120px for usability
-        const finalMax = Math.max(120, Math.min(baseMax, availableSpace));
-        setMaxListHeight(finalMax);
-      } catch {
-        setMaxListHeight(160); // Smaller fallback to be safe
-      }
-    });
-    return () => cancelAnimationFrame(raf);
   }, [open]);
 
   // Play subtle scroll SFX while scrolling the dropdown (rate-limited)
@@ -501,10 +474,11 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           className="fixed z-[100000] overflow-y-auto overflow-x-hidden rounded-[8px] border border-[#19E3FF]/60 bg-[rgba(8,26,32,0.82)] backdrop-blur-xl shadow-[0_6px_18px_rgba(0,0,0,0.45)] holo-scrollbar"
           style={{
             position: 'fixed',
-            top: triggerRect.bottom + window.scrollY + 2,
-            left: triggerRect.left + window.scrollX,
+            top: triggerRect.bottom + 2,
+            bottom: 0,
+            left: triggerRect.left,
             width: triggerRect.width,
-            maxHeight: maxListHeight ? `${maxListHeight}px` : '200px',
+            maxHeight: 'none',
             overflowY: 'auto',
             overflowX: 'hidden',
             WebkitOverflowScrolling: 'touch',
@@ -811,7 +785,6 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     ? "cursor-not-allowed opacity-50"
                     : `cursor-pointer ${isHighlight ? "bg-cyan-400/20 text-cyan-100" : "text-cyan-200/90 hover:bg-cyan-400/10 hover:text-cyan-100"}`
                 }`}
-                ref={i === 0 ? optMeasureRef : undefined}
                 onMouseEnter={() => {
                   setHighlight(i);
                   if (!isLocked) {

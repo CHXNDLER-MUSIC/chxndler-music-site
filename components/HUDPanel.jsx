@@ -2403,7 +2403,7 @@ const HUDPanel = React.memo(function HUDPanel({
               const nextDropdownTop = Math.max(0, Math.round(coverRect.bottom - hudRect.top + 16));
               setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
             }
-            const barHeight = 28;
+            const barHeight = 22;
             const sideInset = 12;
             // Leave room under the progress bar for lyrics, streaming, and volume buttons.
             const bottomInset = 70;
@@ -2422,7 +2422,7 @@ const HUDPanel = React.memo(function HUDPanel({
             const cr = controlsRef.current.getBoundingClientRect();
             // Place the progress bar immediately below the transport row.
             const TB_GAP = 8; // px gap between controls bottom and track bar top
-            const BAR_HEIGHT = 16; // matches style height of the bar
+            const BAR_HEIGHT = 12; // matches style height of the bar
             // Position the bar directly below the controls container.
             const bottomPx = Math.round(hr.bottom - cr.bottom + TB_GAP + BAR_HEIGHT);
             setTrackBarBottom(prev => (prev == null || Math.abs(prev - bottomPx) > 1) ? bottomPx : prev);
@@ -2824,7 +2824,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
-                    height: inConsole ? 24 : 14,
+                    height: inConsole ? 22 : 12,
                     opacity: inConsole && !trackBarBounds ? 0 : 1,
                     borderRadius: 9999,
                     background: 'rgba(20,20,25,0.9)',
@@ -3490,8 +3490,8 @@ const HUDPanel = React.memo(function HUDPanel({
                         // Nudge right edge in by 1px more
                         right: inConsole ? 'auto' : 13,
                         ...(inConsole ? { width: 'max-content', transform: 'translateX(-50%)', justifyContent: 'center' } : {}),
-                        // Lower the controls slightly to reduce the gap below them.
-                        ...(inConsole ? { top: 0, bottom: 'auto' } : { bottom: -30 }),
+                        // Shift the transport and media controls slightly lower in the display.
+                        ...(inConsole ? { top: 15, bottom: 'auto' } : { bottom: -45 }),
                         zIndex: 1200,
                         borderRadius: '8px',
                         // Remove left padding so play/pause sits closer to the container edge
@@ -3505,7 +3505,7 @@ const HUDPanel = React.memo(function HUDPanel({
                         className="hud-play-btn-enhanced"
                         aria-label={audioManager.playing ? "Pause" : "Play"}
                         onMouseEnter={() => { try { sfx.play('hover', 0.35); } catch {} }}
-                        style={{ position: 'absolute', left: '50%', top: 0, transform: 'translateX(-50%)', transformOrigin: 'center center', marginTop: 1, width: 36, height: 36, pointerEvents: 'auto' }}
+                        style={{ position: 'relative', marginTop: 1, width: 36, height: 36, flexShrink: 0, pointerEvents: 'auto', order: 0 }}
                         data-tour-id="music-power-button"
                       >
                         {audioManager.playing ? (
@@ -3519,30 +3519,6 @@ const HUDPanel = React.memo(function HUDPanel({
                           </svg>
                       )}
                       </button>
-                      <button
-                        type="button"
-                        aria-label="Previous track"
-                        title="Previous track"
-                        onClick={() => {
-                          const index = resolvedSongs.findIndex(song => String(song.id) === String(active));
-                          if (resolvedSongs.length) onSongChange?.(resolvedSongs[(index <= 0 ? resolvedSongs.length : index) - 1].id);
-                        }}
-                        onMouseEnter={e => { e.currentTarget.style.scale = '1.18'; e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,1)) drop-shadow(0 0 18px rgba(25,227,255,0.9))'; }}
-                        onMouseLeave={e => { e.currentTarget.style.scale = '1'; e.currentTarget.style.filter = 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))'; }}
-                        style={{ position: 'absolute', left: 'calc(50% - 50px)', top: 0, width: 32, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer', scale: 1, transition: 'scale 160ms ease, filter 160ms ease', filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))' }}
-                      ><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden><path d="M6 5h2v14H6zm13 1v12L9 12z"/></svg></button>
-                      <button
-                        type="button"
-                        aria-label="Next track"
-                        title="Next track"
-                        onClick={() => {
-                          const index = resolvedSongs.findIndex(song => String(song.id) === String(active));
-                          if (resolvedSongs.length) onSongChange?.(resolvedSongs[(index + 1) % resolvedSongs.length].id);
-                        }}
-                        onMouseEnter={e => { e.currentTarget.style.scale = '1.18'; e.currentTarget.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,1)) drop-shadow(0 0 18px rgba(25,227,255,0.9))'; }}
-                        onMouseLeave={e => { e.currentTarget.style.scale = '1'; e.currentTarget.style.filter = 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))'; }}
-                        style={{ position: 'absolute', left: 'calc(50% + 18px)', top: 0, width: 32, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'transparent', border: 0, pointerEvents: 'auto', cursor: 'pointer', scale: 1, transition: 'scale 160ms ease, filter 160ms ease', filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.95)) drop-shadow(0 0 11px rgba(255,255,255,0.7))' }}
-                      ><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden><path d="M16 5h2v14h-2zM5 6v12l10-6z"/></svg></button>
                       {(isCenterPlanet || isElementPlanet) ? (
                         <div
                           className="lyrics-btn-unavailable-hud"
