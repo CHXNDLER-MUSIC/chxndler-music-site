@@ -3036,3 +3036,23 @@ button:hover > .heart-coin-glow,
   height: 100% !important;
   text-align: center !important;
 }
+
+/* Scale the console cover down on shorter viewports to keep the picker and
+   player controls visible below it. */
+@media (max-height: 850px) {
+  .hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
+    transform: scale(.60) !important;
+  }
+}
+
+@media (max-height: 700px) {
+  .hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
+    transform: scale(.48) !important;
+  }
+}
+
+@media (max-height: 580px) {
+  .hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
+    transform: scale(.38) !important;
+  }
+}
