@@ -19,6 +19,7 @@ const HUDPanel = dynamic(() => import("@/components/HUDPanel"), { ssr: false });
 const HoloHUD = dynamic(() => import("@/components/HoloHUD"), { ssr: false });
 import { skyFor, introSky } from "@/lib/sky";
 import { youtubeSkyFor } from "@/lib/sky-youtube";
+import { parseYouTubeId } from "@/lib/youtube";
 import { sfx } from "@/lib/sfx";
 import { POS } from "@/config/cockpit";
 import { tracks } from "@/lib/songs-consolidated";
@@ -1061,12 +1062,24 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     // songs.sky_video_url controls the cockpit background (never the music video).
     // Tracks without a dedicated sky use the same space background as the home display.
     const row = hudSongs?.find(s => (s.id || '').toLowerCase() === String(slug).toLowerCase());
+    const configuredSkyUrl = String(row?.sky_video_url || "").trim();
     // Keep both Alone recordings on their configured Alone sky even if an older
     // database row still points at a generic or stale sky URL.
     if (['alone', 'alone-acoustic'].includes(String(slug).toLowerCase())) {
-      return youtubeSkyFor(slug) || row?.sky_video_url || 'https://youtu.be/DkEeJbEYt_E';
+      return youtubeSkyFor(slug) || (parseYouTubeId(configuredSkyUrl) ? configuredSkyUrl : undefined) || 'https://youtu.be/DkEeJbEYt_E';
     }
-    return row?.sky_video_url || youtubeSkyFor(slug) || 'https://youtu.be/DkEeJbEYt_E';
+    if (configuredSkyUrl) return parseYouTubeId(configuredSkyUrl) ? configuredSkyUrl : undefined;
+    return youtubeSkyFor(slug) || 'https://youtu.be/DkEeJbEYt_E';
+  }, [isIntro, elementWarpYoutubeUrl, homeMode, curTrack?.slug, hudSongs]);
+
+  // Database sky fields may point to either a YouTube video or a direct MP4.
+  // Keep direct video URLs on the native video path; SkyboxVideo only embeds
+  // YouTube URLs in its iframe path.
+  const directSongSkyUrl = useMemo(() => {
+    if (isIntro || elementWarpYoutubeUrl || homeMode || !curTrack?.slug) return "";
+    const row = hudSongs?.find(s => (s.id || "").toLowerCase() === String(curTrack.slug).toLowerCase());
+    const url = String(row?.sky_video_url || "").trim();
+    return url && !parseYouTubeId(url) ? url : "";
   }, [isIntro, elementWarpYoutubeUrl, homeMode, curTrack?.slug, hudSongs]);
 
   // Committed YouTube sky URL — deferred until the warp lightspeed overlay is
@@ -2904,9 +2917,9 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
         
       <SkyboxVideo
         brightness={0.95}
-        srcWebm={sky.webm}
-        srcMp4={sky.mp4}
-        videoKey={sky.key}
+        srcWebm={directSongSkyUrl ? "" : sky.webm}
+        srcMp4={directSongSkyUrl || sky.mp4}
+        videoKey={directSongSkyUrl || sky.key}
         flySignal={flySignal}
         allowWarp={allowWarp}
         // Keep the lightspeed overlay visible until overlay UI appears

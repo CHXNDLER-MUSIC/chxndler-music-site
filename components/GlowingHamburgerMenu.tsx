@@ -148,7 +148,7 @@ export default function GlowingHamburgerMenu({ onItemClick, externalIsOpen, onMe
   };
 
   return (
-    <div ref={menuRef} className="fixed top-1/2 -translate-y-1/2 left-4 z-[2147483001]" style={{ top: '32px', zIndex: 2147483001 }}>
+    <div ref={menuRef} className="fixed top-1/2 -translate-y-1/2 left-4 z-[2147483647]" style={{ top: '32px', zIndex: 2147483647 }}>
       {/* Hamburger Button */}
       <button
         onClick={toggleMenu}

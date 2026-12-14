@@ -2249,9 +2249,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       const a = audioRef.current;
       if (!a) return;
 
-      // Skip reload if selectTrack already pre-loaded this track — calling a.load() again
-      // resets readyState to 0 and discards the buffer, causing the canplay timeout.
-      const alreadyPreloaded = a.readyState >= 2 && a.src.includes(normId);
+      // Skip reload if selectTrack already pre-loaded this exact source. The
+      // authorized /api/audio URL contains an encoded filename rather than the
+      // normalized slug, so checking a.src for normId misses valid preloads.
+      let expectedSource = trackSource;
+      try {
+        if (typeof window !== 'undefined') expectedSource = new URL(trackSource, window.location.href).href;
+      } catch {}
+      const alreadyPreloaded = a.readyState >= 2 && a.src === expectedSource;
 
       if (!alreadyPreloaded) {
         configureAudioCors(a, trackSource);

@@ -515,7 +515,13 @@ export default function ProfileBar({
                 onOpenJournal={onOpenJournal}
                 heartCoins={heartCoinBalance}
                 isActive={activePanel === 'heartcoins'}
-                onClick={() => togglePanel('heartcoins')}
+                onClick={(event) => {
+                  // Open the shared top-level display used by the hamburger
+                  // STORE tab so it is not constrained by this bar's layout.
+                  event.preventDefault();
+                  setActivePanel(null);
+                  try { window.dispatchEvent(new CustomEvent('openHeartCoinModal')); } catch {}
+                }}
                 journalCompleted={journalCompletedToday}
                 onJournalCompleted={handleJournalCompleted}
                 onHeartCoinsChange={async () => {

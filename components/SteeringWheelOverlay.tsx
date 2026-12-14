@@ -367,7 +367,9 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
       // Decorative sub-elements are marked aria-hidden individually instead
       suppressHydrationWarning
       style={{
-        position: 'fixed', inset: 0, zIndex: 100, pointerEvents: 'none',
+        // Keep the pink signal display and its controls above the blue HUD and
+        // its portaled dropdowns while open, so clicks cannot pass through.
+        position: 'fixed', inset: 0, zIndex: joinAlienOpen ? 1000000 : 100, pointerEvents: 'none',
         // Shared CSS vars so other components can align to the button baseline responsively
         ['--buttons-bottom' as any]: `${buttonsBottomPercent}%`,
         ['--button-offset-px' as any]: `${buttonOffsetPx}px`,

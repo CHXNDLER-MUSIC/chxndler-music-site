@@ -929,9 +929,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
         top: '64px',
         left: 0,
         right: 0,
-        bottom: 0,
-        paddingLeft: '16px',
-        paddingRight: '20px'
+        bottom: 0
       }}
     >
 
@@ -1104,7 +1102,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
       {showHistory ? (
         /* Full Log View - Public or Private based on activeTab */
         <div
-          className="w-full max-w-4xl sm:min-w-[460px] mx-auto pointer-events-auto transition-all duration-300"
+          className="w-full min-w-0 pointer-events-auto transition-all duration-300"
           style={{
             height: '100%',
             overflowY: 'auto',
@@ -1548,7 +1546,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
       ) : (
         /* Today's Journal Interface */
         <div
-          className="w-full max-w-4xl sm:min-w-[460px] mx-auto pointer-events-auto"
+          className="w-full min-w-0 pointer-events-auto"
           style={{
             height: '100%',
             overflowY: 'auto',

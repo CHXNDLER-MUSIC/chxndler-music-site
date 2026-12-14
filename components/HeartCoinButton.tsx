@@ -5565,28 +5565,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
               {/* Spacer to push content to center */}
               <div className="flex-1" />
 
-              {/* Main content row: Digital button | Card | Physical button */}
-              <div className="flex items-center justify-center gap-2 w-full px-2">
-                {/* Digital Purchase Button - left of card */}
-                {!showCardConfirm && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      try { sfx.play('click', 0.6); } catch {}
-                      setShowCardConfirm('digital');
-                    }}
-                    onMouseEnter={() => { playHoverSfx(0.3) }}
-                    className="px-1 py-2 rounded border border-yellow-500/60 bg-yellow-500/20 hover:bg-yellow-500/40 hover:scale-110 hover:border-yellow-400 hover:shadow-[0_0_25px_rgba(255,215,0,0.7)] transition-all duration-200 text-white font-semibold text-xs flex flex-col items-center gap-1 whitespace-nowrap z-20"
-                    style={{ textShadow: '0 0 4px rgba(255,215,0,0.6)', boxShadow: '0 0 12px rgba(255,215,0,0.3)' }}
-                  >
-                    <div className="flex items-center gap-1">
-                      <span className="text-lg font-bold">{enlargedCard.digitalCost || 5}</span>
-                      <img src="/elements/heart-coin.webp" alt="Heart Coin" className="w-6 h-6" />
-                    </div>
-                    <span>DIGITAL</span>
-                  </button>
-                )}
-
+              {/* Card stays centered, with purchase options underneath. */}
+              <div className="flex w-full flex-col items-center gap-3 px-2">
+                <div className="flex w-full items-center justify-center">
                 <div
                   className="relative w-56 flex flex-col items-center"
                   onClick={(e) => e.stopPropagation()}
@@ -5938,24 +5919,38 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 )}
               </div>
 
-                {/* Physical Purchase Button - right of card */}
+                </div>
+
+                {/* Digital and physical purchase buttons below the card */}
                 {!showCardConfirm && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      try { sfx.play('click', 0.6); } catch {}
-                      setShowCardConfirm('physical');
-                    }}
-                    onMouseEnter={() => { playHoverSfx(0.3) }}
-                    className="px-1 py-2 rounded border border-green-500/60 bg-green-500/20 hover:bg-green-500/40 hover:scale-110 hover:border-green-400 hover:shadow-[0_0_25px_rgba(34,197,94,0.7)] transition-all duration-200 text-white font-semibold text-xs flex flex-col items-center gap-1 whitespace-nowrap z-20"
-                    style={{ textShadow: '0 0 4px rgba(34,197,94,0.6)', boxShadow: '0 0 12px rgba(34,197,94,0.3)' }}
-                  >
-                    <div className="flex items-center gap-1">
-                      <span className="text-lg font-bold">{enlargedCard.physicalCost || 20}</span>
-                      <img src="/elements/heart-coin.webp" alt="Heart Coin" className="w-6 h-6" />
-                    </div>
-                    <span>PHYSICAL</span>
-                  </button>
+                  <div className="flex items-center justify-center gap-3">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        try { sfx.play('click', 0.6); } catch {}
+                        setShowCardConfirm('digital');
+                      }}
+                      onMouseEnter={() => { playHoverSfx(0.3) }}
+                      className="px-3 py-2 rounded border border-yellow-500/60 bg-yellow-500/20 hover:bg-yellow-500/40 hover:scale-105 hover:border-yellow-400 hover:shadow-[0_0_25px_rgba(255,215,0,0.7)] transition-all duration-200 text-white font-semibold text-xs flex items-center gap-2 whitespace-nowrap z-20"
+                      style={{ textShadow: '0 0 4px rgba(255,215,0,0.6)', boxShadow: '0 0 12px rgba(255,215,0,0.3)' }}
+                    >
+                      <span>DIGITAL</span>
+                      <span className="flex items-center gap-1"><span className="font-bold">{enlargedCard.digitalCost || 5}</span><img src="/elements/heart-coin.webp" alt="" className="h-5 w-5" /></span>
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        try { sfx.play('click', 0.6); } catch {}
+                        setShowCardConfirm('physical');
+                      }}
+                      onMouseEnter={() => { playHoverSfx(0.3) }}
+                      className="px-3 py-2 rounded border border-green-500/60 bg-green-500/20 hover:bg-green-500/40 hover:scale-105 hover:border-green-400 hover:shadow-[0_0_25px_rgba(34,197,94,0.7)] transition-all duration-200 text-white font-semibold text-xs flex items-center gap-2 whitespace-nowrap z-20"
+                      style={{ textShadow: '0 0 4px rgba(34,197,94,0.6)', boxShadow: '0 0 12px rgba(34,197,94,0.3)' }}
+                    >
+                      <span>PHYSICAL</span>
+                      <span className="flex items-center gap-1"><span className="font-bold">{enlargedCard.physicalCost || 20}</span><img src="/elements/heart-coin.webp" alt="" className="h-5 w-5" /></span>
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -6155,22 +6150,6 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 ) : (
                   /* Normal View - Image with buttons */
                   <>
-                    {/* PAY WITH HeartCoin button - above image */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        try { sfx.play('click', 0.6); } catch {}
-                        setShowEnlargedConfirm(true);
-                      }}
-                      onMouseEnter={() => { playHoverSfx(0.3) }}
-                      className="-mb-12 px-6 py-3 rounded border border-yellow-500/60 bg-yellow-500/20 hover:bg-yellow-500/40 hover:scale-110 hover:border-yellow-400 hover:shadow-[0_0_25px_rgba(255,215,0,0.7)] transition-all duration-200 text-white font-semibold text-sm flex items-center gap-2 whitespace-nowrap z-20 relative"
-                      style={{ textShadow: '0 0 4px rgba(255,215,0,0.6)', boxShadow: '0 0 12px rgba(255,215,0,0.3)' }}
-                    >
-                      PAY WITH
-                      <img src="/elements/heart-coin.webp" alt="Heart Coin" className="w-5 h-5" />
-                      {activeMerchItem.price_heartcoins}
-                    </button>
-
                     {/* Merch image with 2D flip animation */}
                     {(() => {
                       const activeMerchIndex = merchItems.findIndex(item => item.id === activeMerchItem.id);
@@ -6228,29 +6207,45 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                       );
                     })()}
 
-                    {/* PAY WITH USD button - below image */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        try { sfx.play('click', 0.6); } catch {}
-                        if (!activeMerchItem.cost_usd) return;
-                        // Same colour resolution as HeartCoin purchases: explicit pick, else first option
-                        const merchIndex = merchItems.findIndex(item => item.id === activeMerchItem.id);
-                        const storeItem = merchIndex >= 0 ? PHYSICAL_ITEMS[merchIndex] : undefined;
-                        const color = (merchIndex >= 0 ? selectedVariants[merchIndex]?.value : undefined)
-                          || (storeItem && hasVariants(storeItem) ? getVariantOptions(storeItem)[0]?.value : undefined)
-                          || null;
-                        setUsdCheckout({
-                          item: { id: activeMerchItem.id, name: activeMerchItem.name, priceUsd: Number(activeMerchItem.cost_usd) },
-                          color,
-                        });
-                      }}
-                      onMouseEnter={() => { playHoverSfx(0.3) }}
-                      className="-mt-10 px-6 py-3 rounded border border-green-500/60 bg-green-500/20 hover:bg-green-500/40 hover:scale-110 hover:border-green-400 hover:shadow-[0_0_25px_rgba(34,197,94,0.7)] transition-all duration-200 text-white font-semibold text-sm flex items-center gap-2 whitespace-nowrap z-20 relative"
-                      style={{ textShadow: '0 0 4px rgba(34,197,94,0.6)', boxShadow: '0 0 12px rgba(34,197,94,0.3)' }}
-                    >
-                      PAY WITH ${activeMerchItem.cost_usd || 0}
-                    </button>
+                    {/* Payment choices sit together immediately below the image. */}
+                    <div className="mt-2 grid w-full grid-cols-2 gap-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          try { sfx.play('click', 0.6); } catch {}
+                          setShowEnlargedConfirm(true);
+                        }}
+                        onMouseEnter={() => { playHoverSfx(0.3) }}
+                        className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded border border-yellow-500/60 bg-yellow-500/20 px-1.5 py-3 text-xs font-semibold text-white transition-all duration-200 hover:scale-105 hover:border-yellow-400 hover:bg-yellow-500/40 hover:shadow-[0_0_25px_rgba(255,215,0,0.7)]"
+                        style={{ textShadow: '0 0 4px rgba(255,215,0,0.6)', boxShadow: '0 0 12px rgba(255,215,0,0.3)' }}
+                      >
+                        <span>PAY WITH</span>
+                        <img src="/elements/heart-coin.webp" alt="Heart Coin" className="h-5 w-5 shrink-0" />
+                        <span>{activeMerchItem.price_heartcoins}</span>
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          try { sfx.play('click', 0.6); } catch {}
+                          if (!activeMerchItem.cost_usd) return;
+                          // Same colour resolution as HeartCoin purchases: explicit pick, else first option
+                          const merchIndex = merchItems.findIndex(item => item.id === activeMerchItem.id);
+                          const storeItem = merchIndex >= 0 ? PHYSICAL_ITEMS[merchIndex] : undefined;
+                          const color = (merchIndex >= 0 ? selectedVariants[merchIndex]?.value : undefined)
+                            || (storeItem && hasVariants(storeItem) ? getVariantOptions(storeItem)[0]?.value : undefined)
+                            || null;
+                          setUsdCheckout({
+                            item: { id: activeMerchItem.id, name: activeMerchItem.name, priceUsd: Number(activeMerchItem.cost_usd) },
+                            color,
+                          });
+                        }}
+                        onMouseEnter={() => { playHoverSfx(0.3) }}
+                        className="flex w-full items-center justify-center whitespace-nowrap rounded border border-green-500/60 bg-green-500/20 px-1.5 py-3 text-xs font-semibold text-white transition-all duration-200 hover:scale-105 hover:border-green-400 hover:bg-green-500/40 hover:shadow-[0_0_25px_rgba(34,197,94,0.7)]"
+                        style={{ textShadow: '0 0 4px rgba(34,197,94,0.6)', boxShadow: '0 0 12px rgba(34,197,94,0.3)' }}
+                      >
+                        PAY WITH ${activeMerchItem.cost_usd || 0}
+                      </button>
+                    </div>
 
                     {/* In-site card checkout overlay */}
                     {usdCheckout && (

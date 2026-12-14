@@ -431,8 +431,9 @@ export default function JourneyButton({ asChild = false, children, onClick, onHo
                           }}
                         >
                           {data.benefits.map((benefit, index) => (
-                            <div key={index} style={{ marginBottom: '8px' }}>
-                              {benefit}
+                            <div key={index} style={{ marginBottom: '8px', display: 'flex', alignItems: 'flex-start', gap: 4 }}>
+                              <span aria-hidden="true" style={{ flexShrink: 0, lineHeight: '1.3' }}>♡</span>
+                              <span>{benefit.replace(/^♡\s*/, '')}</span>
                             </div>
                           ))}
                         </div>

@@ -689,7 +689,8 @@ function OnboardingContent() {
               border: '1px solid rgba(255,105,180,0.6)',
               color: '#FF69B4',
               textShadow: '0 0 8px rgba(255,105,180,0.8)',
-              boxShadow: '0 0 15px rgba(255,105,180,0.4)'
+              boxShadow: '0 0 15px rgba(255,105,180,0.4)',
+              animation: 'heartverseStartPulse 1.8s ease-in-out infinite'
             }}
           >
             ENTER THE HEARTVERSE
@@ -702,6 +703,21 @@ function OnboardingContent() {
         @keyframes pulse {
           0%, 100% { transform: scale(1); opacity: 1; }
           50% { transform: scale(1.05); opacity: 0.9; }
+        }
+
+        @keyframes heartverseStartPulse {
+          0%, 100% {
+            transform: scale(1);
+            box-shadow: 0 0 15px rgba(255,105,180,0.4), 0 0 28px rgba(255,105,180,0.22);
+          }
+          50% {
+            transform: scale(1.035);
+            box-shadow: 0 0 24px rgba(255,105,180,0.78), 0 0 46px rgba(255,105,180,0.48);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          button[style*="heartverseStartPulse"] { animation: none !important; }
         }
       `}</style>
     </div>

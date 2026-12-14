@@ -81,7 +81,17 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
       // If Welcome Home is open anywhere, close it first to avoid overlap
       try { window.dispatchEvent(new CustomEvent('closeWelcomeHomeModal')); } catch {}
       setWelcomeHomeOpen(false);
-      try { onBeamColorChange?.('pink'); } catch {}
+      // Open through the same top-level HeartCoin display and MERCH tab used
+      // by the hamburger STORE item. This keeps it outside transformed panels.
+      if (typeof window !== 'undefined') {
+        delete (window as any).priceHeartCoinsInitialTab;
+        delete (window as any).priceHeartCoinsInitialUseTab;
+        delete (window as any).priceHeartCoinsSelectedCard;
+        (window as any).priceHeartCoinsInitialTab = 'USE';
+        (window as any).priceHeartCoinsInitialUseTab = 'MERCH';
+        (window as any).priceHeartCoinsFromStore = true;
+      }
+      try { onBeamColorChange?.('white'); } catch {}
       // Small delay to ensure Welcome Home closes before opening HeartCoin
       setTimeout(() => {
         setHeartCoinOpen(true);

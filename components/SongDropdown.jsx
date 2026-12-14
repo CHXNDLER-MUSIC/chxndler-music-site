@@ -17,8 +17,8 @@ import { songCoverPath } from "@/lib/songCover";
 import { canonicalSongMeaning } from "@/lib/songMeanings";
 
 function ElementIcon({ name }) {
-  // Map names to icon keys
-  let iconKey = name;
+  // Song data may use uppercase element names or an asset path as its icon.
+  let iconKey = String(name || '').trim().toLowerCase().split('/').pop()?.replace(/\.webp$/, '') || '';
   if (name === "electric") iconKey = "lightning";
   if (name === "fire") iconKey = "lightning"; // fallback to lightning asset
   if (name === "earth") iconKey = "heart"; // fallback visual
@@ -1014,7 +1014,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     })}
                   </span>}
                 </span>
-                <span className="ml-auto shrink-0"><ElementIcon name={s.icon} /></span>
+                <span className="ml-auto shrink-0"><ElementIcon name={s.icon || s.element || s.title} /></span>
                 {isLocked && (
                   <span className="ml-2 flex items-center gap-1.5 shrink-0">
                     {lockCountdown && (

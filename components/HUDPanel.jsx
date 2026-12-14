@@ -2449,7 +2449,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 const artHeight = artRect.height / (scaleY || 1);
                 const layoutTop = layoutRect ? (layoutRect.top - hudRect.top) / (scaleY || 1) : 0;
                 const artTop = (artRect.top - hudRect.top) / (scaleY || 1);
-                const nextDropdownTop = Math.max(0, Math.round(artTop + artHeight + 8 - layoutTop));
+                const nextDropdownTop = Math.max(0, Math.round(artTop + artHeight + 4 - layoutTop));
                 setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
                 const nextCoverTop = Math.max(0, Math.round(artTop - layoutTop));
                 setConsoleCoverTop(prev => prev == null || Math.abs(prev - nextCoverTop) > 1 ? nextCoverTop : prev);
@@ -2522,7 +2522,7 @@ const HUDPanel = React.memo(function HUDPanel({
           ? controlsParentRect.width / controlsParent.offsetWidth
           : scaleX;
         const playLeft = dropdownRect
-          ? `${Math.max(0, (dropdownRect.left - controlsParentRect.left) / (controlsParentScaleX || 1))}px`
+          ? `${Math.max(0, (dropdownRect.left - controlsParentRect.left) / (controlsParentScaleX || 1) - 8)}px`
           : '0px';
         // Keep the service buttons at the bottom edge of the blue display,
         // independent of the song panel's position and height.
@@ -2870,12 +2870,12 @@ const HUDPanel = React.memo(function HUDPanel({
                   title="Click or drag to seek"
                   style={{
                     // Leave the aligned play control clear at the dropdown's left edge.
-                    left: inConsole ? 64 : 48,
+                    left: inConsole ? 56 : 40,
                     // Keep the console seek bar inside the song selector's bounds.
                     right: inConsole ? 36 : oneLinerRight + 4,
-                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 8, transform: 'none', boxSizing: 'border-box' } : {}),
+                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 16, transform: 'none', boxSizing: 'border-box' } : {}),
                     // Position dynamically so it sits directly under the controls container
-                    bottom: inConsole ? 8 : (trackBarBottom != null)
+                    bottom: inConsole ? 16 : (trackBarBottom != null)
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
