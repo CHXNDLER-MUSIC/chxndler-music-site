@@ -163,11 +163,12 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
 
   // Filtered/visible list based on selected element
   const displayItems = useMemo(() => {
+    const normalizeTitle = value => String(value || '').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/[_-]+/g, ' ');
     const visibleVersions = items.filter(item => {
-      const title = String(item.title || item.slug || item.id || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
-      const match = title.match(/^(.+?)\s+\((?:acoustic|remix)\)$/);
+      const title = normalizeTitle(item.title || item.slug || item.id);
+      const match = title.match(/^(.+?)\s+\((?:acoustic|bluma game soundtrack|[^)]*remix)\)$/);
       if (!match) return true;
-      return !items.some(candidate => String(candidate.title || candidate.slug || candidate.id || '').trim().toLowerCase().replace(/[_-]+/g, ' ') === match[1]);
+      return !items.some(candidate => normalizeTitle(candidate.title || candidate.slug || candidate.id) === match[1]);
     });
     if (!activeElement) return visibleVersions;
     return visibleVersions.filter((i) => {
@@ -811,17 +812,30 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
             // Prefer slug/id, then title, then a deterministic index-based fallback.
             const rowKey = (s && (s.id || s.slug || s.title)) ? String(s.id || s.slug || s.title) : `item-${i}`;
             const rowSongTitle = String(s.title || s.slug || s.id || '').trim();
+            const normalizeTrackTitle = value => String(value || '').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/[_-]+/g, ' ');
+            const normalizedRowTitle = normalizeTrackTitle(rowSongTitle);
+            const friendsBaseTitle = normalizedRowTitle.replace(/\s+\((?:dmvrco|mickey jas)\s+remix\)$/i, '').trim();
+            const isWereJustFriends = friendsBaseTitle === "we're just friends";
+            const isWereJustFriendsBase = isWereJustFriends && normalizedRowTitle === friendsBaseTitle;
+            const getFriendsRemix = collaborator => allItems.find(item => normalizeTrackTitle(item.title) === `${friendsBaseTitle} (${collaborator} remix)`);
             const rowVersionFamily = (() => {
               const baseTitle = rowSongTitle.replace(/\s+\((?:acoustic|remix)\)$/i, '').trim();
               const hasAcoustic = allItems.some(item => String(item.title || '').trim().toLowerCase() === `${baseTitle} (acoustic)`.toLowerCase());
-              const hasRemix = allItems.some(item => String(item.title || '').trim().toLowerCase() === `${baseTitle} (remix)`.toLowerCase());
+              const hasRemix = allItems.some(item => {
+                const title = String(item.title || '').trim().toLowerCase();
+                return title === `${baseTitle} (remix)`.toLowerCase() || title === `${baseTitle} (bluma game soundtrack)`.toLowerCase();
+              });
               return hasAcoustic || hasRemix ? baseTitle.toLowerCase() : null;
             })();
             const showRemixVersion = rowVersionFamily && allItems.some(item => String(item.title || '').trim().toLowerCase() === `${rowVersionFamily} (remix)`);
             const rowVersionSong = mode => {
               if (!rowVersionFamily) return null;
               const title = mode === 'electric' ? rowVersionFamily : `${rowVersionFamily} (${mode})`;
-              return allItems.find(item => String(item.title || '').trim().toLowerCase() === title)
+              const titleMatch = allItems.find(item => String(item.title || '').trim().toLowerCase() === title);
+              const soundtrackRemix = mode === 'remix'
+                ? allItems.find(item => String(item.title || '').trim().toLowerCase() === `${rowVersionFamily} (bluma game soundtrack)`)
+                : null;
+              return titleMatch || soundtrackRemix
                 || (mode === 'electric' && !/\((?:acoustic|remix)\)/i.test(String(s.title || '')) ? s : null)
                 || allItems.find(item => String(item.slug || item.id || '').toLowerCase().replace(/_/g, '-') === title.replace(/ /g, '-'));
             };
@@ -941,7 +955,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     textShadow: isActive ? `0 0 2px ${songTitleColor(s.icon)}, 0 0 4px ${songTitleColor(s.icon)}66` : '0 0 1px currentColor',
                     filter: isActive ? 'brightness(1.25)' : undefined,
                   }}>{s.title}</span>
-                  {rowVersionFamily && <span role="group" aria-label={`${s.title} version`} className="mt-1 flex flex-wrap gap-1">
+                  {rowVersionFamily && !isWereJustFriends && <span role="group" aria-label={`${s.title} version`} className="mt-1 flex flex-wrap gap-1">
                     {['electric', 'acoustic', ...(showRemixVersion ? ['remix'] : [])].map(mode => {
                       const target = rowVersionSong(mode);
                       const unavailableRemix = rowVersionFamily === 'always on my mind' && mode === 'remix';
@@ -963,6 +977,28 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                         className="rounded-full border px-2 py-0.5 text-[9px] font-extrabold tracking-wide transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40"
                         style={{ color: versionColor, borderColor: `rgba(${versionRgb},.55)`, background: 'rgba(5,20,30,.42)', boxShadow: 'none' }}
                       >{mode.toUpperCase()}</button>;
+                    })}
+                  </span>}
+                  {isWereJustFriendsBase && <span role="group" aria-label="We’re Just Friends remix versions" className="mt-1 flex flex-wrap gap-1">
+                    {['dmvrco', 'mickey jas'].map(collaborator => {
+                      const target = getFriendsRemix(collaborator);
+                      const isVersionActive = target && normalizeSlug(target.id) === currentRowSongId;
+                      const label = `${collaborator.toUpperCase()} REMIX`;
+                      return <button key={collaborator} type="button" disabled={!target || (!!target.locked && !isAdmin)} aria-pressed={!!isVersionActive}
+                        onPointerDown={event => { event.stopPropagation(); }}
+                        onTouchStart={event => { event.stopPropagation(); touchStateRef.current = { id: null, startX: 0, startY: 0, moved: true }; }}
+                        onTouchEnd={event => { event.stopPropagation(); event.preventDefault(); }}
+                        onClick={event => {
+                          event.stopPropagation();
+                          if (!target || (!!target.locked && !isAdmin)) return;
+                          setActiveId(target.id);
+                          setOpen(false);
+                          onChange?.(target.id);
+                          try { setTimeout(() => playerStore.getState().setHover(null), 0); } catch {}
+                        }}
+                        className="rounded-full border border-[#FC54AF]/60 px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-[#FC54AF] transition disabled:cursor-not-allowed disabled:opacity-40"
+                        style={{ background: isVersionActive ? 'rgba(252,84,175,.2)' : 'rgba(5,20,30,.42)', boxShadow: isVersionActive ? '0 0 10px rgba(252,84,175,.7), inset 0 0 7px rgba(252,84,175,.3)' : 'none', textShadow: isVersionActive ? '0 0 6px rgba(252,84,175,.9)' : 'none' }}
+                      >{label}</button>;
                     })}
                   </span>}
                 </span>

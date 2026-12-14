@@ -2433,11 +2433,11 @@ const HUDPanel = React.memo(function HUDPanel({
           setPlanetBottom(prev => Math.abs(prev - b) > 2 ? b : prev);
           const hudEl = hudContainerRef.current;
           if (inConsole && hudEl) {
+            const hudRect = hudEl.getBoundingClientRect();
             const bar = trackBarRef.current;
             const dropdown = dropdownRef.current;
             if (bar && dropdown) {
               const barRect = bar.getBoundingClientRect();
-              const hudRect = hudEl.getBoundingClientRect();
               const scaleY = hudEl.offsetHeight ? hudRect.height / hudEl.offsetHeight : 1;
               const barTop = (barRect.top - hudRect.top) / (scaleY || 1);
               const coverArt = coverRef.current?.querySelector('.cover-art-glow-inline');
@@ -2457,10 +2457,16 @@ const HUDPanel = React.memo(function HUDPanel({
             const sideInset = 12;
             // Leave room under the progress bar for lyrics, streaming, and volume buttons.
             const bottomInset = 50;
+            const dropdownRect = dropdownRef.current?.getBoundingClientRect();
+            const scaleX = hudEl.offsetWidth ? hudRect.width / hudEl.offsetWidth : 1;
+            const dropdownLeft = dropdownRect ? (dropdownRect.left - hudRect.left) / (scaleX || 1) : sideInset;
+            const dropdownWidth = dropdownRect ? dropdownRect.width / (scaleX || 1) : hudEl.clientWidth - sideInset * 2;
+            // Reserve space for the play button inside the song tile, before the track bar.
+            const trackLeft = Math.max(sideInset, Math.round(dropdownLeft + 18));
             const nextBounds = {
-              left: sideInset,
+              left: trackLeft,
               top: Math.max(0, hudEl.clientHeight - bottomInset - barHeight),
-              width: Math.max(0, hudEl.clientWidth - sideInset * 2),
+              width: Math.max(0, Math.round(dropdownLeft + dropdownWidth - sideInset - trackLeft)),
             };
             setTrackBarBounds(prev => (
               prev && Math.abs(prev.left - nextBounds.left) < 1 &&
@@ -2861,11 +2867,11 @@ const HUDPanel = React.memo(function HUDPanel({
                   className={`absolute ${inConsole ? 'hud-track-bar-console' : ''}`}
                   title="Click or drag to seek"
                   style={{
-                    left: inConsole ? (trackBarBounds ? trackBarBounds.left + 44 : 44) : 48,
+                    left: inConsole ? (trackBarBounds ? trackBarBounds.left + 80 : 80) : 48,
                     // Stretch the bar wider by minimizing right padding (allow under cover art)
                     right: inConsole ? 'auto' : 4,
                     ...(inConsole ? {
-                      width: Math.max(0, (trackBarBounds?.width ?? 0) - 44),
+                      width: Math.max(0, (trackBarBounds?.width ?? 0) - 80),
                       top: trackBarBounds?.top ?? 0,
                       transform: 'none'
                     } : {}),
@@ -2946,7 +2952,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       className="hud-play-btn-enhanced"
                       aria-label={audioManager.playing ? 'Pause' : 'Play'}
                       title={audioManager.playing ? 'Pause' : 'Play'}
-                      style={{ position: 'absolute', left: -44, top: '50%', transform: 'translateY(-50%)', width: 36, height: 36, zIndex: 20, pointerEvents: 'auto' }}
+                      style={{ position: 'absolute', left: -36, top: '50%', transform: 'translateY(-50%)', width: 36, height: 36, zIndex: 20, pointerEvents: 'auto' }}
                       data-tour-id="music-power-button"
                     >
                       {audioManager.playing ? (

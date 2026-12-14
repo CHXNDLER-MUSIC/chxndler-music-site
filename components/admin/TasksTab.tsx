@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ClipboardList, Music2, PencilLine } from "lucide-react";
 import CreativePromptLibrary from "@/components/admin/CreativePromptLibrary";
 
 type Scope = "chxndler_studio" | "chxndler" | "unreleased_song";
@@ -16,6 +17,24 @@ const scopes: Array<{ id: Scope; label: string; description: string }> = [
 const statusOptions = ["todo", "in_progress", "blocked", "done"];
 const statusNames: Record<string, string> = { todo: "To do", in_progress: "In progress", blocked: "Blocked", done: "Done" };
 const categoryColors = { music: "#38B6FF", editing: "#B99AFF", admin: "#F2B84B" };
+const taskCategoryOptions = [
+  { value: "music", label: "Music", Icon: Music2 },
+  { value: "editing", label: "Editing", Icon: PencilLine },
+  { value: "admin", label: "Admin", Icon: ClipboardList },
+] as const;
+function TaskCategoryControl({ category, taskTitle, onChange }: { category: "music" | "editing" | "admin"; taskTitle: string; onChange: (category: "music" | "editing" | "admin") => void }) {
+  const [open, setOpen] = useState(false);
+  const selected = taskCategoryOptions.find(option => option.value === category) || taskCategoryOptions[2];
+  const SelectedIcon = selected.Icon;
+  return <div className="relative flex justify-center">
+    <button type="button" aria-label={`Change category for ${taskTitle}; currently ${selected.label}`} title={`${selected.label} task`} aria-expanded={open} onClick={() => setOpen(value => !value)} className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-[#111116] transition hover:border-white/25 hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/60" style={{ color: categoryColors[selected.value] }}>
+      <SelectedIcon aria-hidden="true" className="h-5 w-5" strokeWidth={2}/>
+    </button>
+    {open && <div role="group" aria-label={`Choose category for ${taskTitle}`} className="absolute right-0 top-full z-40 mt-1 flex gap-1 rounded-lg border border-white/15 bg-[#111116] p-1.5 shadow-xl">
+      {taskCategoryOptions.map(option => { const Icon = option.Icon; return <button key={option.value} type="button" aria-label={option.label} title={option.label} onClick={() => { onChange(option.value); setOpen(false); }} className="grid h-8 w-8 place-items-center rounded-md transition hover:bg-white/[.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/60" style={{ color: categoryColors[option.value] }}><Icon aria-hidden="true" className="h-4 w-4" strokeWidth={2}/></button>; })}
+    </div>}
+  </div>;
+}
 const songColors = ["#FF8BC4", "#76D8FF", "#B99AFF", "#FFC66D", "#7EE0B5", "#FF9A7A"];
 function songColor(name: string) {
   let hash = 0;
@@ -307,10 +326,10 @@ export default function TasksTab() {
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_4.5rem_2.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1.7fr)_minmax(5.5rem,1fr)_minmax(4rem,.6fr)_minmax(3.5rem,.5fr)]">
           <div className="col-span-3 min-w-0 sm:col-span-1"><h3 className="break-words text-base font-bold text-white">{task.title}</h3>{task.description && task.description !== "Part of this song’s master schedule." && <p className="mt-1 text-sm text-white/65">{task.description}</p>}{task.content && <Link href={`/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`} className="mt-2 inline-block text-sm text-[#ff76bd]">{task.content.title} · Open content ↗</Link>}</div>
           <label className="min-w-0"><input aria-label={`Schedule ${task.title}`} type="date" value={task.due_at || ""} onChange={event => void updateTask(task, { due_at: event.target.value || null })} className={`w-full min-w-0 rounded-md border px-2 py-2 text-xs ${overdue ? "border-red-400/40 bg-red-950/40 font-bold !text-red-400 [color-scheme:dark]" : "border-white/10 bg-[#111116] text-white/75"}`}/></label>
-          <label className="min-w-0"><select aria-label={`Change category for ${task.title}`} value={category} onChange={event => void updateTask(task, { task_category: event.target.value })} className="w-full min-w-0 cursor-pointer appearance-none rounded-md border border-white/10 bg-[#111116] px-1.5 py-2 text-xs font-semibold uppercase outline-none focus:border-white/30" style={{ color: categoryColors[category] }}><option value="music">MUSIC</option><option value="editing">EDITING</option><option value="admin">ADMIN</option></select></label>
+          <TaskCategoryControl category={category} taskTitle={task.title} onChange={task_category => void updateTask(task, { task_category })}/>
           <label className="flex min-h-9 cursor-pointer items-center justify-center"><input type="checkbox" checked={completed} onChange={event => void saveStatus(task, event.target.checked ? "done" : "todo")} aria-label={`${completed ? "Mark" : "Complete"} ${task.title}`} className="h-5 w-5 cursor-pointer accent-emerald-400"/></label>
         </div>
-        {children.length > 0 && <div className="mt-3 space-y-2 border-l border-white/10 pl-3 sm:ml-4 sm:pl-4">{children.map(child => { const childCategory = child.task_category || "admin"; const childCompleted = child.status === "done"; const childOverdue = !childCompleted && Boolean(child.due_at && child.due_at < today); return <div key={child.id} className={`grid min-w-0 grid-cols-[minmax(0,1fr)_4.5rem_2.5rem] items-center gap-2 rounded-lg border px-2 py-2 sm:grid-cols-[minmax(0,1.7fr)_minmax(5.5rem,1fr)_minmax(4rem,.6fr)_minmax(3.5rem,.5fr)] ${childCompleted ? "border-emerald-400/30 bg-emerald-500/[.12]" : childOverdue ? "border-red-400/35 bg-red-500/[.12]" : "border-transparent bg-black/20"}`}><span className="col-span-3 min-w-0 break-words text-sm text-white/75 sm:col-span-1">↳ {child.title}</span><input aria-label={`Schedule ${child.title}`} type="date" value={child.due_at || ""} onChange={event => void updateTask(child, { due_at: event.target.value || null })} className={`w-full min-w-0 rounded-md border px-2 py-1.5 text-xs ${childOverdue ? "border-red-400/40 bg-red-950/40 font-bold !text-red-400 [color-scheme:dark]" : "border-white/10 bg-[#111116]"}`}/><select aria-label={`Change category for ${child.title}`} value={childCategory} onChange={event => void updateTask(child, { task_category: event.target.value })} className="w-full min-w-0 cursor-pointer appearance-none rounded-md border border-white/10 bg-[#111116] px-1.5 py-1.5 text-[.65rem] font-semibold uppercase" style={{ color: categoryColors[childCategory] }}><option value="music">MUSIC</option><option value="editing">EDITING</option><option value="admin">ADMIN</option></select><label className="flex cursor-pointer items-center justify-center"><input type="checkbox" checked={childCompleted} onChange={event => void saveStatus(child, event.target.checked ? "done" : "todo")} aria-label={`${childCompleted ? "Mark" : "Complete"} ${child.title}`} className="h-5 w-5 cursor-pointer accent-emerald-400"/></label></div>; })}</div>}
+        {children.length > 0 && <div className="mt-3 space-y-2 border-l border-white/10 pl-3 sm:ml-4 sm:pl-4">{children.map(child => { const childCategory = child.task_category || "admin"; const childCompleted = child.status === "done"; const childOverdue = !childCompleted && Boolean(child.due_at && child.due_at < today); return <div key={child.id} className={`grid min-w-0 grid-cols-[minmax(0,1fr)_4.5rem_2.5rem] items-center gap-2 rounded-lg border px-2 py-2 sm:grid-cols-[minmax(0,1.7fr)_minmax(5.5rem,1fr)_minmax(4rem,.6fr)_minmax(3.5rem,.5fr)] ${childCompleted ? "border-emerald-400/30 bg-emerald-500/[.12]" : childOverdue ? "border-red-400/35 bg-red-500/[.12]" : "border-transparent bg-black/20"}`}><span className="col-span-3 min-w-0 break-words text-sm text-white/75 sm:col-span-1">↳ {child.title}</span><input aria-label={`Schedule ${child.title}`} type="date" value={child.due_at || ""} onChange={event => void updateTask(child, { due_at: event.target.value || null })} className={`w-full min-w-0 rounded-md border px-2 py-1.5 text-xs ${childOverdue ? "border-red-400/40 bg-red-950/40 font-bold !text-red-400 [color-scheme:dark]" : "border-white/10 bg-[#111116]"}`}/><TaskCategoryControl category={childCategory} taskTitle={child.title} onChange={task_category => void updateTask(child, { task_category })}/><label className="flex cursor-pointer items-center justify-center"><input type="checkbox" checked={childCompleted} onChange={event => void saveStatus(child, event.target.checked ? "done" : "todo")} aria-label={`${childCompleted ? "Mark" : "Complete"} ${child.title}`} className="h-5 w-5 cursor-pointer accent-emerald-400"/></label></div>; })}</div>}
       </article>;
     });
   };
