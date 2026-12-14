@@ -2944,6 +2944,18 @@ button:hover > .heart-coin-glow,
   }
 }
 
+/* Anchor console playback controls to the display itself so the action row
+   stays at its lower edge instead of following the grid flow below the picker. */
+.hud-console-layout .hud-player-console {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+}
+
 @media (max-width: 700px) {
   .hud-console-layout {
     grid-template-columns: minmax(0, 1fr) !important;

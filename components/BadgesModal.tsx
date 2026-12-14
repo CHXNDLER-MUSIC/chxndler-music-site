@@ -994,7 +994,7 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
           className="fixed z-[9999] flex items-center justify-center"
           style={{
             top: 'var(--profile-bar-boundary, 64px)',
-            bottom: 'var(--display-touch-top, 36%)',
+            bottom: 0,
             left: 0,
             right: 0,
           }}
@@ -1190,7 +1190,7 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
         className="fixed z-[100004] flex justify-center"
         style={{
           top: 'var(--profile-bar-boundary, 64px)',
-          bottom: 'var(--display-touch-top, 36%)',
+          bottom: 0,
           left: 0,
           right: 0,
           padding: '0 8px',

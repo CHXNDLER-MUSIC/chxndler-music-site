@@ -929,7 +929,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
         top: '64px',
         left: 0,
         right: 0,
-        bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))',
+        bottom: 0,
         paddingLeft: '16px',
         paddingRight: '20px'
       }}

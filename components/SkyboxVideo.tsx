@@ -16,6 +16,7 @@ export default function SkyboxVideo({
   allowWarp = false,
   onBasePlaying,
   holdLightspeed = false,
+  readyToReveal = false,
   minDurationMs = 1200,
   onWarpSfxEnd,
   youtubeUrl,
@@ -79,15 +80,10 @@ export default function SkyboxVideo({
   const finishWarpAudio = () => {
     warpSoundPlayingRef.current = false;
     warpAudioFinishedRef.current = true;
-    // For the Start transition, the lightspeed overlay should end with the
-    // actual warp sound instead of waiting for the destination UI to be ready.
+    // For held transitions, finish the audio gate here. The overlay itself
+    // stays visible until the destination UI signals that it is ready.
     if (holdLightspeed) {
       minDurationElapsedRef.current = true;
-      setShowLightspeed(false);
-      if (!flyEndCalledRef.current && onFlyEndRef.current) {
-        try { onFlyEndRef.current(); } catch {}
-      }
-      flyEndCalledRef.current = true;
     }
     maybeFireWarpSfxEnd();
   };
@@ -123,6 +119,20 @@ export default function SkyboxVideo({
       setShowLightspeed(true);
     }
   }, [allowWarp]);
+
+  // Land only after both the warp sound and the destination reveal are ready.
+  // Keeping this overlay behind the cockpit lets the cockpit remain visible
+  // while the background transitions from lightspeed to the destination sky.
+  React.useEffect(() => {
+    if (!holdLightspeed || !readyToReveal || !showLightspeed) return;
+    if (!warpAudioFinishedRef.current || !minDurationElapsedRef.current) return;
+
+    setShowLightspeed(false);
+    if (!flyEndCalledRef.current && onFlyEndRef.current) {
+      try { onFlyEndRef.current(); } catch {}
+    }
+    flyEndCalledRef.current = true;
+  }, [holdLightspeed, readyToReveal, showLightspeed]);
   // Compute YouTube autoplay embed if provided
   const { ytEmbedUrl, ytThumbUrl } = React.useMemo(() => {
     try {
@@ -340,9 +350,9 @@ export default function SkyboxVideo({
   }, [videoKey, showLightspeed, srcMp4]);
 
   return (
-    /* z-10 so it's above any page bg image; HUD slots are z>=30 */
+    /* Keep both the base sky and lightspeed overlay behind the cockpit. */
     /* Dark backdrop matches page background — any loading gap is invisible rather than flashing */
-    <div className="fixed inset-0 z-10 pointer-events-none flex items-center justify-center" style={{ background: '#020016' }}>
+    <div className="fixed inset-0 pointer-events-none flex items-center justify-center" style={{ background: '#020016', zIndex: 10 }}>
       <div className="h-full w-full">
         {/* Base background: YouTube iframe (if provided) else MP4/webm */}
         {ytEmbedUrl ? (

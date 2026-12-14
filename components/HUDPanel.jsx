@@ -2454,7 +2454,7 @@ const HUDPanel = React.memo(function HUDPanel({
               }
             }
             const barHeight = 24;
-            const sideInset = 12;
+            const sideInset = 74;
             // Leave room under the progress bar for lyrics, streaming, and volume buttons.
             const bottomInset = 68;
             const dropdownRect = dropdownRef.current?.getBoundingClientRect();
@@ -2531,9 +2531,19 @@ const HUDPanel = React.memo(function HUDPanel({
         controls.style.setProperty('height', '0', 'important');
         controls.style.setProperty('transform', 'none', 'important');
 
-        // The play button is 64px tall; keep an 8px gap above the measured track bar.
-        const transportTop = barTop - 72;
-        const servicesTop = barBottom + 12;
+        // Put play/pause beside the progress bar inside the song panel.
+        const transportTop = barTop + ((barBottom - barTop) - 64) / 2;
+        // Keep the service buttons at the bottom edge of the blue display,
+        // independent of the song panel's position and height.
+        const hud = hudContainerRef.current;
+        const hudRect = hud?.getBoundingClientRect();
+        const hudScaleY = hud?.offsetHeight && hudRect ? hudRect.height / hud.offsetHeight : 1;
+        const playerTopInHud = hudRect
+          ? (playerRect.top - hudRect.top) / (hudScaleY || 1)
+          : 0;
+        const servicesTop = hud
+          ? Math.max(0, hud.clientHeight - playerTopInHud - 48)
+          : barBottom + 12;
         const controlsToPlace = [
           ['[aria-label="Previous track"]', 'calc(50% - 58px)', transportTop + 14],
           ['[data-tour-id="music-power-button"]', '50%', transportTop, 64],
@@ -2868,12 +2878,12 @@ const HUDPanel = React.memo(function HUDPanel({
                   className={`absolute ${inConsole ? 'hud-track-bar-console' : ''}`}
                   title="Click or drag to seek"
                   style={{
-                    left: inConsole ? (trackBarBounds ? trackBarBounds.left + 80 : 80) : 48,
+                    left: inConsole ? (trackBarBounds ? trackBarBounds.left + 80 : 98) : 48,
                     // Stretch the bar wider by minimizing right padding (allow under cover art)
                     right: inConsole ? 'auto' : 4,
                     ...(inConsole ? {
-                      width: Math.max(0, (trackBarBounds?.width ?? 0) - 80),
-                      top: trackBarBounds?.top ?? 0,
+                      width: Math.max(0, (trackBarBounds?.width ?? Math.max(0, (hudContainerRef.current?.clientWidth ?? 0) - 18)) - 80),
+                      top: trackBarBounds?.top ?? Math.max(0, (consoleDropdownTop ?? 0) + 58),
                       transform: 'none'
                     } : {}),
                     // Position dynamically so it sits directly under the controls container
@@ -2882,7 +2892,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
                     height: inConsole ? 24 : 12,
-                    opacity: inConsole && !trackBarBounds ? 0 : 1,
+                    opacity: 1,
                     borderRadius: 9999,
                     background: 'rgba(20,20,25,0.9)',
                     border: '1px solid rgba(25,227,255,0.6)',
@@ -3442,7 +3452,7 @@ const HUDPanel = React.memo(function HUDPanel({
               : { bottom: typeof trackBarBottom === 'number' ? trackBarBottom + 20 : (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 20 : 80), right: oneLinerRight + 4 }),
             maxWidth: 'none',
             display: showPlanets ? 'none' : undefined,
-            zIndex: 99999,  // Highest z-index to ensure it's above everything
+            zIndex: inConsole ? 10 : 99999,
             pointerEvents: 'auto', // Explicitly enable pointer events
             position: 'absolute', // Explicit positioning to avoid any layout conflicts
             overflow: 'visible' // Ensure waveform can overflow below
@@ -3452,6 +3462,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 items={dropdownSongs}
                 allItems={resolvedSongs}
                 inConsole={inConsole}
+                showVersionControls={!!(inConsole && selectedVersionSong && String(selectedVersionSong.title || '').replace(/\s*\((?:ACOUSTIC|REMIX)\)$/i, '').trim().toLowerCase() !== 'ocean girl')}
                 initialActiveId={active || dropdownSongs[0]?.id}
                 currentId={currentId}
                 onChange={(id) => {
@@ -3478,7 +3489,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 role="group"
                 aria-label="Song version"
                 className="flex w-full items-center justify-center gap-3"
-                style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 100001, pointerEvents: 'auto' }}
+                style={{ position: 'absolute', top: inConsole ? 47 : 'calc(100% + 8px)', left: 0, zIndex: 100001, pointerEvents: 'auto' }}
               >
                 {([
                   { mode: 'electric', label: 'ELECTRIC', color: '#F2EF1D', glow: 'rgba(242,239,29,.55)' },
@@ -3494,7 +3505,7 @@ const HUDPanel = React.memo(function HUDPanel({
                     aria-pressed={selected}
                     disabled={!target || !!target.locked}
                     onClick={() => switchSongVersion(option.mode)}
-                    className="min-h-8 rounded-full border px-4 py-1 text-[10px] font-extrabold tracking-[.12em] transition disabled:cursor-not-allowed disabled:opacity-75"
+                    className="min-h-0 rounded-full border px-4 py-0.5 text-[10px] font-extrabold tracking-[.12em] transition disabled:cursor-not-allowed disabled:opacity-75"
                     style={{
                       color: option.color,
                       borderColor: `${option.color}99`,

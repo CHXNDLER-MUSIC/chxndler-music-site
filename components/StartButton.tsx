@@ -6,7 +6,7 @@ type Props = {
   onClick?: () => void;
   /** px — matches the homepage cockpit's fixed START size (140 * 1.02). */
   size?: number;
-  /** blue pulse animation (on by default, like the homepage before first click). */
+  /** Enable the blue pulse animation when explicitly requested. */
   pulse?: boolean;
   className?: string;
   ariaLabel?: string;
@@ -23,7 +23,7 @@ type Props = {
  * post-tip Heartverse screen share one implementation instead of approximating.
  */
 const StartButton = forwardRef<HTMLButtonElement, Props>(function StartButton(
-  { onClick, size = 143, pulse = true, className = '', ariaLabel = 'Start' },
+  { onClick, size = 143, pulse = false, className = '', ariaLabel = 'Start' },
   ref,
 ) {
   return (

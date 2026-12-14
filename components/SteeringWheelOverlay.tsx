@@ -63,7 +63,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   const [startSpotlight, setStartSpotlight] = useState(false);
   const startTrackedRef = useRef(false);
   // Start button pulsing: enabled by default, turns off after first click
-  const [startPulseOn, setStartPulseOn] = useState(true);
+  const [startPulseOn, setStartPulseOn] = useState(false);
   // When transitioning from pink → yellow, temporarily suspend yellow panel until sequencing finishes
   const [suspendYellowPanel, setSuspendYellowPanel] = useState(false);
   const yellowFromPinkTimeoutA = useRef<number | null>(null);

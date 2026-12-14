@@ -52,7 +52,7 @@ function songTitleColor(element) {
   return '#9EEBFF';
 }
 
-export default function SongDropdown({ items = [], allItems = [], initialActiveId, onChange, currentId, inConsole = false }) {
+export default function SongDropdown({ items = [], allItems = [], initialActiveId, onChange, currentId, inConsole = false, showVersionControls = false }) {
   const audioManager = useAudio();
   const { activeId, setActiveId, next, prev, handleKeyDown } = useCycleList(items, initialActiveId, onChange);
   const [open, setOpen] = useState(false);
@@ -321,9 +321,9 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         onKeyDown={onTriggerKeyDown}
         className={`songs-trigger relative w-full flex items-center ${inConsole && currentId && selectedSong?.icon ? 'justify-center gap-1' : 'justify-between gap-3'} px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]`}
         style={{
-          '--console-song-trigger-height': `${inConsole ? (currentOceanGirl ? 100 : 90) : 128}px`,
-          height: inConsole ? (currentOceanGirl ? 100 : 90) : 128,
-          minHeight: inConsole ? (currentOceanGirl ? 100 : 90) : 128,
+          '--console-song-trigger-height': `${inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 120 : 90) : 128}px`,
+          height: inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 120 : 90) : 128,
+          minHeight: inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 120 : 90) : 128,
           ...(inConsole ? { backgroundColor: 'rgba(38, 88, 102, 0.92)' } : {})
         }}
       >
@@ -332,7 +332,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
             <ElementIcon name={selectedSong.icon} />
           </span>
         )}
-        <span className={`flex min-w-0 flex-col items-center text-center ${inConsole && currentId && selectedSong?.icon ? 'flex-none max-w-[calc(100%-5.5rem)]' : 'flex-1'} ${currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'}`}>
+        <span className={`flex min-w-0 flex-col items-center text-center ${inConsole && currentId && selectedSong?.icon ? 'flex-none max-w-[calc(100%-5.5rem)]' : 'flex-1'} ${showVersionControls ? 'justify-start pt-2' : currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'}`}>
             <span
               className={`songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap ${!currentId ? 'songs-label-music' : ''}`}
               style={!currentId ? {
