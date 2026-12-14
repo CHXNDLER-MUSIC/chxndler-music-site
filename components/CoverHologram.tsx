@@ -716,9 +716,10 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
           style={{
             ...(inline
               ? {
-                  inset: 0,
+                  top: 'var(--profile-bar-boundary, 64px)',
+                  left: 0,
                   width: '100vw',
-                  height: '100dvh',
+                  height: 'calc(100dvh - var(--profile-bar-boundary, 64px))',
                   transform: 'none',
                 }
               : {

@@ -319,7 +319,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
       try { sfx.play('join', 0.75); } catch {}; try { const a = clickRef.current; if (a) { a.currentTime = 0; a.volume = 0.75; a.play().catch(()=>{}); } } catch {}; setOpen((v) => { const nv = !v; try { setTimeout(() => playerStore.getState().setHover(nv ? (displayItems[highlight]?.id || null) : null), 0); } catch {}; return nv; }); 
         }}
         onKeyDown={onTriggerKeyDown}
-        className="songs-trigger relative w-full flex items-center justify-between gap-3 px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]"
+        className={`songs-trigger relative w-full flex items-center ${inConsole && currentId && selectedSong?.icon ? 'justify-center gap-1' : 'justify-between gap-3'} px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]`}
         style={{
           '--console-song-trigger-height': `${inConsole ? (currentOceanGirl ? 100 : 90) : 128}px`,
           height: inConsole ? (currentOceanGirl ? 100 : 90) : 128,
@@ -328,11 +328,11 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         }}
       >
         {currentId && !isElementWarp && selectedSong?.icon && (
-          <span className="absolute left-5 top-1/2 -translate-y-1/2 flex items-center justify-center" aria-hidden="true">
+          <span className={`${inConsole ? 'relative shrink-0' : 'absolute left-5 top-1/2 -translate-y-1/2'} flex items-center justify-center`} aria-hidden="true">
             <ElementIcon name={selectedSong.icon} />
           </span>
         )}
-        <span className={`flex min-w-0 flex-1 flex-col items-center text-center ${currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'}`}>
+        <span className={`flex min-w-0 flex-col items-center text-center ${inConsole && currentId && selectedSong?.icon ? 'flex-none max-w-[calc(100%-5.5rem)]' : 'flex-1'} ${currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'}`}>
             <span
               className={`songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap ${!currentId ? 'songs-label-music' : ''}`}
               style={!currentId ? {
@@ -361,7 +361,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
               })()}
             </span>
         </span>
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="opacity-80 text-[#9EEBFF]"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className={`opacity-80 text-[#9EEBFF] ${inConsole ? 'absolute right-4' : ''}`}><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
       </button>
       {currentOceanGirl && <div role="group" aria-label="Ocean Girl version" className="absolute bottom-2 left-1/2 z-[100001] flex -translate-x-1/2 items-center justify-center gap-1.5">
         {['electric', 'acoustic', 'remix'].map(mode => {

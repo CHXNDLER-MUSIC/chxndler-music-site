@@ -2926,7 +2926,7 @@ button:hover > .heart-coin-glow,
   }
 
   .hud-track-bar-console {
-    height: 28px !important;
+    height: 24px !important;
     z-index: 11 !important;
   }
 
@@ -3014,7 +3014,7 @@ button:hover > .heart-coin-glow,
   z-index: 20 !important;
 }
 .hud-console-layout .hud-cover-pos-console .cover-art-glow-inline {
-  transform: scale(.75) !important;
+  transform: scale(.70) !important;
   transform-origin: center top !important;
 }
 .hud-song-dropdown-pos-console .songs-trigger > span.flex.flex-col {

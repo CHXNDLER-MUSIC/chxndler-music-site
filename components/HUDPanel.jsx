@@ -2447,25 +2447,26 @@ const HUDPanel = React.memo(function HUDPanel({
                 const artHeight = artRect.height / (scaleY || 1);
                 const layoutTop = layoutRect ? (layoutRect.top - hudRect.top) / (scaleY || 1) : 0;
                 const artTop = (artRect.top - hudRect.top) / (scaleY || 1);
-                const nextDropdownTop = Math.max(0, Math.round(artTop + artHeight + 16 - layoutTop));
+                const nextDropdownTop = Math.max(0, Math.round(artTop + artHeight + 8 - layoutTop));
                 setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
                 const nextCoverTop = Math.max(0, Math.round(artTop - layoutTop));
                 setConsoleCoverTop(prev => prev == null || Math.abs(prev - nextCoverTop) > 1 ? nextCoverTop : prev);
               }
             }
-            const barHeight = 22;
+            const barHeight = 24;
             const sideInset = 12;
             // Leave room under the progress bar for lyrics, streaming, and volume buttons.
-            const bottomInset = 50;
+            const bottomInset = 68;
             const dropdownRect = dropdownRef.current?.getBoundingClientRect();
             const scaleX = hudEl.offsetWidth ? hudRect.width / hudEl.offsetWidth : 1;
             const dropdownLeft = dropdownRect ? (dropdownRect.left - hudRect.left) / (scaleX || 1) : sideInset;
             const dropdownWidth = dropdownRect ? dropdownRect.width / (scaleX || 1) : hudEl.clientWidth - sideInset * 2;
+            const dropdownBottom = dropdownRect ? (dropdownRect.bottom - hudRect.top) / (scaleY || 1) : hudEl.clientHeight - bottomInset;
             // Reserve space for the play button inside the song tile, before the track bar.
             const trackLeft = Math.max(sideInset, Math.round(dropdownLeft + 18));
             const nextBounds = {
               left: trackLeft,
-              top: Math.max(0, hudEl.clientHeight - bottomInset - barHeight),
+              top: Math.max(0, Math.round(dropdownBottom - barHeight - 8)),
               width: Math.max(0, Math.round(dropdownLeft + dropdownWidth - sideInset - trackLeft)),
             };
             setTrackBarBounds(prev => (
@@ -2532,7 +2533,7 @@ const HUDPanel = React.memo(function HUDPanel({
 
         // The play button is 64px tall; keep an 8px gap above the measured track bar.
         const transportTop = barTop - 72;
-        const servicesTop = barBottom + 4;
+        const servicesTop = barBottom + 12;
         const controlsToPlace = [
           ['[aria-label="Previous track"]', 'calc(50% - 58px)', transportTop + 14],
           ['[data-tour-id="music-power-button"]', '50%', transportTop, 64],
@@ -2880,7 +2881,7 @@ const HUDPanel = React.memo(function HUDPanel({
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
-                    height: inConsole ? 22 : 12,
+                    height: inConsole ? 24 : 12,
                     opacity: inConsole && !trackBarBounds ? 0 : 1,
                     borderRadius: 9999,
                     background: 'rgba(20,20,25,0.9)',
