@@ -121,7 +121,7 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
           top: 0,
           left: 0,
           right: 0,
-          bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))'
+          bottom: 0
         }}
       >
         <div
@@ -140,7 +140,7 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
           top: '70px',
           left: 0,
           right: 0,
-          bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))',
+          bottom: 0,
           overflow: 'hidden'
         }}
         onClick={(e) => {

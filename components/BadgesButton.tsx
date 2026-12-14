@@ -382,7 +382,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
           className="fixed left-0 right-0 z-[100005] flex items-center justify-center"
           style={{
             top: 'var(--profile-bar-boundary, 64px)',
-            bottom: 'calc(var(--display-touch-top) + 60px)'
+            bottom: 0
           }}
           onClick={(e) => {
             if (e.target === e.currentTarget) {
@@ -401,7 +401,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
               width: 'min(95vw, 740px)',
               maxWidth: '700px',
               minHeight: '350px',
-              // Height fills the bounded area (profile bar to light beam)
+              // Fill the display from the profile bar down to the screen edge.
               height: '100%',
               maxHeight: '100%',
               padding: '10px 14px 10px 14px',

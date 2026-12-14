@@ -3013,20 +3013,20 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
       {/* Heart Coins Modal */}
       {open && (
         <div
-          className="fixed inset-0 z-[2147483647] flex items-start justify-center pointer-events-none"
+          className="fixed z-[2147483647] flex items-start justify-center pointer-events-none"
           style={{
-            paddingTop: '80px'
+            top: 'var(--profile-bar-boundary, 64px)',
+            bottom: 0,
+            left: 0,
+            right: 0,
           }}
         >
           <div
             className="heartcoin-hologram-container pointer-events-auto flex flex-col"
             style={{
               width: 'min(92vw, 550px)',
-              height: '50vh',
-              // Ensure the bottom of the display stops at the TOP of the light beam
-              // Top-of-beam = var(--light-beam-boundary) + var(--beam-height)
-              // So maxHeight must subtract both from viewport height minus the top padding
-              maxHeight: 'calc(100vh - 80px - var(--light-beam-boundary) - var(--beam-height))',
+              height: '100%',
+              maxHeight: '100%',
               padding: '10px 14px 14px 14px',
               borderRadius: 18,
               background: 'rgba(0,0,0,0.6)',

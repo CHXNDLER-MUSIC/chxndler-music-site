@@ -431,7 +431,7 @@ export default function BinderButton({ asChild = false, children, onClick, onHov
           className="fixed inset-0 z-[2147483646] flex items-end justify-center"
           style={{
             pointerEvents: 'none',
-            paddingBottom: 'calc(var(--light-beam-boundary, 300px) - 100px)'
+          paddingBottom: 0
           }}
         >
           <div
@@ -448,16 +448,20 @@ export default function BinderButton({ asChild = false, children, onClick, onHov
       {/* Binder Modal - holographic popup */}
       {open && (
         <div
-          className="fixed inset-0 z-[2147483647] flex items-end justify-center"
+          className="fixed z-[2147483647] flex items-stretch justify-center"
           style={{
-            paddingBottom: 'var(--light-beam-boundary, 300px)'
+            top: 'var(--profile-bar-boundary, 64px)',
+            bottom: 0,
+            left: 0,
+            right: 0,
           }}
         >
           <div
             className="binder-hologram-container overflow-hidden"
             style={{
               width: 'min(92vw, 700px)',
-              height: '80vh',
+              height: '100%',
+              maxHeight: '100%',
               padding: '10px 14px 0px 14px',
               borderRadius: 18,
               background: 'rgba(0,0,0,0.6)',

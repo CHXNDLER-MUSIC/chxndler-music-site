@@ -1239,7 +1239,8 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
         title="DIGITAL CARD BINDER"
         subtitle={`CARDS COLLECTED: ${profile?.id ? Math.max(1, totalOwnedCards) : 1}`}
         minWidth={'min(96vw, 440px)'}
-        maxHeight={'calc(100vh - 8vh - var(--light-beam-boundary) - var(--beam-height) - 16px)'}
+        maxHeight={'calc(100vh - var(--profile-bar-boundary, 64px))'}
+        topPadding="var(--profile-bar-boundary, 64px)"
         onClose={() => {
           try { sfx.play('close', 0.8); } catch {}
           onClose();
