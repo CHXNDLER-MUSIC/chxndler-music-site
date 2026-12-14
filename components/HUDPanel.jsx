@@ -225,9 +225,13 @@ const HUDPanel = React.memo(function HUDPanel({
   const hudContainerRef = useRef(null); // inner relative div — actual CSS containing block for track bar
   const controlsRef = useRef(null); // the container with play/pause, volume, etc.
   const dropdownRef = useRef(null);
+  const [dropdownPortalTarget, setDropdownPortalTarget] = useState(null);
+  const setDropdownContainerRef = React.useCallback((node) => {
+    dropdownRef.current = node;
+    setDropdownPortalTarget((current) => current === node ? current : node);
+  }, []);
   const trackBarRef = useRef(null);
   const [trackBarBottom, setTrackBarBottom] = useState(null);
-  const [trackBarBounds, setTrackBarBounds] = useState(null);
   const [consoleDropdownTop, setConsoleDropdownTop] = useState(null);
   const [consoleCoverTop, setConsoleCoverTop] = useState(null);
   const [responsiveHudBottom, setResponsiveHudBottom] = useState(100);
@@ -1429,7 +1433,8 @@ const HUDPanel = React.memo(function HUDPanel({
         const width = Math.max(0, rightEdge - leftEdge);
         const idealTop = r ? (r.bottom - BRAND_POPOVER_Y_OFFSET) : (rect.top + 8);
         const top = Math.max(16, idealTop);
-        setBrandPopoverPos({ left: leftEdge, top, width });
+        const height = Math.max(240, Math.min(rect.bottom, window.innerHeight - 8) - top);
+        setBrandPopoverPos({ left: leftEdge, top, width, height });
       } else if (r) {
         const idealTop = r.bottom - BRAND_POPOVER_Y_OFFSET;
         const top = Math.max(16, idealTop);
@@ -1787,7 +1792,8 @@ const HUDPanel = React.memo(function HUDPanel({
           const width = Math.max(0, rightEdge - leftEdge);
           const idealTop = r ? (r.bottom - BRAND_POPOVER_Y_OFFSET) : (rect.top + 8);
           const top = Math.max(16, idealTop);
-          setBrandPopoverPos({ left: leftEdge, top, width });
+          const height = Math.max(240, Math.min(rect.bottom, window.innerHeight - 8) - top);
+          setBrandPopoverPos({ left: leftEdge, top, width, height });
         }
       } catch {}
     };
@@ -2434,12 +2440,8 @@ const HUDPanel = React.memo(function HUDPanel({
           const hudEl = hudContainerRef.current;
           if (inConsole && hudEl) {
             const hudRect = hudEl.getBoundingClientRect();
-            const bar = trackBarRef.current;
-            const dropdown = dropdownRef.current;
-            if (bar && dropdown) {
-              const barRect = bar.getBoundingClientRect();
+            if (dropdownRef.current) {
               const scaleY = hudEl.offsetHeight ? hudRect.height / hudEl.offsetHeight : 1;
-              const barTop = (barRect.top - hudRect.top) / (scaleY || 1);
               const coverArt = coverRef.current?.querySelector('.cover-art-glow-inline');
               if (coverArt) {
                 const artRect = coverArt.getBoundingClientRect();
@@ -2453,27 +2455,6 @@ const HUDPanel = React.memo(function HUDPanel({
                 setConsoleCoverTop(prev => prev == null || Math.abs(prev - nextCoverTop) > 1 ? nextCoverTop : prev);
               }
             }
-            const barHeight = 24;
-            const sideInset = 74;
-            // Leave room under the progress bar for lyrics, streaming, and volume buttons.
-            const bottomInset = 68;
-            const dropdownRect = dropdownRef.current?.getBoundingClientRect();
-            const scaleX = hudEl.offsetWidth ? hudRect.width / hudEl.offsetWidth : 1;
-            const dropdownLeft = dropdownRect ? (dropdownRect.left - hudRect.left) / (scaleX || 1) : sideInset;
-            const dropdownWidth = dropdownRect ? dropdownRect.width / (scaleX || 1) : hudEl.clientWidth - sideInset * 2;
-            const dropdownBottom = dropdownRect ? (dropdownRect.bottom - hudRect.top) / (scaleY || 1) : hudEl.clientHeight - bottomInset;
-            // Reserve space for the play button inside the song tile, before the track bar.
-            const trackLeft = Math.max(sideInset, Math.round(dropdownLeft + 18));
-            const nextBounds = {
-              left: trackLeft,
-              top: Math.max(0, Math.round(dropdownBottom - barHeight - 8)),
-              width: Math.max(0, Math.round(dropdownLeft + dropdownWidth - sideInset - trackLeft)),
-            };
-            setTrackBarBounds(prev => (
-              prev && Math.abs(prev.left - nextBounds.left) < 1 &&
-              Math.abs(prev.top - nextBounds.top) < 1 &&
-              Math.abs(prev.width - nextBounds.width) < 1 ? prev : nextBounds
-            ));
           } else if (!inConsole && hudEl && controlsRef.current) {
             const hr = hudEl.getBoundingClientRect();
             const cr = controlsRef.current.getBoundingClientRect();
@@ -2503,7 +2484,7 @@ const HUDPanel = React.memo(function HUDPanel({
       try { ro.disconnect(); } catch {}; 
       window.removeEventListener('resize', measure); 
     };
-  }, [inConsole, responsiveHudBottom, trackBarBounds, trackBarBottom]);
+  }, [inConsole, responsiveHudBottom, trackBarBottom]);
 
   // Keep transport controls above the console track bar and service controls below it.
   useEffect(() => {
@@ -2520,6 +2501,7 @@ const HUDPanel = React.memo(function HUDPanel({
         const playerRect = player.getBoundingClientRect();
         const barRect = bar.getBoundingClientRect();
         const scaleY = player.offsetHeight ? playerRect.height / player.offsetHeight : 1;
+        const scaleX = player.offsetWidth ? playerRect.width / player.offsetWidth : 1;
         const barTop = (barRect.top - playerRect.top) / (scaleY || 1);
         const barBottom = (barRect.bottom - playerRect.top) / (scaleY || 1);
 
@@ -2533,6 +2515,10 @@ const HUDPanel = React.memo(function HUDPanel({
 
         // Put play/pause beside the progress bar inside the song panel.
         const transportTop = barTop + ((barBottom - barTop) - 64) / 2;
+        const dropdownRect = dropdownRef.current?.getBoundingClientRect();
+        const playLeft = dropdownRect
+          ? `${Math.max(0, (dropdownRect.left - playerRect.left) / (scaleX || 1) - 8)}px`
+          : '0px';
         // Keep the service buttons at the bottom edge of the blue display,
         // independent of the song panel's position and height.
         const hud = hudContainerRef.current;
@@ -2546,7 +2532,7 @@ const HUDPanel = React.memo(function HUDPanel({
           : barBottom + 12;
         const controlsToPlace = [
           ['[aria-label="Previous track"]', 'calc(50% - 58px)', transportTop + 14],
-          ['[data-tour-id="music-power-button"]', '50%', transportTop, 64],
+          ['[data-tour-id="music-power-button"]', playLeft, transportTop, 64],
           ['[aria-label="Next track"]', 'calc(50% + 58px)', transportTop + 14],
           ['[data-id="lyrics"]', '20%', servicesTop, 40],
           ['[data-id="yt"], .youtube-btn-unavailable-hud', '35%', servicesTop, 40],
@@ -2562,7 +2548,7 @@ const HUDPanel = React.memo(function HUDPanel({
           button.style.setProperty('grid-area', 'auto', 'important');
           button.style.setProperty('left', left, 'important');
           button.style.setProperty('top', `${top}px`, 'important');
-          button.style.setProperty('transform', 'translateX(-50%)', 'important');
+          button.style.setProperty('transform', selector === '[data-tour-id="music-power-button"]' ? 'none' : 'translateX(-50%)', 'important');
           button.style.setProperty('translate', '0 0', 'important');
           if (size) {
             button.style.setProperty('width', `${size}px`, 'important');
@@ -2589,7 +2575,7 @@ const HUDPanel = React.memo(function HUDPanel({
       observer.disconnect();
       window.removeEventListener('resize', positionConsoleControls);
     };
-  }, [inConsole, trackBarBounds, showPlanets]);
+  }, [inConsole, showPlanets]);
 
   return (
     <motion.section
@@ -2872,22 +2858,19 @@ const HUDPanel = React.memo(function HUDPanel({
               const element = currentSong?.icon || 'heart';
               const elementColor = TRACK_ELEMENT_COLORS[element] || '#38B6FF';
 
-              return (
+              const trackBarNode = (
                 <div
                   ref={trackBarRef}
                   className={`absolute ${inConsole ? 'hud-track-bar-console' : ''}`}
                   title="Click or drag to seek"
                   style={{
-                    left: inConsole ? (trackBarBounds ? trackBarBounds.left + 80 : 98) : 48,
-                    // Stretch the bar wider by minimizing right padding (allow under cover art)
-                    right: inConsole ? 'auto' : 4,
-                    ...(inConsole ? {
-                      width: Math.max(0, (trackBarBounds?.width ?? Math.max(0, (hudContainerRef.current?.clientWidth ?? 0) - 18)) - 80),
-                      top: trackBarBounds?.top ?? Math.max(0, (consoleDropdownTop ?? 0) + 58),
-                      transform: 'none'
-                    } : {}),
+                    // Leave the aligned play control clear at the dropdown's left edge.
+                    left: inConsole ? 64 : 48,
+                    // Keep the console seek bar inside the song selector's bounds.
+                    right: inConsole ? 16 : oneLinerRight + 4,
+                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 8, transform: 'none', boxSizing: 'border-box' } : {}),
                     // Position dynamically so it sits directly under the controls container
-                    bottom: inConsole ? 'auto' : (trackBarBottom != null)
+                    bottom: inConsole ? 8 : (trackBarBottom != null)
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
@@ -3131,6 +3114,9 @@ const HUDPanel = React.memo(function HUDPanel({
                     ) : null}
                 </div>
               );
+              return inConsole
+                ? (dropdownPortalTarget ? createPortal(trackBarNode, dropdownPortalTarget) : null)
+                : trackBarNode;
             } catch { return null; }
           })()}
           {/* Background removed for transparent HUD */}
@@ -3445,17 +3431,17 @@ const HUDPanel = React.memo(function HUDPanel({
           </div>
 
           {/* Song dropdown aligned within the blue display (shares baseline) */}
-          <div ref={dropdownRef} className={`absolute ${inConsole ? 'hud-song-dropdown-pos-console' : ''}`} style={{
+          <div ref={setDropdownContainerRef} className={`absolute ${inConsole ? 'hud-song-dropdown-pos-console' : ''}`} style={{
             left: inConsole ? '50%' : 1,
             ...(inConsole
               ? { top: consoleDropdownTop ?? 'calc(9% + 195px)', right: 'auto', width: 'min(52vw, 520px)', transform: 'translateX(-50%)' }
               : { bottom: typeof trackBarBottom === 'number' ? trackBarBottom + 20 : (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 20 : 80), right: oneLinerRight + 4 }),
             maxWidth: 'none',
             display: showPlanets ? 'none' : undefined,
-            zIndex: inConsole ? 10 : 99999,
+            zIndex: inConsole ? 30 : 99999,
             pointerEvents: 'auto', // Explicitly enable pointer events
             position: 'absolute', // Explicit positioning to avoid any layout conflicts
-            overflow: 'visible' // Ensure waveform can overflow below
+            overflow: inConsole ? 'hidden' : 'visible'
           }}>
               {/* Song dropdown only (outer container removed) */}
               <SongDropdown
@@ -8244,7 +8230,8 @@ const HUDPanel = React.memo(function HUDPanel({
                       color: '#F2EF1D',
                       zIndex: 2147483647,
                       width: (brandPopoverPos && brandPopoverPos.width) ? brandPopoverPos.width : 'min(92vw, 520px)',
-                      maxHeight: '75vh',
+                      height: brandPopoverPos?.height ? `${brandPopoverPos.height}px` : undefined,
+                      maxHeight: brandPopoverPos?.height ? `${brandPopoverPos.height}px` : '75vh',
                       display: 'flex',
                       flexDirection: 'column',
                       // Allow inner child to be the scroll container

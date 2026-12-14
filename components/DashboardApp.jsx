@@ -729,6 +729,9 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
       if (process.env.NODE_ENV !== "production") console.warn('DashboardApp: onSongChange called with empty id; ignoring selection');
       return;
     }
+    // Leave the intro sky when a song is selected directly from the cockpit;
+    // otherwise isIntro keeps the lightspeed clip as the base background.
+    if (uiPhase === 'intro') setUiPhase('warping');
     if (process.env.NODE_ENV !== "production") console.log('[WARP] start - resolved slug:', slug);
     // Cancel the Start button backup timer so it doesn't fire home-mode audio/UI during a song warp
     if (startWarpBackupTimerRef.current) {
@@ -1054,6 +1057,11 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     // songs.sky_video_url controls the cockpit background (never the music video).
     // Tracks without a dedicated sky use the same space background as the home display.
     const row = hudSongs?.find(s => (s.id || '').toLowerCase() === String(slug).toLowerCase());
+    // Keep both Alone recordings on their configured Alone sky even if an older
+    // database row still points at a generic or stale sky URL.
+    if (['alone', 'alone-acoustic'].includes(String(slug).toLowerCase())) {
+      return youtubeSkyFor(slug) || row?.sky_video_url || 'https://youtu.be/DkEeJbEYt_E';
+    }
     return row?.sky_video_url || youtubeSkyFor(slug) || 'https://youtu.be/DkEeJbEYt_E';
   }, [isIntro, elementWarpYoutubeUrl, homeMode, curTrack?.slug, hudSongs]);
 
