@@ -2516,8 +2516,13 @@ const HUDPanel = React.memo(function HUDPanel({
         // Put play/pause beside the progress bar inside the song panel.
         const transportTop = barTop + ((barBottom - barTop) - 64) / 2;
         const dropdownRect = dropdownRef.current?.getBoundingClientRect();
+        const controlsParent = controls.offsetParent;
+        const controlsParentRect = controlsParent?.getBoundingClientRect() || playerRect;
+        const controlsParentScaleX = controlsParent?.offsetWidth
+          ? controlsParentRect.width / controlsParent.offsetWidth
+          : scaleX;
         const playLeft = dropdownRect
-          ? `${Math.max(0, (dropdownRect.left - playerRect.left) / (scaleX || 1) - 8)}px`
+          ? `${Math.max(0, (dropdownRect.left - controlsParentRect.left) / (controlsParentScaleX || 1))}px`
           : '0px';
         // Keep the service buttons at the bottom edge of the blue display,
         // independent of the song panel's position and height.
@@ -2867,7 +2872,7 @@ const HUDPanel = React.memo(function HUDPanel({
                     // Leave the aligned play control clear at the dropdown's left edge.
                     left: inConsole ? 64 : 48,
                     // Keep the console seek bar inside the song selector's bounds.
-                    right: inConsole ? 16 : oneLinerRight + 4,
+                    right: inConsole ? 36 : oneLinerRight + 4,
                     ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 8, transform: 'none', boxSizing: 'border-box' } : {}),
                     // Position dynamically so it sits directly under the controls container
                     bottom: inConsole ? 8 : (trackBarBottom != null)
@@ -2963,11 +2968,11 @@ const HUDPanel = React.memo(function HUDPanel({
                     <div
                       style={{
                         position: 'absolute',
-                        top: -1,
-                        bottom: -1,
+                        top: 0,
+                        bottom: 0,
                         left: 0,
                         boxSizing: 'border-box',
-                        width: `${pct}%`,
+                        width: pct >= 100 ? 'calc(100% - 2px)' : `${pct}%`,
                         borderRadius: pct >= 100 ? '9999px' : '9999px 0 0 9999px',
                         background: elementColor,
                         boxShadow: `inset 0 0 10px rgba(255,255,255,0.35), inset 0 0 22px ${elementColor}AA`,

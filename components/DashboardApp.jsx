@@ -865,11 +865,15 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     // Get track and update links immediately to avoid race conditions
     const t = idx >= 0 ? tracks[idx] : synthTrack;
     
-    // Update player store so HoloAudioBridge plays the correct song
-    try { playerStore.getState().setMain(selectedTrack.slug || ''); } catch {}
-    
-    // Set the selected track as pending for post-warp playback
-    try { audioManager.setPendingTrack(selectedTrack.slug); } catch {}
+    // Load the selected source and queue it through the unified audio provider.
+    // The provider will start it when the warp reports completion.
+    try {
+      void audioManager.selectTrack(selectedTrack.slug).catch((error) => {
+        console.error('[WARP] Failed to prepare selected song:', error);
+      });
+    } catch (error) {
+      console.error('[WARP] Failed to prepare selected song:', error);
+    }
     
     // Set flags for selection sequencing: keep planets visible during warp on homepage
     setPendingTrackPlay(true);
