@@ -67,6 +67,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
   const hoverBtnRef = useRef(null);
   const elementFilterHoverRef = useRef(null);
   const [activeElement, setActiveElement] = useState(null);
+  const [nextDropAccessExpanded, setNextDropAccessExpanded] = useState(false);
   // Removed custom overlay scrollbar; rely on styled native scrollbar
 
   // Manual scrollbar drag support (useful on mobile where native thumb isn't draggable)
@@ -376,7 +377,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className={`opacity-80 text-[#9EEBFF] ${inConsole ? 'absolute right-4' : ''}`} style={inConsole ? { top: 12, transform: 'none' } : undefined}><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
       </button>
-      {currentOceanGirl && <div role="group" aria-label="Ocean Girl version" className="absolute bottom-2 left-1/2 z-[100001] flex -translate-x-1/2 items-center justify-center gap-1.5">
+      {currentOceanGirl && <div role="group" aria-label="Ocean Girl version" className="absolute left-1/2 z-[100001] flex -translate-x-1/2 items-center justify-center gap-1.5" style={{ top: 52, bottom: 'auto' }}>
         {['electric', 'acoustic', 'remix'].map(mode => {
           const target = getOceanGirlVersion(mode);
           const isVersionActive = target && normalizeSlug(target.id) === normalizeSlug(currentId || activeId);
@@ -392,7 +393,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
               try { setTimeout(() => playerStore.getState().setHover(null), 0); } catch {}
             }}
             className="rounded-full border px-2 py-0.5 text-[9px] font-extrabold tracking-wide transition disabled:cursor-not-allowed disabled:opacity-40"
-            style={{ color: versionColor, borderColor: `rgba(${versionRgb},${isVersionActive ? '1' : '.6'})`, background: isVersionActive ? `rgba(${versionRgb},.2)` : 'rgba(5,20,30,.82)', boxShadow: isVersionActive ? `0 0 12px rgba(${versionRgb},.85), inset 0 0 8px rgba(${versionRgb},.35)` : 'none', textShadow: isVersionActive ? `0 0 7px rgba(${versionRgb},.95)` : 'none' }}
+            style={{ color: versionColor, borderColor: `rgba(${versionRgb},${isVersionActive ? '1' : '.6'})`, background: isVersionActive ? `rgba(${versionRgb},.24)` : 'rgba(5,20,30,.82)', boxShadow: isVersionActive ? `0 0 16px rgba(${versionRgb},.95), 0 0 28px rgba(${versionRgb},.62), inset 0 0 12px rgba(${versionRgb},.42)` : 'none', textShadow: isVersionActive ? `0 0 9px rgba(${versionRgb},1)` : 'none' }}
           >{mode.toUpperCase()}</button>;
         })}
       </div>}
@@ -563,7 +564,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
               <div
                 role="option"
                 aria-disabled={isNextDropLocked}
-                className={`opt next-drop-row flex items-start gap-1 px-3 py-3 text-sm transition-all duration-200 w-full ${
+                className={`opt next-drop-row flex items-start gap-1 px-3 py-2 text-sm transition-all duration-200 w-full ${
                   isNextDropLocked
                     ? "cursor-not-allowed"
                     : "cursor-pointer text-cyan-200/90 hover:bg-cyan-400/10 hover:text-cyan-100"
@@ -595,8 +596,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                   if (isNextDropLocked) {
                     e.preventDefault();
                     e.stopPropagation();
-                    try { setOpen(false); } catch {}
-                    try { window.dispatchEvent(new CustomEvent('openJourneyModal')); } catch {}
+                    setNextDropAccessExpanded(value => !value);
                     return;
                   }
                   try { setActiveId(nextDropId); } catch {}
@@ -641,8 +641,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     e.preventDefault();
                     e.stopPropagation();
                     if (isNextDropLocked && st && st.id === nextDropId && !st.moved) {
-                      setOpen(false);
-                      try { window.dispatchEvent(new CustomEvent('openJourneyModal')); } catch {}
+                      setNextDropAccessExpanded(value => !value);
                     } else if (!isNextDropLocked && st && st.id === nextDropId && !st.moved) {
                       setActiveId(nextDropId);
                       setOpen(false);
@@ -664,14 +663,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     letterSpacing: '0.05em',
                     whiteSpace: 'nowrap',
                   }}>
-                    {baseLocked ? (
+                    {baseLocked ? (nextDropAccessExpanded ? (
                       <>
                         <span style={{ color: '#FFFFFF' }}>Signal unlocked for </span>
                         <span style={{ color: '#F2EF1D' }}>DREAMERS</span>
                         <span style={{ color: '#FFFFFF' }}> & </span>
                         <span style={{ color: '#FC54AF' }}>LOVERS</span>
                       </>
-                    ) : (
+                    ) : null) : (
                       <span style={{ color: '#00FFFF', textShadow: '0 0 6px rgba(0,255,255,0.5)' }}>[ OUT NOW ]</span>
                     )}
                   </span>
@@ -706,9 +705,9 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
             );
           })()}
 
-          {/* Element filter rows */}
-          <div className="px-1.5 pt-2 pb-1 flex flex-col gap-1">
-            {/* ALL filter - full width top row */}
+          {/* Element filters */}
+          <div className="px-1.5 pt-2 pb-1">
+            <div className="flex items-center justify-between w-full shrink-0 gap-1">
             <button
               type="button"
               onMouseEnter={() => {
@@ -727,7 +726,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                 setHighlight(0);
                 try { sfx.play('change', 0.35); } catch {}
               }}
-              className={`filter-pill w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border text-sm font-semibold tracking-wide transition-all duration-200 ${
+              className={`filter-pill flex flex-1 min-w-0 h-[58px] items-center justify-center px-1 rounded-md border text-xs font-semibold tracking-wide transition-all duration-200 ${
                 !activeElement
                   ? 'bg-[#19E3FF]/30 text-[#CFF7FF] border-[#19E3FF]/60'
                   : 'border-[#19E3FF]/40 text-[#CFF7FF] hover:bg-cyan-400/10'
@@ -743,8 +742,6 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
               } : {}}>ALL</span>
             </button>
 
-            {/* Element icons - always on same line */}
-            <div className="flex items-center justify-between w-full shrink-0">
               {['heart','water','lightning','darkness'].map((el) => {
                 const active = activeElement === el;
                 const getElementBgColor = (element, isActive) => {
@@ -789,7 +786,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                       setHighlight(0);
                       try { sfx.play('change', 0.35); } catch {}
                     }}
-                    className={`filter-pill inline-flex flex-col items-center justify-center gap-0.5 p-1 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
+                    className={`filter-pill inline-flex flex-1 min-w-0 flex-col items-center justify-center gap-0.5 p-1 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
                       active 
                         ? '' 
                         : 'hover:bg-cyan-400/10'
@@ -860,7 +857,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                 role="option"
                 aria-selected={isActive}
                 aria-disabled={isLocked}
-                className={`opt flex items-center gap-2 px-2 py-3 text-sm transition-all duration-200 w-full ${
+                className={`opt flex items-center gap-2 px-2 py-1 text-sm transition-all duration-200 w-full ${
                   isLocked
                     ? "cursor-not-allowed opacity-50"
                     : `cursor-pointer ${isHighlight ? "bg-cyan-400/20 text-cyan-100" : "text-cyan-200/90 hover:bg-cyan-400/10 hover:text-cyan-100"}`
@@ -988,7 +985,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                           try { setTimeout(() => playerStore.getState().setHover(null), 0); } catch {}
                         }}
                         className="rounded-full border px-2 py-0.5 text-[9px] font-extrabold tracking-wide transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40"
-                        style={{ color: versionColor, borderColor: `rgba(${versionRgb},.55)`, background: 'rgba(5,20,30,.42)', boxShadow: 'none' }}
+                        style={{ color: versionColor, borderColor: `rgba(${versionRgb},${isVersionActive ? '1' : '.55'})`, background: isVersionActive ? `rgba(${versionRgb},.24)` : 'rgba(5,20,30,.42)', boxShadow: isVersionActive ? `0 0 16px rgba(${versionRgb},.95), 0 0 28px rgba(${versionRgb},.62), inset 0 0 12px rgba(${versionRgb},.42)` : 'none', textShadow: isVersionActive ? `0 0 9px rgba(${versionRgb},1)` : 'none' }}
                       >{mode.toUpperCase()}</button>;
                     })}
                   </span>}

@@ -2544,7 +2544,7 @@ const HUDPanel = React.memo(function HUDPanel({
           ? controlsParentRect.width / controlsParent.offsetWidth
           : scaleX;
         const playLeft = dropdownRect
-          ? `${Math.max(0, (dropdownRect.left - controlsParentRect.left) / (controlsParentScaleX || 1) - 16)}px`
+          ? `${Math.max(0, (dropdownRect.left - controlsParentRect.left) / (controlsParentScaleX || 1) - 24)}px`
           : '0px';
         // Keep the service buttons at the bottom edge of the blue display,
         // independent of the song panel's position and height.
@@ -2892,12 +2892,12 @@ const HUDPanel = React.memo(function HUDPanel({
                   title="Click or drag to seek"
                   style={{
                     // Leave the aligned play control clear at the dropdown's left edge.
-                    left: inConsole ? 48 : 40,
+                    left: inConsole ? 40 : 40,
                     // Keep the console seek bar inside the song selector's bounds.
-                    right: inConsole ? 36 : oneLinerRight + 4,
-                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 8, transform: 'none', boxSizing: 'border-box' } : {}),
+                    right: inConsole ? 44 : oneLinerRight + 4,
+                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 14, transform: 'none', boxSizing: 'border-box' } : {}),
                     // Position dynamically so it sits directly under the controls container
-                    bottom: inConsole ? 8 : (trackBarBottom != null)
+                    bottom: inConsole ? 14 : (trackBarBottom != null)
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
