@@ -774,7 +774,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
               // Position from top instead to ensure it touches profile bar
               top: '64px',
               // Stop the live display at the top edge of its fixed chat button.
-              bottom: 'calc(75px + env(safe-area-inset-bottom, 0px))',
+              bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))',
               // Center horizontally in the viewport (always centered)
               left: '50%',
               transform: 'translateX(-50%)',
@@ -792,13 +792,14 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
                 width: 'calc(var(--display-width) + 32px)',
                 height: '100%',
                 borderRadius: 'var(--display-border-radius)',
-                padding: '0px 4px 8px 4px',
+                padding: 0,
                 color: '#fff',
                 background: `
                   linear-gradient(180deg, #FC54AF44, #FC54AF26),
                   radial-gradient(120% 100% at 50% -10%, rgba(255,255,255,.06), rgba(255,255,255,0) 42%)
                 `,
                 border: '1px solid #FC54AF66',
+                borderBottom: '1px solid rgba(252,84,175,0.18)',
                 boxShadow: `
                   0 18px 36px rgba(0,0,0,.5), 
                   0 0 42px #FC54AFAA, 

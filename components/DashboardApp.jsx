@@ -1305,7 +1305,6 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     // Always close ALL displays first, then open the target display
     const closeAllDisplays = (skipYellowClose = false, keepBlueDisplay = false) => {
       if (!keepBlueDisplay) {
-        try { audioManager.pause(); } catch {}
         setShowHUD(false);
       }
       setJoinAlienOpen(false);

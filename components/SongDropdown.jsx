@@ -377,7 +377,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className={`opacity-80 text-[#9EEBFF] ${inConsole ? 'absolute right-4' : ''}`} style={inConsole ? { top: 12, transform: 'none' } : undefined}><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
       </button>
-      {currentOceanGirl && <div role="group" aria-label="Ocean Girl version" className="absolute left-1/2 z-[100001] flex -translate-x-1/2 items-center justify-center gap-1.5" style={{ top: 52, bottom: 'auto' }}>
+      {currentOceanGirl && <div role="group" aria-label="Ocean Girl version" className="absolute left-1/2 z-[100001] flex -translate-x-1/2 items-center justify-center gap-1.5" style={{ top: 30, bottom: 'auto' }}>
         {['electric', 'acoustic', 'remix'].map(mode => {
           const target = getOceanGirlVersion(mode);
           const isVersionActive = target && normalizeSlug(target.id) === normalizeSlug(currentId || activeId);
@@ -850,6 +850,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                 || allItems.find(item => String(item.slug || item.id || '').toLowerCase().replace(/_/g, '-') === title.replace(/ /g, '-'));
             };
             const currentRowSongId = normalizeSlug(currentId || activeId);
+            const isCurrentSongRow = normalizeSlug(s.id) === currentRowSongId;
 
             return (
               <div
@@ -969,7 +970,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     {['electric', 'acoustic', ...(showRemixVersion ? ['remix'] : [])].map(mode => {
                       const target = rowVersionSong(mode);
                       const unavailableRemix = rowVersionFamily === 'always on my mind' && mode === 'remix';
-                      const isVersionActive = target && normalizeSlug(target.id) === currentRowSongId;
+                      const isVersionActive = isCurrentSongRow && target && normalizeSlug(target.id) === currentRowSongId;
                       const versionColor = mode === 'electric' ? '#F2EF1D' : mode === 'remix' ? '#FC54AF' : '#38DFF5';
                       const versionRgb = mode === 'electric' ? '242,239,29' : mode === 'remix' ? '252,84,175' : '56,223,245';
                       return <button key={mode} type="button" disabled={unavailableRemix || !target || (!!target.locked && !isAdmin)} aria-pressed={!!isVersionActive}
@@ -992,7 +993,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                   {isWereJustFriendsBase && <span role="group" aria-label="We’re Just Friends remix versions" className="mt-1 flex flex-wrap gap-1">
                     {['dmvrco', 'mickey jas'].map(collaborator => {
                       const target = getFriendsRemix(collaborator);
-                      const isVersionActive = target && normalizeSlug(target.id) === currentRowSongId;
+                      const isVersionActive = isCurrentSongRow && target && normalizeSlug(target.id) === currentRowSongId;
                       const label = `${collaborator.toUpperCase()} REMIX`;
                       return <button key={collaborator} type="button" disabled={!target || (!!target.locked && !isAdmin)} aria-pressed={!!isVersionActive}
                         onPointerDown={event => { event.stopPropagation(); }}

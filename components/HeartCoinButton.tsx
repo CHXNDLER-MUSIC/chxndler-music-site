@@ -4818,7 +4818,8 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                       <span className="text-white text-sm font-bold">→</span>
                                     </button>
                                   </div>
-                                  {/* Page Indicator Dots */}
+                                  <div className="mt-auto w-full flex flex-col items-center">
+                                  {/* Page Indicator Dots stay grouped with the item description. */}
                                   <div className="mt-2 flex justify-center items-center gap-2">
                                     {PHYSICAL_ITEMS.map((_, index) => (
                                       <button
@@ -4841,10 +4842,11 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                   </div>
 
                                   {/* Item description directly below dots */}
-                                  <div className="mt-auto pt-2 w-full -mx-2 text-center">
+                                  <div className="mt-2 pt-2 w-full -mx-2 text-center">
                                     <div className="text-base text-white" style={{ textShadow: '0 0 2px rgba(255,255,255,0.4)', lineHeight: '1.4' }}>
                                       {PHYSICAL_ITEMS[currentMerchIndex].description}
                                     </div>
+                                  </div>
                                   </div>
                                   
                                   {/* PAY WITH $ button moved to bottom action bar */}

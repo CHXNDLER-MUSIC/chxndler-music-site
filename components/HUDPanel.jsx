@@ -2524,6 +2524,18 @@ const HUDPanel = React.memo(function HUDPanel({
         const barRect = bar.getBoundingClientRect();
         const scaleY = player.offsetHeight ? playerRect.height / player.offsetHeight : 1;
         const scaleX = player.offsetWidth ? playerRect.width / player.offsetWidth : 1;
+        if (inConsole) {
+          const trackParent = bar.offsetParent;
+          const trackParentRect = trackParent?.getBoundingClientRect();
+          const trackParentScaleX = trackParent?.offsetWidth && trackParentRect
+            ? trackParentRect.width / trackParent.offsetWidth
+            : 1;
+          const selectorRect = dropdownRef.current?.querySelector('.songs-trigger')?.getBoundingClientRect();
+          if (trackParentRect && selectorRect) {
+            const rightInset = (trackParentRect.right - selectorRect.right) / (trackParentScaleX || 1) + 52;
+            bar.style.setProperty('right', `${Math.max(0, rightInset)}px`, 'important');
+          }
+        }
         const barTop = (barRect.top - playerRect.top) / (scaleY || 1);
         const barBottom = (barRect.bottom - playerRect.top) / (scaleY || 1);
 
@@ -2894,7 +2906,7 @@ const HUDPanel = React.memo(function HUDPanel({
                     // Leave the aligned play control clear at the dropdown's left edge.
                     left: inConsole ? 40 : 40,
                     // Keep the console seek bar inside the song selector's bounds.
-                    right: inConsole ? 44 : oneLinerRight + 4,
+                    right: inConsole ? 52 : oneLinerRight + 4,
                     ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 14, transform: 'none', boxSizing: 'border-box' } : {}),
                     // Position dynamically so it sits directly under the controls container
                     bottom: inConsole ? 14 : (trackBarBottom != null)
@@ -3465,7 +3477,7 @@ const HUDPanel = React.memo(function HUDPanel({
               : { bottom: typeof trackBarBottom === 'number' ? trackBarBottom + 20 : (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 20 : 80), right: oneLinerRight + 4 }),
             maxWidth: 'none',
             display: showPlanets ? 'none' : undefined,
-            zIndex: inConsole ? 30 : 99999,
+            zIndex: inConsole ? 1200 : 99999,
             pointerEvents: 'auto', // Explicitly enable pointer events
             position: 'absolute', // Explicit positioning to avoid any layout conflicts
             overflow: inConsole ? 'hidden' : 'visible'

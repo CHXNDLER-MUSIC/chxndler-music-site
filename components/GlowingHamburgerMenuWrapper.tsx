@@ -78,6 +78,11 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
     };
 
     const handleOpenHeartCoinModal = () => {
+      if (heartCoinOpen) {
+        setHeartCoinOpen(false);
+        try { onBeamColorChange?.('off'); } catch {}
+        return;
+      }
       // If Welcome Home is open anywhere, close it first to avoid overlap
       try { window.dispatchEvent(new CustomEvent('closeWelcomeHomeModal')); } catch {}
       setWelcomeHomeOpen(false);
@@ -141,7 +146,7 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
       window.removeEventListener('openJourneyModal', handleOpenJourneyModal);
       window.removeEventListener('closeAllModals', handleCloseAllModals);
     };
-  }, [onBeamColorChange, elementOfDay]);
+  }, [onBeamColorChange, elementOfDay, heartCoinOpen]);
 
   const handleItemClick = (label: string) => {
     // CRITICAL: If opening JOURNAL, immediately close any live stream display first
