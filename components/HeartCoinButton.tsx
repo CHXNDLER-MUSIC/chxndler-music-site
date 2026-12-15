@@ -4936,7 +4936,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 return (
                                   <div
                                     key={element}
-                                    className="text-center cursor-pointer group w-24"
+                                    className="text-center cursor-pointer group w-[104px]"
                                     onMouseEnter={() => {
                                       try { sfx.play('change-channel', 0.5); } catch {}
                                     }}
@@ -4951,7 +4951,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     }}
                                   >
                                     <div
-                                      className={`w-full h-24 rounded-lg relative overflow-hidden transition-all duration-300 group-hover:scale-105`}
+                                      className={`w-full h-[104px] rounded-lg relative overflow-hidden transition-all duration-300 group-hover:scale-105`}
                                     >
                                       <img
                                         src={`/elements/${element}.webp`}

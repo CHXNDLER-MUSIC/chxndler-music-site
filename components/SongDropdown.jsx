@@ -125,6 +125,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
   const currentElementId = ['heart', 'water', 'lightning', 'darkness'].includes(normalizeSlug(currentId))
     ? currentId
     : null;
+  const triggerElementIcon = currentElementId || selectedSong?.icon || selectedSong?.element;
   const selectedElementColor = songElementColor(currentElementId || selectedSong?.icon || currentId);
   const currentOceanGirl = String(selectedSong?.title || '').trim().toLowerCase() === 'ocean girl'
     || String(selectedSong?.title || '').trim().toLowerCase().startsWith('ocean girl (')
@@ -319,7 +320,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
       try { sfx.play('join', 0.75); } catch {}; try { const a = clickRef.current; if (a) { a.currentTime = 0; a.volume = 0.75; a.play().catch(()=>{}); } } catch {}; setOpen((v) => { const nv = !v; try { setTimeout(() => playerStore.getState().setHover(nv ? (displayItems[highlight]?.id || null) : null), 0); } catch {}; return nv; }); 
         }}
         onKeyDown={onTriggerKeyDown}
-        className={`songs-trigger relative w-full flex items-center ${inConsole && currentId && selectedSong?.icon ? 'justify-start gap-2' : 'justify-between gap-3'} px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]`}
+        className={`songs-trigger relative w-full flex items-center ${inConsole && currentId && triggerElementIcon ? 'justify-start gap-2' : 'justify-between gap-3'} px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]`}
         style={{
           '--console-song-trigger-height': `${inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 120 : 90) : 128}px`,
           height: inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 120 : 90) : 128,
@@ -327,14 +328,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           ...(inConsole ? { backgroundColor: 'rgba(38, 88, 102, 0.92)' } : {})
         }}
       >
-        {currentId && !isElementWarp && selectedSong?.icon && (
+        {currentId && triggerElementIcon && (
           <span className={`${inConsole ? 'absolute left-4 top-3 shrink-0' : 'absolute left-5 top-1/2 -translate-y-1/2'} flex items-center justify-center`} aria-hidden="true">
-            <ElementIcon name={selectedSong.icon} />
+            <ElementIcon name={triggerElementIcon} />
           </span>
         )}
         <span
-          className={`flex min-w-0 flex-col ${inConsole && currentId && selectedSong?.icon ? 'flex-1 items-start text-left' : 'items-center text-center flex-1'} ${showVersionControls ? 'justify-start pt-2' : currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'}`}
-          style={inConsole && currentId && selectedSong?.icon ? {
+          className={`flex min-w-0 flex-col ${inConsole && currentId && triggerElementIcon ? 'flex-1 items-start text-left' : 'items-center text-center flex-1'} ${showVersionControls ? 'justify-start pt-2' : currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'}`}
+          style={inConsole && currentId && triggerElementIcon ? {
             position: 'absolute',
             left: 64,
             right: 38,

@@ -2873,7 +2873,14 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
             }
         }}
         onOpenJournal={handleOpenJournal}
-        onOpenHeartCoin={() => openHeartCoinModal('use')}
+        onOpenHeartCoin={() => {
+          if (showHeartCoinModal) {
+            setShowHeartCoinModal(false);
+            handleBeamToggle('off');
+          } else {
+            openHeartCoinModal('use');
+          }
+        }}
         onJournalCompleted={handleJournalCompleted}
         onBeamColorChange={handleBeamToggle}
         savedAlienName={savedProfileName}

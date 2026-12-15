@@ -2953,6 +2953,8 @@ button:hover > .heart-coin-glow,
   height: 100% !important;
   min-width: 0 !important;
   margin: 0 !important;
+  /* Keep interactive controls above the compact planet layer. */
+  z-index: 1200 !important;
   pointer-events: none !important;
 }
 

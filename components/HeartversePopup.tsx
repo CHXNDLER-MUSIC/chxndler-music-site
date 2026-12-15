@@ -12,9 +12,10 @@ type Props = {
   headerContent?: React.ReactNode;
   positioning?: 'default' | 'higher' | 'top-left';
   onTitleClick?: () => void;
+  wide?: boolean;
 };
 
-export default function HeartversePopup({ isOpen, onClose, title, children, icon, headerContent, positioning = 'default', onTitleClick }: Props) {
+export default function HeartversePopup({ isOpen, onClose, title, children, icon, headerContent, positioning = 'default', onTitleClick, wide = false }: Props) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -78,7 +79,7 @@ export default function HeartversePopup({ isOpen, onClose, title, children, icon
         }}
       >
         <div
-          className="relative rounded-2xl p-4 backdrop-blur-md border-2 border-[#FC54AF]/60 bg-white/5 shadow-[0_0_26px_rgba(56,182,255,0.35)] max-w-lg w-full mx-4 overflow-hidden flex flex-col"
+          className={`relative rounded-2xl p-4 backdrop-blur-md border-2 border-[#FC54AF]/60 bg-white/5 shadow-[0_0_26px_rgba(56,182,255,0.35)] ${wide ? 'w-[calc(100vw-1rem)] max-w-none mx-2' : 'max-w-lg w-full mx-4'} overflow-hidden flex flex-col`}
           style={{ maxHeight: 'calc(100vh - var(--profile-bar-boundary, 64px) - var(--light-beam-boundary, 120px) - var(--beam-height, 68px))' }}
         >
           <div

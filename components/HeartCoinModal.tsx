@@ -1793,6 +1793,7 @@ export default function HeartCoinModal({ open, onClose, onOpenJournal, onOpenWel
       isOpen={open}
       onClose={onClose}
       title="HeartCoins"
+      wide
       onTitleClick={() => setShowHeartCoinDescription(!showHeartCoinDescription)}
     >
       <div className="relative flex flex-col flex-1 h-full overflow-y-auto" data-scrollable>
@@ -2562,22 +2563,6 @@ export default function HeartCoinModal({ open, onClose, onOpenJournal, onOpenWel
                             })()}
                           </div>
 
-                          {/* Page Indicator Dots */}
-                          {merchItems.length > 1 && (
-                            <div className="flex justify-center items-center gap-2 mb-2">
-                              {merchItems.map((_, index) => (
-                                <button
-                                  key={index}
-                                  onClick={() => setCurrentPage(index)}
-                                  className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                                    index === currentPage
-                                      ? 'bg-[#F2EF1D] shadow-[0_0_8px_rgba(242,239,29,0.8)]'
-                                      : 'bg-white/30 hover:bg-white/50'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                          )}
                         </>
                       );
                     })()}
@@ -2661,6 +2646,24 @@ export default function HeartCoinModal({ open, onClose, onOpenJournal, onOpenWel
 
                   return (
                     <div className="mt-2 bg-black/20 rounded-lg p-3">
+                      {merchItems.length > 1 && (
+                        <div className="mb-2 flex items-center justify-end gap-2">
+                          {merchItems.map((_, index) => (
+                            <button
+                              key={index}
+                              type="button"
+                              aria-label={`Show merch item ${index + 1}`}
+                              aria-current={index === currentPage ? "true" : undefined}
+                              onClick={() => setCurrentPage(index)}
+                              className={`h-2 w-2 rounded-full transition-all duration-300 ${
+                                index === currentPage
+                                  ? 'bg-[#F2EF1D] shadow-[0_0_8px_rgba(242,239,29,0.8)]'
+                                  : 'bg-white/30 hover:bg-white/50'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
                       {/* Description */}
                       <p className="text-white text-base text-center italic leading-tight mb-1">
                         {item.description}

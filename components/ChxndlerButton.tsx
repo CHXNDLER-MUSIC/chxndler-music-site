@@ -87,24 +87,25 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
       {/* CHXNDLER Modal - holographic popup with image */}
       {open && (
         <div
-          className="fixed z-[100005] flex flex-col items-center p-4"
+          className="fixed z-[100005] flex flex-col items-stretch"
           style={{
             top: 0,
             left: 0,
             right: 0,
-            bottom: 0,
-            paddingTop: '80px'
+            bottom: 'calc(var(--light-beam-boundary, 120px) + var(--beam-height, 68px))',
+            paddingTop: '80px',
+            paddingBottom: 0
           }}
         >
           <div
             className="chxndler-hologram-container relative flex flex-col"
             style={{
-              width: 'min(92vw, 850px)',
-              minWidth: '320px',
+              width: '100%',
+              minWidth: 0,
               flex: 1,
               minHeight: 0,
               padding: '20px 14px 14px 14px',
-              borderRadius: 18,
+              borderRadius: 0,
               background: 'rgba(0,0,0,0.8)',
               border: '1px solid rgba(252,84,175,0.6)',
               boxShadow: '0 -8px 25px rgba(252,84,175,0.4), 0 -4px 15px rgba(252,84,175,0.25), 0 12px 30px rgba(0,0,0,0.4), 0 0 24px rgba(252,84,175,0.45)',
