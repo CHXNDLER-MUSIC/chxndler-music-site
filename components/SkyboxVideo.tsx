@@ -46,6 +46,7 @@ export default function SkyboxVideo({
   const [hasStartedLoading, setHasStartedLoading] = useState(false);
   const translateY = typeof offsetY === "number" ? `${offsetY}px` : offsetY;
   const [flying, setFlying] = useState(false);
+  const [warpGateVersion, setWarpGateVersion] = useState(0);
   // Ensure warp overlay is visible on first paint when allowed,
   // preventing a brief flash of the base video (e.g., BABY YouTube) before warp starts
   const [showLightspeed, setShowLightspeed] = useState(!!allowWarp);
@@ -85,6 +86,7 @@ export default function SkyboxVideo({
     if (holdLightspeed) {
       minDurationElapsedRef.current = true;
     }
+    setWarpGateVersion(version => version + 1);
     maybeFireWarpSfxEnd();
   };
   const waitForWarpAudio = (startedExternally: boolean) => {
@@ -116,6 +118,12 @@ export default function SkyboxVideo({
   // which would expose a flash of the base iframe remounting with a new URL.
   React.useLayoutEffect(() => {
     if (allowWarp) {
+      // Reset the completion gate before showing lightspeed for every new warp.
+      // The reveal flag may already be true from the previous landing.
+      warpAudioFinishedRef.current = false;
+      minDurationElapsedRef.current = false;
+      warpSfxEndCalledRef.current = false;
+      setWarpGateVersion(version => version + 1);
       setShowLightspeed(true);
     }
   }, [allowWarp]);
@@ -132,7 +140,7 @@ export default function SkyboxVideo({
       try { onFlyEndRef.current(); } catch {}
     }
     flyEndCalledRef.current = true;
-  }, [holdLightspeed, readyToReveal, showLightspeed]);
+  }, [holdLightspeed, readyToReveal, showLightspeed, warpGateVersion]);
   // Compute YouTube autoplay embed if provided
   const { ytEmbedUrl, ytThumbUrl } = React.useMemo(() => {
     try {
@@ -247,6 +255,7 @@ export default function SkyboxVideo({
           flyEndCalledRef.current = true;
           // Mark min duration as elapsed and check if we can fire onWarpSfxEnd
           minDurationElapsedRef.current = true;
+          setWarpGateVersion(version => version + 1);
           maybeFireWarpSfxEnd();
         }, Math.max(0, minDurationMs));
       } else {
@@ -294,6 +303,7 @@ export default function SkyboxVideo({
           lsTimerRef.current = undefined;
           // Mark min duration as elapsed and check if we can fire onWarpSfxEnd
           minDurationElapsedRef.current = true;
+          setWarpGateVersion(version => version + 1);
           maybeFireWarpSfxEnd();
         }, Math.max(0, minDurationMs));
       } else {

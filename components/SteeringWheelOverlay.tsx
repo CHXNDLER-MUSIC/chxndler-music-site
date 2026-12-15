@@ -63,7 +63,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   const [startSpotlight, setStartSpotlight] = useState(false);
   const startTrackedRef = useRef(false);
   // Start button pulsing: enabled by default, turns off after first click
-  const [startPulseOn, setStartPulseOn] = useState(false);
+  const [startPulseOn, setStartPulseOn] = useState(true);
   // When transitioning from pink → yellow, temporarily suspend yellow panel until sequencing finishes
   const [suspendYellowPanel, setSuspendYellowPanel] = useState(false);
   const yellowFromPinkTimeoutA = useRef<number | null>(null);
@@ -773,8 +773,8 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
               position: "fixed",
               // Position from top instead to ensure it touches profile bar
               top: '64px',
-              // Bottom aligns with the TOP of the light beam (border line)
-              bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))',
+              // Stop the live display at the top edge of its fixed chat button.
+              bottom: 'calc(75px + env(safe-area-inset-bottom, 0px))',
               // Center horizontally in the viewport (always centered)
               left: '50%',
               transform: 'translateX(-50%)',
@@ -1076,7 +1076,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         }
         @keyframes startPulse {
           0%, 100% { transform: scale(1); filter: saturate(1.25) brightness(1.1) drop-shadow(0 0 8px #19E3FF) drop-shadow(0 0 22px #19E3FF) drop-shadow(0 0 42px #19E3FF); }
-          50% { transform: scale(1); filter: saturate(1.5) brightness(1.22) drop-shadow(0 0 16px #19E3FF) drop-shadow(0 0 40px #19E3FF) drop-shadow(0 0 84px #19E3FF); }
+          50% { transform: scale(1.06); filter: saturate(1.5) brightness(1.22) drop-shadow(0 0 16px #19E3FF) drop-shadow(0 0 40px #19E3FF) drop-shadow(0 0 84px #19E3FF); }
         }
         @keyframes startHalo {
           0%, 100% { box-shadow: 0 0 36px rgba(25,227,255,.65), 0 0 80px rgba(25,227,255,.45); }

@@ -14,7 +14,7 @@ import { BonusQuestWithCompletion } from '@/types/bonusQuests';
 import { useMerchItems } from '@/hooks/useMerchItems';
 import { useMerchPurchase } from '@/hooks/useMerchPurchase';
 import { MerchItem } from '@/types/merch';
-import TiltSpinCard, { type TiltSpinCardControls } from '@/components/TiltSpinCard';
+import TiltSpinCard from '@/components/TiltSpinCard';
 import TradingCardFace from "@/components/TradingCardFace";
 import MerchCheckout, { type MerchCheckoutItem } from '@/components/merch/MerchCheckout';
 import { usePlanetRewardsContext } from '@/components/PlanetRewardsProvider';
@@ -1284,12 +1284,15 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   const [isEnlargedCardFlipped, setIsEnlargedCardFlipped] = useState(false);
   const [cardRotation, setCardRotation] = useState(0); // For 360° spin mode
   const [isAnimatingFlip, setIsAnimatingFlip] = useState(false); // For smooth flip transition
-  const merchSpinControlsRef = useRef<TiltSpinCardControls | null>(null);
   const [isMerchAnimatingFlip, setIsMerchAnimatingFlip] = useState(false); // For merch flip transition
   const [isMerchFlipped, setIsMerchFlipped] = useState(false); // Which side of merch is showing
+  const [merchSpinRotation, setMerchSpinRotation] = useState(0);
   // In-site card checkout for PAY WITH $ (replaces opening the Stripe Payment Link)
   const [usdCheckout, setUsdCheckout] = useState<{ item: MerchCheckoutItem; color: string | null } | null>(null);
   const [merchFlipScale, setMerchFlipScale] = useState(1); // For 2D scaleX flip animation
+  useEffect(() => {
+    setMerchSpinRotation(0);
+  }, [activeMerchItem?.id]);
   // activeMerchItem state is declared earlier for effect ordering
   const [showCheckInSuccess, setShowCheckInSuccess] = useState(false);
   const [isSubmittingPhrase, setIsSubmittingPhrase] = useState(false);
@@ -4907,7 +4910,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
 
                   {/* CARDS Tab Content */}
                   {activeUseTab === 'CARDS' && (
-                    <div>
+                    <div className="pl-1 pr-2 pb-2 pt-0 flex-1 min-h-0 flex flex-col">
                       {!selectedCardElement ? (
                         <>
                           
@@ -4926,7 +4929,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                           {isLoadingElementCardCounts && (
                             <div className="py-2 text-center text-xs text-white/60">Loading card counts…</div>
                           )}
-                          <div className="grid grid-cols-4 gap-1 justify-center place-items-center mx-auto" style={{ marginTop: '0px' }}>
+                          <div className="heartcoin-element-card-grid grid gap-1 justify-center place-items-center mx-auto" style={{ marginTop: '0px' }}>
                               {['lightning', 'darkness', 'water', 'heart'].map((element, index) => {
                                 const elementCounts = getElementCardCounts();
                                 const count = elementCounts[element] || 0;
@@ -4976,7 +4979,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                         </>
                       ) : (
                         /* Card Detail View */
-                        <div>
+                        <div className="flex-1 min-h-0 flex flex-col">
                           {/* Navigation Header with Filter */}
                           <div className="flex items-center gap-3 mb-2">
                             {/* Back button */}
@@ -5048,9 +5051,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                               if (!card) return null;
                               
                               return (
-                                <div className="relative w-full h-full flex flex-col">
+                                <div className="relative w-full flex-1 min-h-0 flex flex-col">
                                   {/* Single Card Display */}
-                            <div key={card.id} className="flex flex-col items-center text-center max-w-full h-full" onMouseEnter={() => { playHoverSfx(0.3) }}>
+                            <div key={card.id} className="flex flex-1 min-h-0 flex-col items-center text-center max-w-full w-full" onMouseEnter={() => { playHoverSfx(0.3) }}>
 
                               {/* Card Image with Navigation Arrows */}
                               <div className="flex items-center justify-center gap-4 mb-4">
@@ -5954,8 +5957,6 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 )}
               </div>
 
-              {/* Spacer to push content to center */}
-              <div className="flex-1" />
             </div>
           )}
 
@@ -6178,10 +6179,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                           returnDuration={400}
                           enableSpin={true}
                           spinSensitivity={0.8}
-                          controlsRef={merchSpinControlsRef}
+                          onRotationChange={setMerchSpinRotation}
                           onClick={() => {
                             try { sfx.play('flip', 0.8); } catch {}
-                            merchSpinControlsRef.current?.addSpinRotation(180);
                             if (!backImage) {
                               return;
                             }
@@ -6192,17 +6192,22 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             }, 250);
                           }}
                         >
-                          <img
-                            src={isMerchFlipped && backImage ? backImage : frontImage}
-                            alt={activeMerchItem.name}
-                            className="w-full h-full object-contain group-hover:drop-shadow-[0_0_25px_rgba(255,255,255,0.6)]"
-                            style={{
-                              filter: 'drop-shadow(0 0 15px rgba(255, 255, 255, 0.3))',
-                              transform: `scaleX(${merchFlipScale})`,
-                              transition: 'transform 250ms ease-in-out',
-                            }}
-                            draggable={false}
-                          />
+                          <div
+                            className="w-full h-full"
+                            style={{ transform: `rotateY(${merchSpinRotation}deg)`, transformStyle: 'preserve-3d' }}
+                          >
+                            <img
+                              src={isMerchFlipped && backImage ? backImage : frontImage}
+                              alt={activeMerchItem.name}
+                              className="w-full h-full object-contain group-hover:drop-shadow-[0_0_25px_rgba(255,255,255,0.6)]"
+                              style={{
+                                filter: 'drop-shadow(0 0 15px rgba(255, 255, 255, 0.3))',
+                                transform: `scaleX(${merchFlipScale})`,
+                                transition: 'transform 250ms ease-in-out',
+                              }}
+                              draggable={false}
+                            />
+                          </div>
                         </TiltSpinCard>
                       );
                     })()}

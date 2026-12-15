@@ -3037,6 +3037,16 @@ button:hover > .heart-coin-glow,
   text-align: center !important;
 }
 
+.heartcoin-element-card-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (orientation: portrait) {
+  .heartcoin-element-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
 /* Scale the console cover down on shorter viewports to keep the picker and
    player controls visible below it. */
 @media (max-height: 850px) {

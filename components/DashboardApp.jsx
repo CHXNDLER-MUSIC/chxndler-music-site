@@ -2805,7 +2805,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
           onCodeClick={() => {}}
           onDigitalBinderClick={() => {}}
           onBadgesClick={() => {}}
-          onCloseBlueDisplay={() => { try { audioManager.pause(); } catch {} setShowHUD(false); setBeamEnabled(false); }}
+          onCloseBlueDisplay={() => { setShowHUD(false); setBeamEnabled(false); }}
           onOpenBlueDisplay={() => {
             // Prefer pink during live mode; otherwise open blue
             if (preferPinkNow()) { try { handleBeamToggle('pink'); } catch {}; return; }
@@ -2860,7 +2860,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
         onCodeClick={handleCodeClick}
         onDigitalBinderClick={handleDigitalBinderClick}
         onBadgesClick={handleBadgesClick}
-        onCloseBlueDisplay={() => { try { audioManager.pause(); } catch {} setShowHUD(false); setBeamEnabled(false); }}
+        onCloseBlueDisplay={() => { setShowHUD(false); setBeamEnabled(false); }}
         onOpenBlueDisplay={() => {
             // Prefer pink during live mode; otherwise open blue
             if (preferPinkNow()) { try { handleBeamToggle('pink'); } catch {}; return; }
@@ -3671,7 +3671,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
                   joinAlienOpen={joinAlienOpen}
                   onNameSaved={setSavedProfileName}
                   onElementSaved={setSavedProfileElement}
-                  onCloseBlueDisplay={() => { try { audioManager.pause(); } catch {} setShowHUD(false); setBeamEnabled(false); }}
+                  onCloseBlueDisplay={() => { setShowHUD(false); setBeamEnabled(false); }}
                   onOpenBlueDisplay={() => handleBeamToggle('blue')}
                   showHUD={showHUD}
                   beamColor={beamColor}

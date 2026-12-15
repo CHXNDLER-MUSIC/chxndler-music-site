@@ -10,7 +10,7 @@ import { parseYouTubeId } from "@/lib/youtube";
 import { songProductionLabel, trackedProductionMilestones } from "@/lib/songWorkflow";
 import SkyVideoBackground from "@/components/brand-pitch/SkyVideoBackground";
 import PracticeTab, { PRACTICE_STORAGE_KEY } from "@/components/admin/PracticeTab";
-import { isMilestoneComplete, productionMilestones, releaseAssetMilestones, type SongWorkspaceMilestone } from "@/components/admin/SongWorkspaceOverview";
+import { findSongMilestoneTask, isMilestoneComplete, productionMilestones, releaseAssetMilestones, type SongWorkspaceMilestone } from "@/components/admin/SongWorkspaceOverview";
 import { sfx } from "@/lib/sfx";
 
 type Song = {
@@ -92,7 +92,7 @@ function taskTitleColor(category: Task["task_category"], title: string) {
     : "#F2B84B";
 }
 
-function MilestoneRibbon({ title, items, song, tasks }: { title: string; items: SongWorkspaceMilestone[]; song: Song; tasks: Task[] }) {
+function MilestoneRibbon({ title, items, song, tasks, busyTask, onToggle }: { title: string; items: SongWorkspaceMilestone[]; song: Song; tasks: Task[]; busyTask: string | null; onToggle: (task: Task) => void }) {
   const complete = items.map(item => isMilestoneComplete(song, tasks, item));
   const completedCount = complete.filter(Boolean).length;
   return <section aria-label={title} className="w-full rounded-lg border border-white/[.08] px-3 py-2.5 sm:px-4">
@@ -101,10 +101,10 @@ function MilestoneRibbon({ title, items, song, tasks }: { title: string; items: 
       {items.map((item, index) => <span key={item.key} className="rounded-full transition-colors" style={{ backgroundColor: complete[index] ? item.color || "#FD52AF" : "rgba(255,255,255,.08)", boxShadow: complete[index] ? `0 0 7px ${item.color || "#FD52AF"}55` : "none" }} />)}
     </div>
     <div className="mt-1.5 grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map((item, index) => <div key={item.key} title={`${item.label} · ${complete[index] ? "Complete" : "Incomplete"}`} aria-label={`${item.label} ${complete[index] ? "complete" : "incomplete"}`} className="flex min-w-0 flex-col items-center gap-1 rounded-md px-0.5 py-1 text-center">
+      {items.map((item, index) => { const task = findSongMilestoneTask(tasks, item); return <button key={item.key} type="button" disabled={!task || busyTask === task.id} onClick={() => task && onToggle(task)} aria-pressed={complete[index]} aria-label={`${item.label}, ${complete[index] ? "complete" : "incomplete"}${task ? ". Click to toggle task." : ""}`} title={`${item.label} · ${complete[index] ? "Complete" : "Incomplete"}${task ? " · Click to toggle task" : ""}`} className="flex min-w-0 flex-col items-center gap-1 rounded-md px-0.5 py-1 text-center transition hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:cursor-default">
         <span className="grid h-7 w-7 place-items-center" style={{ color: item.color ? `${item.color}${complete[index] ? "" : "99"}` : complete[index] ? "#FD52AF" : "rgba(255,255,255,.5)" }}><item.Icon size={19} strokeWidth={1.8}/></span>
         <span className="max-w-full break-words text-[.5rem] font-bold uppercase leading-tight sm:text-[.62rem]" style={{ color: item.color ? `${item.color}${complete[index] ? "" : "99"}` : complete[index] ? "rgba(255,255,255,.85)" : "rgba(255,255,255,.5)" }}>{item.label}</span>
-      </div>)}
+      </button>; })}
     </div>
   </section>;
 }
@@ -169,6 +169,9 @@ export default function OverviewTab() {
   const [practiceHistoryPeriod, setPracticeHistoryPeriod] = useState<"week" | "month">("week");
   const [focusCollapsed, setFocusCollapsed] = useState(false);
   const [taskListCollapsed, setTaskListCollapsed] = useState(false);
+  const [pendingTaskScrollId, setPendingTaskScrollId] = useState<string | null>(null);
+  const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(null);
+  const [recentlyCompletedTaskIds, setRecentlyCompletedTaskIds] = useState<Set<string>>(() => new Set());
   const [songMenuOpen, setSongMenuOpen] = useState(false);
   const songChooserRef = useRef<HTMLDivElement>(null);
   const practiceDateButtonRef = useRef<HTMLButtonElement>(null);
@@ -324,9 +327,22 @@ export default function OverviewTab() {
   const featuredSong = songs.find(song => song.id === selectedSongId) || null;
   const taskBelongsToSong = (task: Task, songId: string) => task.song_id === songId || task.song?.id === songId || task.content?.song_id === songId;
   const focusSongTasks = featuredSong ? tasks.filter(task => taskBelongsToSong(task, featuredSong.id)) : [];
-  const focusTasks = featuredSong ? actionableTasks.filter(task => taskBelongsToSong(task, featuredSong.id)) : actionableTasks.filter(task => !task.song_id);
-  const nextFocusTask = focusTasks[0] || null;
-  const nextFocusTaskHref = nextFocusTask ? (nextFocusTask.content ? `/admin/songs/${nextFocusTask.content.song_id}?tab=content&content=${nextFocusTask.content.id}` : `/admin?view=tasks&task=${nextFocusTask.id}`) : null;
+  const belongsInFocus = (task: Task) => featuredSong ? taskBelongsToSong(task, featuredSong.id) : !task.song_id;
+  const focusTasks = tasks
+    .filter(task => !generatedProfileTask(task.title) && belongsInFocus(task) && (task.status !== "done" || recentlyCompletedTaskIds.has(task.id)))
+    .sort(taskOrder());
+  const nextFocusTask = actionableTasks.find(belongsInFocus) || null;
+
+  useEffect(() => {
+    if (!pendingTaskScrollId || taskListCollapsed) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`focus-task-${pendingTaskScrollId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedTaskId(pendingTaskScrollId);
+      setPendingTaskScrollId(null);
+      window.setTimeout(() => setHighlightedTaskId(current => current === pendingTaskScrollId ? null : current), 1800);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pendingTaskScrollId, taskListCollapsed]);
   const focusCollaborationRequests = collaborationRequests;
   const milestoneCount = featuredSong ? trackedProductionMilestones(featuredSong) : null;
   const [contentRemaining, setContentRemaining] = useState<number | null>(null);
@@ -349,14 +365,23 @@ export default function OverviewTab() {
     setSelectedSongId(data.songId);
   }
 
-  async function completeTask(task: Task) {
+  async function updateTaskStatus(task: Task, status: "done" | "todo") {
     setTaskSaving(task.id); setTaskError("");
-    const response = await fetch("/api/admin/tasks", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: task.id, status: "done" }) });
+    const response = await fetch("/api/admin/tasks", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: task.id, status }) });
     const data = await response.json(); setTaskSaving(null);
-    if (!response.ok) { setTaskError(data.error || "Unable to complete this task."); return; }
-    setTasks(rows => rows.map(row => row.id === task.id ? { ...row, status: "done" } : row));
-    window.dispatchEvent(new CustomEvent("admin-task-updated", { detail: { id: task.id, status: "done" } }));
+    if (!response.ok) { setTaskError(data.error || "Unable to update this task."); return; }
+    setTasks(rows => rows.map(row => row.id === task.id ? { ...row, status } : row));
+    setRecentlyCompletedTaskIds(ids => {
+      const next = new Set(ids);
+      if (status === "done") next.add(task.id);
+      else next.delete(task.id);
+      return next;
+    });
+    if (status === "done" && task.status !== "done") { try { sfx.play("coin-ding", 0.8); } catch {} }
+    window.dispatchEvent(new CustomEvent("admin-task-updated", { detail: { id: task.id, status } }));
   }
+
+  async function completeTask(task: Task) { await updateTaskStatus(task, "done"); }
 
   async function reviewCollaborationRequest(request: CollaborationRequest) {
     const savingId = `collab-${request.id}`;
@@ -478,10 +503,10 @@ export default function OverviewTab() {
         </Link>
         <div className="min-w-0 text-center sm:text-left">
           {featuredSong.release_date && <p className="mt-2 text-lg font-bold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">RELEASE DAY: <span className="text-[#FD52AF]">{(() => { const [year, month, day] = featuredSong.release_date!.slice(0, 10).split("-"); return `${month}/${day}/${year}`; })()}</span></p>}
-          <p className="mt-2 text-sm font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">CONTENT TO RELEASE: <strong className="text-2xl font-black text-[#FD52AF]">{contentRemaining ?? "—"}</strong></p>
-          {nextFocusTask && nextFocusTaskHref && <div className="mt-4 rounded-xl border border-[#38B6FF]/35 bg-[#38B6FF]/[.07] px-3.5 py-3 shadow-[0_0_18px_rgba(56,182,255,.1)]"><p className="text-[.62rem] font-bold uppercase tracking-[.16em] text-[#38B6FF]">Next task</p><div className="mt-2 flex min-w-0 items-center gap-2.5"><TaskCategoryIcon category={nextFocusTask.task_category} title={nextFocusTask.title}/><Link href={nextFocusTaskHref} style={{ color: taskTitleColor(nextFocusTask.task_category, nextFocusTask.title) }} className="min-w-0 whitespace-normal break-words text-sm font-semibold transition hover:brightness-125">{displayTaskTitle(nextFocusTask.title)}</Link></div></div>}
+          <p className="mt-2 text-sm font-semibold text-[#F2EF1D] [text-shadow:0_1px_6px_rgba(0,0,0,.9)]">DAYS UNTIL RELEASE: <strong className="text-2xl font-black text-[#F2EF1D]">{contentRemaining ?? "—"}</strong></p>
+          {nextFocusTask && <div className="mt-4 rounded-xl border border-[#38B6FF]/35 bg-[#38B6FF]/[.07] px-3.5 py-3 shadow-[0_0_18px_rgba(56,182,255,.1)]"><p className="text-[.62rem] font-bold uppercase tracking-[.16em] text-[#38B6FF]">Next task</p><div className="mt-2 flex min-w-0 items-center gap-2.5"><TaskCategoryIcon category={nextFocusTask.task_category} title={nextFocusTask.title}/><button type="button" onClick={() => { playSectionClick(); setPendingTaskScrollId(nextFocusTask.id); setTaskListCollapsed(false); }} style={{ color: taskTitleColor(nextFocusTask.task_category, nextFocusTask.title) }} className="min-w-0 whitespace-normal break-words text-left text-sm font-semibold transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38B6FF]">{displayTaskTitle(nextFocusTask.title)}</button></div></div>}
         </div>
-        {milestoneCount !== null && <div className="col-span-full grid w-full gap-2.5"><MilestoneRibbon title="Music Production" items={productionMilestones} song={featuredSong} tasks={focusSongTasks}/><MilestoneRibbon title="Release Assets" items={releaseAssetMilestones} song={featuredSong} tasks={focusSongTasks}/></div>}
+        {milestoneCount !== null && <div className="col-span-full grid w-full gap-2.5"><MilestoneRibbon title="Music Production" items={productionMilestones} song={featuredSong} tasks={focusSongTasks} busyTask={taskSaving} onToggle={task => void updateTaskStatus(task, task.status === "done" ? "todo" : "done")}/><MilestoneRibbon title="Release Assets" items={releaseAssetMilestones} song={featuredSong} tasks={focusSongTasks} busyTask={taskSaving} onToggle={task => void updateTaskStatus(task, task.status === "done" ? "todo" : "done")}/></div>}
       </div> : <div className="relative flex flex-col items-center px-5 py-9 text-center sm:py-11"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#FD52AF]/20 bg-[#FD52AF]/[.06] text-xl text-[#FD52AF]" aria-hidden="true">♪</div><h3 className="mt-3 text-lg font-bold text-white">Choose your focus song</h3><p className="mt-1 max-w-sm text-sm leading-5 text-white/45">Your selected song will stay here between visits. Nothing is picked for you.</p><label className="mt-4"><span className="sr-only">Choose a song to feature</span><select value="" disabled={savingSong || !songs.length} onChange={event => { if (event.target.value) void chooseSong(event.target.value); }} className="min-w-48 rounded-xl border border-white/[.12] bg-[#17171c] px-4 py-3 text-sm font-semibold text-white outline-none focus:border-[#FD52AF]/50"><option value="" disabled>{songs.length ? "Choose a song…" : "No songs available"}</option>{songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label></div>}
       {error && <p role="alert" className="relative border-t border-red-300/10 bg-red-300/[.035] px-4 py-2.5 text-sm text-red-200 sm:px-6">{error}</p>}</div>}
     </section>
@@ -496,26 +521,26 @@ export default function OverviewTab() {
       {!taskListCollapsed && <div id="up-next-content">
       {taskError && <p role="alert" className="mb-3 rounded-lg border border-red-300/10 bg-red-300/[.04] px-3 py-2 text-xs text-red-200">{taskError}</p>}
       {loading ? <p className="py-5 text-center text-sm text-white/40">Loading tasks…</p> : focusTasks.length || focusCollaborationRequests.length ? <>
-        <div className="hidden grid-cols-[2rem_2rem_minmax(0,3.2fr)_minmax(7rem,.55fr)_8rem] gap-3 border-b border-white/[.06] pb-2 text-sm font-bold uppercase tracking-[.14em] text-white/45 sm:grid"><span/><span/><span>Task</span><span>Song</span><span className="pr-2 text-right">Due</span></div>
+        <div className="hidden grid-cols-[minmax(0,3.2fr)_2rem_8rem_minmax(7rem,.55fr)] gap-3 border-b border-white/[.06] pb-2 text-sm font-bold uppercase tracking-[.14em] text-white/45 sm:grid"><span>Task</span><span/><span className="text-center">Due</span><span>Song</span></div>
         <ul className="divide-y divide-white/[.06]">
-        {focusCollaborationRequests.map(request => { const isOverdue = request.submitted_at.slice(0, 10) < today; return <li key={`collab-${request.id}`} className={`grid grid-cols-[2rem_2rem_minmax(0,1fr)_6rem] items-center gap-3 border-b py-4 first:pt-1 sm:grid-cols-[2rem_2rem_minmax(0,3.2fr)_minmax(7rem,.55fr)_8rem] ${isOverdue ? "rounded-lg border-red-400/40 bg-red-500/[.12] ring-1 ring-inset ring-red-500/25" : "border-[#FD52AF]/15"}`}>
-          <button type="button" disabled={taskSaving === `collab-${request.id}`} onClick={() => void reviewCollaborationRequest(request)} aria-label={`Mark collaboration request from ${request.artist_name} as reviewing`} title="Mark as reviewing" className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/20 text-sm text-transparent transition hover:border-[#FD52AF] hover:bg-[#FD52AF]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:opacity-50"><span aria-hidden="true">✓</span></button>
-          <span aria-label="Collaboration request" title="Collaboration request" className="grid h-8 w-8 shrink-0 place-items-center"><img src="/elements/alien.webp" alt="" className="h-8 w-8 object-contain" /></span>
-          <a href={`/admin?view=outreach&section=collabs&request=${encodeURIComponent(request.id)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openCollaborationRequest(request.id); }} className={`min-w-0 whitespace-normal break-words text-base font-semibold transition ${isOverdue ? "text-red-300 hover:text-red-200" : "text-white/90 hover:text-[#ff9dcd]"}`}>New collaboration request · <span className="text-[#FD52AF]">{request.artist_name}</span> <span className="font-normal text-white/55">· {request.contribution_type}</span></a>
-          <a href={`/admin?view=outreach&section=collabs&request=${encodeURIComponent(request.id)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openCollaborationRequest(request.id); }} className="hidden min-w-0 whitespace-normal break-words text-sm font-semibold sm:block" style={{ color: request.songs?.title ? songColor(request.songs.title) : "rgba(255,255,255,.45)" }} title={request.songs?.title || "No song selected"}>{request.songs?.title || "—"}</a>
-          <span className={`whitespace-nowrap pr-2 text-right text-sm ${isOverdue ? "font-bold text-red-400" : "text-white/55"}`} title={request.submitted_at}>{displayDate(request.submitted_at)}</span>
+        {focusCollaborationRequests.map(request => { const isOverdue = request.submitted_at.slice(0, 10) < today; return <li key={`collab-${request.id}`} className={`-mx-4 grid grid-cols-[minmax(0,1fr)_6rem_2rem] items-center gap-3 border-b px-4 py-4 first:pt-1 sm:-mx-5 sm:grid-cols-[minmax(0,3.2fr)_2rem_8rem_minmax(7rem,.55fr)] sm:px-5 ${isOverdue ? "bg-red-500/25 shadow-[inset_0_0_0_1px_rgba(248,113,113,.65),0_0_22px_rgba(248,113,113,.38),inset_0_0_20px_rgba(248,113,113,.12)]" : "border-[#FD52AF]/15"}`}>
+          <div className="order-1 flex min-w-0 items-center gap-2"><span aria-label="Collaboration request" title="Collaboration request" className="grid h-8 w-8 shrink-0 place-items-center"><img src="/elements/alien.webp" alt="" className="h-8 w-8 object-contain" /></span><a href={`/admin?view=outreach&section=collabs&request=${encodeURIComponent(request.id)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openCollaborationRequest(request.id); }} className={`min-w-0 whitespace-normal break-words text-base font-semibold transition ${isOverdue ? "text-red-300 hover:text-red-200" : "text-white/90 hover:text-[#ff9dcd]"}`}>New collaboration request · <span className="text-[#FD52AF]">{request.artist_name}</span> <span className="font-normal text-white/55">· {request.contribution_type}</span></a></div>
+          <span className={`order-2 whitespace-nowrap text-center text-sm sm:order-3 ${isOverdue ? "font-bold text-red-400" : "text-white/55"}`} title={request.submitted_at}>{displayDate(request.submitted_at)}</span>
+          <a href={`/admin?view=outreach&section=collabs&request=${encodeURIComponent(request.id)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openCollaborationRequest(request.id); }} className="order-4 hidden min-w-0 whitespace-normal break-words text-sm font-semibold sm:block" style={{ color: request.songs?.title ? songColor(request.songs.title) : "rgba(255,255,255,.45)" }} title={request.songs?.title || "No song selected"}>{request.songs?.title || "—"}</a>
+          <button type="button" disabled={taskSaving === `collab-${request.id}`} onClick={() => void reviewCollaborationRequest(request)} aria-label={`Mark collaboration request from ${request.artist_name} as reviewing`} title="Mark as reviewing" className="order-3 grid h-6 w-6 shrink-0 place-self-end place-items-center rounded-full border border-white/20 text-sm text-transparent transition hover:border-[#FD52AF] hover:bg-[#FD52AF]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:opacity-50 sm:order-2 sm:place-self-center"><span aria-hidden="true">✓</span></button>
         </li>; })}
         {focusTasks.slice(0, 5).map(task => {
         const isOverdue = !!task.due_at && task.due_at < today;
         const taskHref = task.content ? `/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}` : `/admin?view=tasks&task=${task.id}`;
-        return <li key={task.id} className={`grid grid-cols-[2rem_minmax(0,1fr)_6rem] items-center gap-3 py-4 first:pt-1 last:pb-1 sm:grid-cols-[2rem_minmax(0,3.2fr)_minmax(7rem,.55fr)_8rem] ${isOverdue ? "rounded-lg border border-red-400/40 bg-red-500/[.12] ring-1 ring-inset ring-red-500/25" : ""}`}>
-          <button type="button" disabled={taskSaving === task.id} onClick={() => void completeTask(task)} aria-label={`Mark ${task.title} complete`} className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:opacity-70 ${taskSaving === task.id ? "border-emerald-400 bg-emerald-400/15 text-emerald-300" : "border-white/20 text-transparent hover:border-[#FD52AF] hover:bg-[#FD52AF]/10"}`}><span aria-hidden="true">✓</span></button>
-          <div className="flex min-w-0 items-center gap-2"><span className="relative -left-1"><TaskCategoryIcon category={task.task_category} title={task.title}/></span><div className="min-w-0 flex-1"><Link href={taskHref} style={{ color: taskTitleColor(task.task_category, task.title) }} className="block whitespace-normal break-words text-lg font-semibold transition hover:brightness-125">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-sm font-semibold text-amber-100">High priority</span>}</div></div></div>
-          <span className="hidden min-w-0 whitespace-normal break-words text-base font-semibold sm:block" style={{ color: songColor(task.song?.title || featuredSong?.title || "") }} title={task.song?.title || featuredSong?.title || "No song"}>{task.song?.title || featuredSong?.title || "—"}</span>
-          <div className="relative min-w-0 px-2 py-1 text-right">
+        const isCompleted = task.status === "done";
+        return <li key={task.id} id={`focus-task-${task.id}`} className={`-mx-4 grid grid-cols-[minmax(0,1fr)_6rem_2rem] items-center gap-3 px-4 py-4 first:pt-1 last:pb-1 transition-all duration-500 sm:-mx-5 sm:grid-cols-[minmax(0,3.2fr)_2rem_8rem_minmax(7rem,.55fr)] sm:px-5 ${isCompleted ? "bg-emerald-500/20 shadow-[inset_0_0_0_1px_rgba(110,231,183,.72),0_0_24px_rgba(52,211,153,.38),inset_0_0_22px_rgba(52,211,153,.14)]" : isOverdue ? "bg-red-500/25 shadow-[inset_0_0_0_1px_rgba(248,113,113,.75),0_0_24px_rgba(248,113,113,.48),inset_0_0_22px_rgba(248,113,113,.16)]" : highlightedTaskId === task.id ? "bg-[#38B6FF]/[.12] ring-1 ring-inset ring-[#38B6FF]/45" : ""}`}>
+          <div className="order-1 flex min-w-0 items-center gap-2"><span className="relative -left-1"><TaskCategoryIcon category={task.task_category} title={task.title}/></span><div className="min-w-0 flex-1"><Link href={taskHref} style={{ color: taskTitleColor(task.task_category, task.title) }} className="block whitespace-normal break-words text-lg font-semibold transition hover:brightness-125">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-sm font-semibold text-amber-100">High priority</span>}</div></div></div>
+          <div className="relative order-2 min-w-0 px-1 py-1 text-center sm:order-3">
             <span className={`text-base tabular-nums ${isOverdue ? "font-bold text-red-400" : "text-white/60"}`}>{displayDate(task.due_at)}</span>
             <input type="date" aria-label={`Set date for ${task.title}`} value={task.due_at || ""} disabled={taskSaving === task.id} onChange={event => void updateTaskDate(task, event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" />
           </div>
+          <span className="order-4 hidden min-w-0 whitespace-normal break-words text-base font-semibold sm:block" style={{ color: songColor(task.song?.title || featuredSong?.title || "") }} title={task.song?.title || featuredSong?.title || "No song"}>{task.song?.title || featuredSong?.title || "—"}</span>
+          <button type="button" disabled={taskSaving === task.id || isCompleted} onClick={() => void completeTask(task)} aria-label={isCompleted ? `${task.title} completed` : `Mark ${task.title} complete`} className={`order-3 grid h-6 w-6 shrink-0 place-self-end place-items-center rounded-full border text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:opacity-70 sm:order-2 sm:place-self-center ${isCompleted || taskSaving === task.id ? "border-emerald-300 bg-emerald-400/20 text-emerald-200" : "border-white/20 text-transparent hover:border-[#FD52AF] hover:bg-[#FD52AF]/10"}`}><span aria-hidden="true">✓</span></button>
         </li>;
       })}</ul></> : <div className="rounded-xl border border-dashed border-white/[.09] px-4 py-5 text-center"><p className="text-sm font-semibold text-white/65">You’re clear for now.</p><p className="mt-1 text-xs text-white/35">When something needs follow-up, it’ll appear here.</p></div>}
       </div>}

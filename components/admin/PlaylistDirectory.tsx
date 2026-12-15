@@ -4,12 +4,19 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { songCoverPath } from "@/lib/songCover";
-import { matchPlaylistSong, matchPlaylistToSongs, playlistFeaturedArtistsAreConfirmed } from "@/lib/playlistMatching";
+import { matchPlaylistSong, matchPlaylistToSongs, normalizePlaylistTag, playlistFeaturedArtistsAreConfirmed } from "@/lib/playlistMatching";
 
 type Row = Record<string, any>;
 type Props = { data: { contacts: Row[]; playlists: Row[]; songs: Row[]; playlistContacts: Row[]; opportunities: Row[]; targetingProfiles?: Row[]; researchSources?: Row[] }; loading?: boolean; fixedSongId?: string; onReload: () => Promise<void>; refreshPlaylist?: (playlistId: string) => Promise<Row | null>; findMatches: (songId: string) => Row[]; findSongsForPlaylist?: (playlistId: string) => Row[]; onPitch: (playlistId: string, songId: string, contactId: string | null, reason: string) => void; onOpenOutreach?: (row: Row) => void; onOpenContact?: (contactId: string) => void };
 const input = "w-full rounded-lg border border-white/10 bg-[#111116] px-3 py-2.5 text-sm text-white outline-none focus:border-[#FD52AF]/60";
 const splitTags = (value: string) => value.split(",").map(tag => tag.trim()).filter(Boolean);
+const genreValues = (value: unknown): string[] => Array.isArray(value)
+  ? value.flatMap(genreValues)
+  : typeof value === "string"
+    ? value.split(/[,;|]/).map(tag => tag.trim()).filter(Boolean)
+    : value && typeof value === "object"
+      ? [String((value as Row).name || (value as Row).value || (value as Row).label || "")].filter(Boolean)
+      : [];
 const label = (contact: Row) => contact.display_name || [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email || "Contact";
 const displayDate = (value: unknown) => {
   if (!value) return "";
@@ -91,6 +98,24 @@ export default function PlaylistDirectory({ data, loading = false, fixedSongId =
   const [editingContactId, setEditingContactId] = useState("");
   const [contactDraft, setContactDraft] = useState<Row>({});
 
+  const fixedSongGenreKeys = useMemo(() => {
+    if (!fixedSongId) return null;
+    const song = data.songs.find(item => item.id === fixedSongId);
+    if (!song) return new Set<string>();
+    const targeting = (data.targetingProfiles || []).find(item => item.song_id === song.id && item.recording_key === "primary")
+      || (data.targetingProfiles || []).find(item => item.song_id === song.id)
+      || {};
+    const music = targeting.song_details?.music || {};
+    const profile = targeting.profile || {};
+    return new Set([
+      ...genreValues(song.genre), ...genreValues(song.genres),
+      ...genreValues(song.sub_genre), ...genreValues(song.sub_genre_2), ...genreValues(song.subgenres),
+      ...genreValues(targeting.primary_genre), ...genreValues(targeting.secondary_genres), ...genreValues(targeting.subgenres),
+      ...genreValues(music.genre), ...genreValues(music.primary_genre), ...genreValues(music.subgenres),
+      ...genreValues(profile.genres), ...genreValues(profile.subgenres),
+    ].map(value => normalizePlaylistTag(value)).filter(Boolean));
+  }, [fixedSongId, data.songs, data.targetingProfiles]);
+
   const suggestedSongsByPlaylist = useMemo(() => new Map(data.playlists.map(playlist => [playlist.id, (findSongsForPlaylist?.(playlist.id) || []).filter((song: Row) => song.matchScore >= 55).slice(0, 5).map((song: Row) => ({ title: song.song_title || data.songs.find(item => item.id === song.song_id)?.title || "Untitled song", score: song.matchScore, confidence: song.matchConfidence, recording_key: song.recording_key }))])), [data.playlists, data.songs, data.targetingProfiles, data.opportunities, data.contacts, data.playlistContacts, findSongsForPlaylist]);
   const matchCandidateIds = useMemo(() => {
     if (!matchRan) return null;
@@ -110,6 +135,15 @@ export default function PlaylistDirectory({ data, loading = false, fixedSongId =
     const relationContacts = data.playlistContacts.filter(link => link.playlist_id === playlist.id).map(link => data.contacts.find(contact => contact.id === link.contact_id)).filter(Boolean) as Row[];
     const curatorNames = relationContacts.map(contact => label(contact)).join(", ") || playlist.organization_name || "";
     const playlistGenres = [...sourceDescriptionGenres(playlist), ...(playlist.secondary_genres || []), ...(playlist.subgenres || [])].join(", ");
+    const playlistGenreKeys = new Set([
+      ...genreValues(playlist.genres),
+      ...genreValues(sourceDescriptionGenres(playlist)),
+      ...genreValues(playlist.secondary_genres),
+      ...genreValues(playlist.subgenres),
+      ...genreValues(playlist.playlist_categories),
+    ].map(value => normalizePlaylistTag(value)).filter(Boolean));
+    const hasSongGenreMatch = fixedSongGenreKeys === null
+      || [...fixedSongGenreKeys].some(genre => playlistGenreKeys.has(genre));
     const searchable = `${playlist.playlist_name || ""} ${curatorNames} ${playlist.platform || ""} ${playlistGenres} ${(playlist.moods || []).join(" ")} ${(playlist.similar_artists || []).join(" ")} ${(playlist.playlist_search_keywords || []).join(" ")}`.toLowerCase();
     const activity = outreachSummary(playlist.id);
     const matchResult = matches.find(item => item.id === playlist.id);
@@ -122,8 +156,8 @@ export default function PlaylistDirectory({ data, loading = false, fixedSongId =
       suggested: (suggestedSongsByPlaylist.get(playlist.id) || []).map((song: Row) => song.title).join(", "),
       status: state, action: playlist.submission_method || playlist.availability_status || ""
     };
-    return (!matchRan || Boolean(matchCandidateIds?.has(playlist.id))) && (!query || searchable.includes(query.toLowerCase())) && Object.entries(columnFilters).every(([key, value]) => !value || (values[key] || "").toLowerCase().includes(value.toLowerCase()));
-  }).sort((a, b) => sortBy === "followers" ? (b.follower_count ?? -1) - (a.follower_count ?? -1) : sortBy === "activity" ? (outreachSummary(b.id).rows[0]?.updated_at || "").localeCompare(outreachSummary(a.id).rows[0]?.updated_at || "") : sortBy === "match" ? Number(matches.some(item => item.id === b.id)) - Number(matches.some(item => item.id === a.id)) : a.playlist_name.localeCompare(b.playlist_name)), [data, query, columnFilters, songFilter, matches, matchRan, showWeakMatches, matchCandidateIds, sortBy, suggestedSongsByPlaylist]);
+    return hasSongGenreMatch && (!matchRan || Boolean(matchCandidateIds?.has(playlist.id))) && (!query || searchable.includes(query.toLowerCase())) && Object.entries(columnFilters).every(([key, value]) => !value || (values[key] || "").toLowerCase().includes(value.toLowerCase()));
+  }).sort((a, b) => sortBy === "followers" ? (b.follower_count ?? -1) - (a.follower_count ?? -1) : sortBy === "activity" ? (outreachSummary(b.id).rows[0]?.updated_at || "").localeCompare(outreachSummary(a.id).rows[0]?.updated_at || "") : sortBy === "match" ? Number(matches.some(item => item.id === b.id)) - Number(matches.some(item => item.id === a.id)) : a.playlist_name.localeCompare(b.playlist_name)), [data, query, columnFilters, songFilter, fixedSongGenreKeys, matches, matchRan, showWeakMatches, matchCandidateIds, sortBy, suggestedSongsByPlaylist]);
   const pageSize = 50;
   const pageRows = filtered.slice(page * pageSize, (page + 1) * pageSize);
 

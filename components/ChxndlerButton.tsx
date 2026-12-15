@@ -92,7 +92,7 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
             top: 0,
             left: 0,
             right: 0,
-            bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))',
+            bottom: 0,
             paddingTop: '80px'
           }}
         >

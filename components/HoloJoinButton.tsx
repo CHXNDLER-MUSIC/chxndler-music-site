@@ -79,7 +79,11 @@ export default function HoloJoinButton({
         .hub:focus-visible{ outline:2px solid #FD52AF; outline-offset:4px; transform:scale(1.12); box-shadow:0 0 20px rgba(253,82,175,.9), 0 0 42px rgba(253,82,175,.62), 0 0 68px rgba(253,82,175,.35), inset 0 1px 0 rgba(255,255,255,.22), inset 0 -3px 8px rgba(0,0,0,.5); }
         .hub-glyph{ position:relative; z-index:1; display:grid; width:100%; height:100%; place-items:center; }
         .hub-icon{ display:block; width:${Math.round(size*0.73)}px; height:${Math.round(size*0.73)}px; object-fit:contain; opacity:1; }
-        .hub-active{ border-color:#FF8BC4; box-shadow:0 0 9px rgba(253,82,175,.58), inset 0 1px 0 rgba(255,255,255,.18), inset 0 -3px 8px rgba(0,0,0,.5); }
+        .hub-active{ border-color:#FF8BC4; animation:hubActiveGlow 1.8s ease-in-out infinite alternate; }
+        @keyframes hubActiveGlow{
+          from{box-shadow:0 0 14px rgba(253,82,175,.72),0 0 30px rgba(253,82,175,.42),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -3px 8px rgba(0,0,0,.5)}
+          to{box-shadow:0 0 24px rgba(253,82,175,1),0 0 56px rgba(253,82,175,.72),0 0 82px rgba(253,82,175,.36),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 8px rgba(0,0,0,.5)}
+        }
         .hub-live{ border-color:#FF8BC4; }
       `}</style>
       <audio ref={sfxRef} src="/audio/join-alien.mp3" preload="auto" playsInline />

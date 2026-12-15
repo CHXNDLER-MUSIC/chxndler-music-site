@@ -2382,6 +2382,28 @@ const HUDPanel = React.memo(function HUDPanel({
     resolvedSongs.find(song => normalizeVersionKey(song.id) === normalizeVersionKey(active) || normalizeVersionKey(song.title) === normalizeVersionKey(active)) ||
     resolvedSongs.find(song => normalizeVersionKey(song.title) === normalizeVersionKey(track?.title || track?.slug)) || null
   );
+  const selectedIsAltVersion = !!selectedVersionSong && (
+    /\((?:[^()]*(?:acoustic|remix)[^()]*)\)\s*$/i.test(String(selectedVersionSong.title || '')) ||
+    /(?:^|[-_])(?:acoustic|[a-z0-9-]*remix)$/i.test(String(selectedVersionSong.id || selectedVersionSong.slug || ''))
+  );
+  const hasAssociatedAltVersion = selectedIsAltVersion || (!!selectedVersionSong && resolvedSongs.some(song => {
+    if (song.id === selectedVersionSong.id) return false;
+    const title = String(song.title || '').trim();
+    const suffix = title.match(/\(([^()]*)\)\s*$/)?.[1] || '';
+    const id = String(song.id || song.slug || '').trim();
+    const isAltVersion = /acoustic|remix/i.test(suffix) || /(?:^|[-_])(?:acoustic|[a-z0-9-]*remix)$/i.test(id);
+    if (!isAltVersion) return false;
+    const candidateBaseTitle = title.replace(/\s*\((?:[^()]*(?:acoustic|remix)[^()]*)\)\s*$/i, '').trim();
+    const selectedBaseTitle = String(selectedVersionSong.title || '').replace(/\s*\((?:[^()]*(?:acoustic|remix)[^()]*)\)\s*$/i, '').trim();
+    if (candidateBaseTitle && selectedBaseTitle && normalizeVersionKey(candidateBaseTitle) === normalizeVersionKey(selectedBaseTitle)) return true;
+    const candidateBaseId = id.replace(/(?:[-_])(?:acoustic|[a-z0-9-]*remix)$/i, '');
+    const selectedBaseId = String(selectedVersionSong.id || '').replace(/(?:[-_])(?:acoustic|[a-z0-9-]*remix)$/i, '');
+    return !!candidateBaseId && candidateBaseId === selectedBaseId;
+  }));
+  const showSelectedSongVersionControls = !!(
+    inConsole && selectedVersionSong && hasAssociatedAltVersion &&
+    String(selectedVersionSong.title || '').replace(/\s*\((?:ACOUSTIC|REMIX)\)$/i, '').trim().toLowerCase() !== 'ocean girl'
+  );
   const isAcousticVersion = song => /\s*\(ACOUSTIC\)$/i.test(String(song?.title || '')) || /[-_]acoustic$/i.test(String(song?.id || ''));
   const getVersionSong = mode => {
     if (!selectedVersionSong) return null;
@@ -2873,9 +2895,9 @@ const HUDPanel = React.memo(function HUDPanel({
                     left: inConsole ? 56 : 40,
                     // Keep the console seek bar inside the song selector's bounds.
                     right: inConsole ? 36 : oneLinerRight + 4,
-                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 16, transform: 'none', boxSizing: 'border-box' } : {}),
+                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 8, transform: 'none', boxSizing: 'border-box' } : {}),
                     // Position dynamically so it sits directly under the controls container
-                    bottom: inConsole ? 16 : (trackBarBottom != null)
+                    bottom: inConsole ? 8 : (trackBarBottom != null)
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
@@ -3453,7 +3475,7 @@ const HUDPanel = React.memo(function HUDPanel({
                 items={dropdownSongs}
                 allItems={resolvedSongs}
                 inConsole={inConsole}
-                showVersionControls={!!(inConsole && selectedVersionSong && String(selectedVersionSong.title || '').replace(/\s*\((?:ACOUSTIC|REMIX)\)$/i, '').trim().toLowerCase() !== 'ocean girl')}
+                showVersionControls={showSelectedSongVersionControls}
                 initialActiveId={active || dropdownSongs[0]?.id}
                 currentId={currentId}
                 onChange={(id) => {
@@ -3476,11 +3498,11 @@ const HUDPanel = React.memo(function HUDPanel({
                   }
                 }}
               />
-              {inConsole && selectedVersionSong && String(selectedVersionSong.title || '').replace(/\s*\((?:ACOUSTIC|REMIX)\)$/i, '').trim().toLowerCase() !== 'ocean girl' && <div
+              {showSelectedSongVersionControls && <div
                 role="group"
                 aria-label="Song version"
                 className="flex w-full items-center justify-center gap-3"
-                style={{ position: 'absolute', top: inConsole ? 47 : 'calc(100% + 8px)', left: 0, zIndex: 100001, pointerEvents: 'auto' }}
+                style={{ position: 'absolute', top: inConsole ? 40 : 'calc(100% + 4px)', left: 0, zIndex: 100001, pointerEvents: 'auto' }}
               >
                 {([
                   { mode: 'electric', label: 'ELECTRIC', color: '#F2EF1D', glow: 'rgba(242,239,29,.55)' },

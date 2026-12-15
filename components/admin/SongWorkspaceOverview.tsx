@@ -29,7 +29,7 @@ export const releaseAssetMilestones: Milestone[] = [
 const stageFor: Record<string, string> = { instrumental: "instrumental", lyrics: "lyrics", vocals: "recorded", mix: "mix", cover: "cover_art", canvas: "spotify_canvas", sky: "sky", card: "chxndler_card", video: "music_video_released", distribution: "distribution" };
 const rank: Record<string, number> = { instrumental: 0, lyrics: 1, vocals: 2, mix: 3, cover: 4, canvas: 5, sky: 6, card: 7, video: 8, distribution: 9 };
 
-function matchTask(task: Pick<Task, "title" | "song_workflow_key">, milestone: Milestone) {
+function matchTask(task: { title: string; song_workflow_key?: string | null }, milestone: Milestone) {
   if (task.song_workflow_key) {
     const aliases: Record<string, string[]> = { vocals: ["vocals", "recorded"], mix: ["mix", "mixed"] };
     if ((aliases[milestone.key] || [milestone.key]).includes(task.song_workflow_key)) return true;
@@ -43,6 +43,10 @@ export function isMilestoneComplete(song: MilestoneSong, tasks: Array<Pick<Task,
 }
 
 function findTask(tasks: Task[], milestone: Milestone) {
+  return [...tasks].filter(task => matchTask(task, milestone)).sort((a, b) => Number(milestone.preferred.test(b.title)) - Number(milestone.preferred.test(a.title)))[0];
+}
+
+export function findSongMilestoneTask<T extends { id: string; title: string; status: string; song_workflow_key?: string | null }>(tasks: T[], milestone: SongWorkspaceMilestone): T | undefined {
   return [...tasks].filter(task => matchTask(task, milestone)).sort((a, b) => Number(milestone.preferred.test(b.title)) - Number(milestone.preferred.test(a.title)))[0];
 }
 
