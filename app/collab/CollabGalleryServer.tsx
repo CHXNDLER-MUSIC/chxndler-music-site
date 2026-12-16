@@ -10,7 +10,7 @@ import { youtubeSkyFor } from "@/lib/sky-youtube";
 import { releaseAudioSrc } from "@/components/brand-pitch/artistRelease";
 import type { ArtistRelease } from "@/components/brand-pitch/artistRelease";
 import { getCollabInviteSession } from "@/lib/collabAccess";
-import { isOpenCollabSong } from "@/lib/collabCatalog.mjs";
+import { collabSongTab } from "@/lib/collabCatalog.mjs";
 import { cache } from "react";
 import { AUDIO_ASSETS_BY_SLUG } from "@/data/audioAssets";
 import { getApiUser } from "@/lib/apiAuth";
@@ -58,6 +58,9 @@ const COLLAB_CATALOG_TITLES = new Set(["IN YOUR DREAMS", "SANTA'S IN MANHATTAN"]
 const COLLAB_TRACK_OVERRIDES: Record<string, string> = {
   "who-taught-you-to-love": "WHO TAUGHT YOU TO LOVE?.mp3",
 };
+const COLLAB_ACOUSTIC_TRACKS: Record<string, string> = {
+  studio: "STUDIO (ACOUSTIC).mp3",
+};
 const normalizeTitle = (title: string) => title.trim().replace(/[‘’ʼ`]/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 function isCatalogSong(row: Record<string, any>) {
   return !!row.slug && !!row.title && !NON_RELEASE_TITLES.includes(String(row.title).trim().toLowerCase());
@@ -71,10 +74,13 @@ function isReadyForCollab(row: Record<string, any>) {
 
 export const getGallerySession = cache(getCollabInviteSession);
 
-export const getOpenCollabSong = cache(async (slug: string) => {
+export const getCollabSong = cache(async (slug: string) => {
   const row = (await fetchSongRows()).find(song => song.slug === slug && isCatalogSong(song));
-  if (!row || !isOpenCollabSong({ slug, title: String(row.title), readyForCollab: isReadyForCollab(row) })) return null;
-  return { id: String(row.id), title: String(row.title), coverArt: songCoverPath(slug, String(row.title)) };
+  if (!row) return null;
+  const title = String(row.title);
+  const readyForCollab = isReadyForCollab(row);
+  const tab = collabSongTab({ slug, title, readyForCollab });
+  return { id: String(row.id), title, tab, readyForCollab, coverArt: songCoverPath(slug, title) };
 });
 
 const versionFamilyKey = (title: string) => normalizeTitle(title.replace(/\s*\([^)]*\)\s*$/i, "")).replace(/[^A-Z0-9]+/g, " ").trim();
@@ -327,15 +333,19 @@ export default async function CollabGalleryServer() {
       : inviteSession.scope === "video"
         ? allCatalogSongs
         : [];
-  const catalogWithAcousticSources = permittedCatalog.map(song => ({
-    ...song,
-    acousticAudioUrl: allCatalogSongs.find(candidate => candidate.slug.toLowerCase() === `${song.slug.toLowerCase()}-acoustic`)?.audioUrl,
-    relatedVersions: allCatalogSongs.filter(candidate =>
-      candidate.databaseId !== song.databaseId &&
-      versionFamilyKey(candidate.title) === versionFamilyKey(song.title) &&
-      (candidate.title !== song.title || candidate.slug !== song.slug)
-    ),
-  }));
+  const catalogWithAcousticSources = permittedCatalog.map(song => {
+    const acousticTrack = COLLAB_ACOUSTIC_TRACKS[song.slug];
+    return {
+      ...song,
+      acousticAudioUrl: allCatalogSongs.find(candidate => candidate.slug.toLowerCase() === `${song.slug.toLowerCase()}-acoustic`)?.audioUrl
+        || (acousticTrack ? supabaseTrackUrl(acousticTrack) : undefined),
+      relatedVersions: allCatalogSongs.filter(candidate =>
+        candidate.databaseId !== song.databaseId &&
+        versionFamilyKey(candidate.title) === versionFamilyKey(song.title) &&
+        (candidate.title !== song.title || candidate.slug !== song.slug)
+      ),
+    };
+  });
   // The explicit release flag is authoritative when older audio-status values
   // have not been normalized (for example, a released song marked "Mastered").
   const released = catalogWithAcousticSources.filter(song => song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final");

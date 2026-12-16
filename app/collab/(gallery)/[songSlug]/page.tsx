@@ -2,17 +2,19 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CollabAccessGate from "@/components/collab/CollabAccessGate";
 import { collabSongPath } from "@/lib/collabCatalog.mjs";
-import { getGallerySession, getOpenCollabSong } from "../../CollabGalleryServer";
+import { getGallerySession, getCollabSong } from "../../CollabGalleryServer";
 
 type Props = { params: Promise<{ songSlug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { songSlug } = await params;
-  const song = await getOpenCollabSong(songSlug);
+  const song = await getCollabSong(songSlug);
   if (!song) notFound();
 
-  const title = `${song.title} | Open for Collab with CHXNDLER`;
-  const description = `Explore a collaboration with CHXNDLER on “${song.title}” in The Heartverse.`;
+  const title = song.tab === "collabs" ? `${song.title} | Open for Collab with CHXNDLER` : `${song.title} | CHXNDLER`;
+  const description = song.tab === "collabs"
+    ? `Explore a collaboration with CHXNDLER on “${song.title}” in The Heartverse.`
+    : `Explore “${song.title}” by CHXNDLER in The Heartverse.`;
   const url = collabSongPath(songSlug);
   return {
     title,
@@ -32,8 +34,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CollabSongPage({ params }: Props) {
   const { songSlug } = await params;
-  const [song, session] = await Promise.all([getOpenCollabSong(songSlug), getGallerySession()]);
-  if (!song || session?.scope === "video" || (session?.scope === "song" && session.song_id !== song.id)) notFound();
+  const [song, session] = await Promise.all([getCollabSong(songSlug), getGallerySession()]);
+  if (!song || session?.scope === "video" || (session?.scope === "song" && (session.song_id !== song.id || !song.readyForCollab))) notFound();
   if (!session) return <CollabAccessGate returnTo={collabSongPath(songSlug)} />;
   return null;
 }

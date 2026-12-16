@@ -7,7 +7,7 @@ import { BrandAudioProvider, useBrandAudio } from "@/components/brand-pitch/Bran
 import MediaViewerModal from "@/components/brand-pitch/MediaViewerModal";
 import SkyVideoBackground from "@/components/brand-pitch/SkyVideoBackground";
 import { releaseAudioSrc, type ArtistRelease } from "@/components/brand-pitch/artistRelease";
-import { COLLAB_CATALOG_FILTERS, COLLAB_PATH, collabSongPath, filterCollabCatalog, isOpenCollabSong, isRemixVersion } from "@/lib/collabCatalog.mjs";
+import { COLLAB_CATALOG_FILTERS, COLLAB_PATH, collabSongPath, collabSongTab, filterCollabCatalog, isRemixVersion, isVideoCatalogSong } from "@/lib/collabCatalog.mjs";
 import { playCollabClickSound } from "@/components/collab/playCollabClickSound";
 import { useInteractionSound } from "@/components/brand-pitch/useInteractionSound";
 import CollabRequestForm from "@/components/collab/CollabRequestForm";
@@ -23,8 +23,10 @@ const versionFamilyKey = (title: string) => title
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const acousticVersionFor = (release: ArtistRelease, songs: ArtistRelease[]) => songs.find(song =>
-  song.slug.toLowerCase() === `${release.slug.toLowerCase()}-acoustic` ||
-  (song.title.toLowerCase().includes("(acoustic)") && versionFamilyKey(song.title) === versionFamilyKey(release.title))
+  song.slug !== release.slug && (
+    song.slug.toLowerCase() === `${release.slug.toLowerCase()}-acoustic` ||
+    (song.title.toLowerCase().includes("(acoustic)") && versionFamilyKey(song.title) === versionFamilyKey(release.title))
+  )
 );
 type Tab = "collabs" | "video";
 type VideoReleaseTab = "released" | "unreleased";
@@ -51,6 +53,10 @@ function songItem(release: ArtistRelease, from: Tab): SelectedItem {
     audioUrl: release.audioAvailable === false ? "" : release.audioUrl || releaseAudioSrc(release.slug),
     release,
   };
+}
+
+function videoReleaseFilter(song: ArtistRelease): VideoReleaseTab {
+  return song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final" ? "released" : "unreleased";
 }
 
 function placeholderCover(title: string) {
@@ -92,7 +98,7 @@ export default function CollabGallery({
   const pathname = usePathname();
   const isSongPath = pathname?.startsWith(`${COLLAB_PATH}/`);
   const routedRelease = isSongPath && songRoutesEnabled
-    ? [...artistReleases, ...unreleasedSongs].find(song => collabSongPath(song.slug) === pathname && isOpenCollabSong(song))
+    ? [...artistReleases, ...unreleasedSongs].find(song => collabSongPath(song.slug) === pathname)
     : undefined;
   if (isSongPath && !routedRelease) return null;
 
@@ -132,15 +138,21 @@ function CollabGalleryContent({
 }) {
   const router = useRouter();
   const [routePending, startRouteTransition] = useTransition();
-  const openedSongPathRef = useRef<string | null>(null);
+  const openedSongRef = useRef<{ path: string; tab: Tab } | null>(null);
   const closingDetailRef = useRef(false);
-  const routedItem = useMemo(() => routedRelease ? songItem(routedRelease, "collabs") : null, [routedRelease]);
+  const routedItem = useMemo(() => {
+    if (!routedRelease) return null;
+    const openedSong = openedSongRef.current;
+    if (openedSong?.path === collabSongPath(routedRelease.slug)) return songItem(routedRelease, openedSong.tab);
+    return songItem(routedRelease, routedRelease.slug === invitedSongSlug ? "collabs" : collabSongTab(routedRelease));
+  }, [routedRelease, invitedSongSlug]);
   const [category, setCategory] = useState<"features" | "videos">(canViewFeatures && (defaultView !== "video" || musicVideos.length === 0) ? "features" : "videos");
-  const [tab, setTab] = useState<Tab>(defaultView);
-  const [videoReleaseTab, setVideoReleaseTab] = useState<VideoReleaseTab>("released");
+  const [tab, setTab] = useState<Tab>(routedItem?.from || defaultView);
+  const [videoReleaseTab, setVideoReleaseTab] = useState<VideoReleaseTab>(routedItem?.from === "video" ? videoReleaseFilter(routedItem.release) : "released");
   const [localSelection, setLocalSelection] = useState<SelectedItem | null>(null);
   const selected = routedItem || localSelection;
   const [activeItemId, setActiveItemId] = useState<string | null>(routedItem?.id || null);
+  const [lastRoutedItem, setLastRoutedItem] = useState(routedItem);
   const [galleryMode, setGalleryMode] = useState<"carousel" | "grid">("carousel");
   const [viewportWidth, setViewportWidth] = useState(360);
   const [carouselPosition, setCarouselPosition] = useState<number | null>(null);
@@ -298,15 +310,21 @@ function CollabGalleryContent({
     const catalog = [...artistReleases, ...unreleasedSongs].filter((song, index, rows) => rows.findIndex(other => other.databaseId === song.databaseId) === index && !isRemixVersion(song));
     const filteredCatalog = filterCollabCatalog(catalog, tab).filter(song => {
       if (tab !== "video") return true;
-      if (/\s*\(acoustic\)$/i.test(song.title) || /-acoustic$/i.test(song.slug)) return false;
-      const released = song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final";
-      return videoReleaseTab === "released" ? released : !released && song.readyForCollab !== true;
+      if (!isVideoCatalogSong(song) || videoReleaseFilter(song) !== videoReleaseTab) return false;
+      return videoReleaseTab === "released" || song.readyForCollab !== true;
     });
+    // Alternate versions normally live in the detail tabs. Include the exact
+    // recording when opened by URL, so closing still has a cover to center.
+    const linkedItem = routedItem || lastRoutedItem;
+    if (linkedItem?.from === tab && !filteredCatalog.some(song => song.slug === linkedItem.release.slug) &&
+        (tab === "collabs" || videoReleaseFilter(linkedItem.release) === videoReleaseTab)) {
+      filteredCatalog.push(linkedItem.release);
+    }
     const songs = filteredCatalog.sort((a, b) =>
       a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }) || a.slug.localeCompare(b.slug)
     );
     return songs.map(release => songItem(release, tab));
-  }, [tab, videoReleaseTab, artistReleases, unreleasedSongs, canViewFeatures, category]);
+  }, [tab, videoReleaseTab, artistReleases, unreleasedSongs, canViewFeatures, category, routedItem, lastRoutedItem]);
   const acousticSongSlugs = useMemo(() => {
     const slugs = new Set(ACOUSTIC_SONG_SLUGS);
     for (const song of [...artistReleases, ...unreleasedSongs]) {
@@ -323,7 +341,7 @@ function CollabGalleryContent({
   const activeItem = items[activeIndex] || null;
   const activeItemOwnsAudio = !!activeItem && (
     audio.activeId === activeItem.id || audio.activeId === `${activeItem.id}:acoustic` ||
-    (tab === "collabs" && audio.activeId?.startsWith(`${activeItem.id}:`))
+    audio.activeId?.startsWith(`${activeItem.id}:`)
   );
   const collaborationLabel = tab === "collabs"
     ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}`
@@ -341,9 +359,11 @@ function CollabGalleryContent({
     if (!routedItem) return;
     setLocalSelection(null);
     setCategory("features");
-    setTab("collabs");
+    setTab(routedItem.from);
+    if (routedItem.from === "video") setVideoReleaseTab(videoReleaseFilter(routedItem.release));
     setGalleryMode("carousel");
     setActiveItemId(routedItem.id);
+    setLastRoutedItem(routedItem);
     const index = items.findIndex(item => item.id === routedItem.id);
     if (index >= 0) {
       setCarouselRecenter(true);
@@ -387,10 +407,8 @@ function CollabGalleryContent({
       setCarouselPosition(items.length);
     } else {
       const active = items.find(item => item.id === activeItemId);
-      const sameItemIsOpen = selected?.id === active?.id;
-      const acousticIsActive = audio.activeId === `${active?.id}:acoustic`;
-      const collabVariantIsActive = tab === "collabs" && active && audio.activeId?.startsWith(`${active.id}:`);
-      if (active?.audioUrl && audio.activeId !== active.id && !collabVariantIsActive && !(acousticIsActive && sameItemIsOpen)) {
+      const variantIsActive = active && audio.activeId?.startsWith(`${active.id}:`);
+      if (active?.audioUrl && audio.activeId !== active.id && !variantIsActive) {
         audio.prepare(active.id, active.audioUrl, { title: active.release.title, artist: active.release.artist || "CHXNDLER", artwork: active.release.coverArt });
       }
     }
@@ -419,15 +437,13 @@ function CollabGalleryContent({
     if (openingItemRef.current || routePending) return;
     openingItemRef.current = true;
     const sourcePath = window.location.pathname;
-    const songPath = item.from === "collabs" && songRoutesEnabled ? collabSongPath(item.release.slug) : null;
+    const songPath = songRoutesEnabled ? collabSongPath(item.release.slug) : null;
     // Start the song first while Safari still considers the cover click a
     // direct user gesture. Web Audio UI sounds can otherwise consume the
     // activation before HTMLMediaElement.play() is requested.
     if (item.audioUrl) {
       const acoustic = audio.activeId === `${item.id}:acoustic`;
-      const id = audio.activeId?.startsWith(`${item.id}:`) && item.from === "collabs"
-        ? audio.activeId
-        : acoustic ? `${item.id}:acoustic` : item.id;
+      const id = audio.activeId?.startsWith(`${item.id}:`) ? audio.activeId : item.id;
       const acousticRelease = acoustic ? acousticVersionFor(item.release, [...artistReleases, ...unreleasedSongs, ...(item.release.relatedVersions || [])]) : null;
       const src = acoustic ? (acousticRelease?.audioAvailable === false ? "" : acousticRelease?.audioUrl || item.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${item.release.slug}-acoustic`)) : item.audioUrl;
       if (audio.activeId !== id || !audio.isPlaying()) audio.play(id, src, {
@@ -444,7 +460,7 @@ function CollabGalleryContent({
       if (window.location.pathname !== sourcePath) return;
       setActiveItemId(item.id);
       if (songPath) {
-        openedSongPathRef.current = songPath;
+        openedSongRef.current = { path: songPath, tab: item.from };
         startRouteTransition(() => router.push(songPath, { scroll: false }));
       } else {
         setLocalSelection(item);
@@ -456,14 +472,14 @@ function CollabGalleryContent({
     setLocalSelection(null);
     if (!routedItem || routePending || closingDetailRef.current) return;
     closingDetailRef.current = true;
-    if (openedSongPathRef.current === collabSongPath(routedItem.release.slug)) {
+    if (openedSongRef.current?.path === collabSongPath(routedItem.release.slug)) {
       router.back();
     } else {
       startRouteTransition(() => router.replace(COLLAB_PATH, { scroll: false }));
     }
   };
 
-  const focusItem = (item: SelectedItem, direction?: -1 | 1, shouldPlay = tab !== "collabs" || audio.isPlaying()) => {
+  const focusItem = (item: SelectedItem, direction?: -1 | 1, shouldPlay = audio.isPlaying()) => {
     if (openingItemRef.current || routePending) return;
     if (shouldPlay && activeItemId !== item.id && item.audioUrl) {
       audio.play(item.id, item.audioUrl, { title: item.release.title, artist: item.release.artist || "CHXNDLER", artwork: item.release.coverArt });
@@ -529,6 +545,18 @@ function CollabGalleryContent({
   const selectedFamilyKey = selected ? versionFamilyKey(selected.release.title) : "";
   const acousticRelease = selected
     ? acousticVersionFor(selected.release, availableVersionSongs)
+    : null;
+  const selectedAcousticAudioSrc = selected && acousticRelease?.audioAvailable !== false
+    ? acousticRelease?.audioUrl || selected.release.acousticAudioUrl || (
+      acousticSongSlugs.has(selected.release.slug.toLowerCase())
+        ? releaseAudioSrc(acousticRelease?.slug || `${selected.release.slug}-acoustic`)
+        : null
+    )
+    : null;
+  const selectedAcousticCover = selected && selectedAcousticAudioSrc
+    ? acousticRelease?.coverArt || (selected.release.acousticAudioUrl
+      ? selected.release.coverArt
+      : songCoverPath(`${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`))
     : null;
   const remixAudioVariants = selected
     ? availableVersionSongs
@@ -639,7 +667,7 @@ function CollabGalleryContent({
                     const distance = Math.abs(virtualIndex - carouselTrackPosition);
                     const image = item.release.coverArt || placeholderCover(item.release.title);
                     return <article key={`${virtualIndex}-${item.id}`} className={`collab-carousel-slide${isActive ? " is-active" : ""}`} style={{ width: `${slideWidth}px`, marginRight: `${-slideWidth * .38}px`, zIndex: 20 - distance, opacity: 1, filter: `brightness(${distance === 0 ? 1 : distance === 1 ? .76 : .62})`, transform: `scale(${distance === 0 ? 1 : distance === 1 ? .87 : .76})` }}>
-                      <button type="button" className="collab-artwork-open" onClick={event => { if (draggedRef.current || Date.now() < suppressClickUntilRef.current) { event.preventDefault(); return; } if (!isActive) { focusItem(item, undefined, tab === "collabs" && audio.isPlaying()); return; } openItem(item); }} aria-label={isActive ? `Open details for ${item.release.title}` : `Center ${item.release.title}`}>
+                      <button type="button" className="collab-artwork-open" onClick={event => { if (draggedRef.current || Date.now() < suppressClickUntilRef.current) { event.preventDefault(); return; } if (!isActive) { focusItem(item); return; } openItem(item); }} aria-label={isActive ? `Open details for ${item.release.title}` : `Center ${item.release.title}`}>
                         <img src={image} alt={`${item.release.title} cover artwork`} loading={distance <= 1 ? "eager" : "lazy"} fetchPriority={distance === 0 ? "high" : "auto"} onError={event => { const img = event.currentTarget; if (item.release.cardArt && img.dataset.cardFallback !== "true") { img.dataset.cardFallback = "true"; img.src = item.release.cardArt; } else if (img.dataset.genericFallback !== "true") { img.dataset.genericFallback = "true"; img.src = "/covers/CHXNDLER.webp"; } else { img.onerror = null; img.src = placeholderCover(item.release.title); } }} />
                       </button>
                     </article>;
@@ -648,7 +676,7 @@ function CollabGalleryContent({
               </div>
               {items.length > 1 && <button type="button" className="collab-arrow collab-arrow-right" onClick={() => { playCollabClickSound(); moveCarousel(1); }} aria-label="Next song">›</button>}
             </div>
-            {tab === "collabs" && activeItem && <button type="button" className="collab-explore-song" onClick={() => openItem(activeItem)}>EXPLORE SONG <span aria-hidden="true">↗</span></button>}
+            {activeItem && <button type="button" className="collab-explore-song" onClick={() => openItem(activeItem)}>EXPLORE SONG <span aria-hidden="true">↗</span></button>}
             <p className="collab-carousel-count">{String(activeIndex + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}</p>
             {activeItem && <div className="collab-song-info" key={activeItem.id}>
               <h1>{activeItem.release.title}{tab === "collabs" && audio.activeId === `${activeItem.id}:acoustic` ? " (ACOUSTIC)" : ""}</h1>
@@ -706,8 +734,8 @@ function CollabGalleryContent({
             listeningRoom
             onBack={() => { playCollabClickSound(); closeDetail(); }}
             artistLine={selected.from === "collabs" ? `CHXNDLER × ${(invitedArtistName.trim() || invitedDisplayName.trim()).toUpperCase() || "YOU"}` : selected.release.artist?.trim() || "CHXNDLER"}
-            acousticAudioSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) && acousticRelease?.audioAvailable !== false ? acousticRelease?.audioUrl || selected.release.acousticAudioUrl || releaseAudioSrc(acousticRelease?.slug || `${selected.release.slug}-acoustic`) : null}
-            acousticCoverSrc={acousticSongSlugs.has(selected.release.slug.toLowerCase()) ? songCoverPath(acousticRelease?.slug || `${selected.release.slug}-acoustic`, `${selected.release.title} (ACOUSTIC)`) : null}
+            acousticAudioSrc={selectedAcousticAudioSrc}
+            acousticCoverSrc={selectedAcousticCover}
             acousticCardArt={acousticRelease?.cardArt || null}
             acousticSpotifyUrl={acousticRelease?.spotifyUrl || (selected.release.slug === "am-i-pretty-when-i-cry" ? "https://open.spotify.com/track/2lIt1mLY1ZLYIUtRyZJoNG" : null)}
             acousticAppleMusicUrl={acousticRelease?.appleMusicUrl || (selected.release.slug === "am-i-pretty-when-i-cry" ? "https://music.apple.com/us/album/am-i-pretty-when-i-cry-acoustic/6802125844?i=6802125845" : null)}

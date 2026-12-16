@@ -34,6 +34,14 @@ type BrandAudioContextValue = BrandAudioState & {
 };
 
 const BrandAudioContext = createContext<BrandAudioContextValue | null>(null);
+const initialAudioState: BrandAudioState = {
+  activeId: null,
+  playing: false,
+  loading: false,
+  currentTime: 0,
+  duration: 0,
+  error: null,
+};
 
 export function BrandAudioProvider({
   children,
@@ -50,21 +58,15 @@ export function BrandAudioProvider({
   const clipNowPlayingRef = useRef<NowPlaying | undefined>(undefined);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const [state, setState] = useState<BrandAudioState>({
-    activeId: null,
-    playing: false,
-    loading: false,
-    currentTime: 0,
-    duration: 0,
-    error: null,
-  });
+  const [state, setState] = useState(initialAudioState);
 
   useEffect(() => {
     const audio = new Audio();
     audio.preload = "none";
     audio.crossOrigin = "anonymous";
     audioRef.current = audio;
-    setState((s) => ({ ...s }));
+    activeIdRef.current = null;
+    setState({ ...initialAudioState });
 
     const onTime = () => setState((s) => ({ ...s, currentTime: audio.currentTime }));
     const onDuration = () => setState((s) => ({ ...s, duration: Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0 }));
@@ -98,8 +100,11 @@ export function BrandAudioProvider({
       audio.removeEventListener("waiting", onWaiting);
       audio.removeEventListener("canplay", onCanPlay);
       audio.removeEventListener("error", onError);
+      audioRef.current = null;
+      activeIdRef.current = null;
       audio.pause();
-      audio.src = "";
+      audio.removeAttribute("src");
+      audio.load();
     };
   }, []);
 
@@ -107,7 +112,7 @@ export function BrandAudioProvider({
     const audio = audioRef.current;
     if (!audio || !src) return;
 
-    if (activeIdRef.current !== id) {
+    if (activeIdRef.current !== id || !audio.getAttribute("src")) {
       activeIdRef.current = id;
       clipNowPlayingRef.current = nowPlaying;
       audio.src = src;
@@ -140,7 +145,7 @@ export function BrandAudioProvider({
 
   const prepare = useCallback((id: string, src: string, nowPlaying?: NowPlaying) => {
     const audio = audioRef.current;
-    if (!audio || !src || activeIdRef.current === id) return;
+    if (!audio || !src || (activeIdRef.current === id && audio.getAttribute("src"))) return;
     audio.pause();
     activeIdRef.current = id;
     clipNowPlayingRef.current = nowPlaying;
