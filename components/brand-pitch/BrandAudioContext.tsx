@@ -23,6 +23,7 @@ type BrandAudioContextValue = BrandAudioState & {
   play: (id: string, src: string, nowPlaying?: NowPlaying) => void;
   prepare: (id: string, src: string, nowPlaying?: NowPlaying) => void;
   pause: () => void;
+  isPlaying: () => boolean;
   seek: (time: number) => void;
   /** Lazily wires the single shared <audio> element into a Web Audio
    * AnalyserNode (for the minimal Sonic Identity waveform) and returns it —
@@ -132,6 +133,11 @@ export function BrandAudioProvider({
     audioRef.current?.pause();
   }, []);
 
+  const isPlaying = useCallback(() => {
+    const audio = audioRef.current;
+    return !!audio && !audio.paused && !audio.ended;
+  }, []);
+
   const prepare = useCallback((id: string, src: string, nowPlaying?: NowPlaying) => {
     const audio = audioRef.current;
     if (!audio || !src || activeIdRef.current === id) return;
@@ -195,8 +201,8 @@ export function BrandAudioProvider({
   }, []);
 
   const value = useMemo<BrandAudioContextValue>(
-    () => ({ ...state, toggle, play, prepare, pause, seek, getAnalyser }),
-    [state, toggle, play, prepare, pause, seek, getAnalyser]
+    () => ({ ...state, toggle, play, prepare, pause, isPlaying, seek, getAnalyser }),
+    [state, toggle, play, prepare, pause, isPlaying, seek, getAnalyser]
   );
 
   return <BrandAudioContext.Provider value={value}>{children}</BrandAudioContext.Provider>;

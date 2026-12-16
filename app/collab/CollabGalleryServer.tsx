@@ -5,19 +5,19 @@ import { songReleaseDate } from "@/lib/songReleaseDates";
 import { canonicalSongMeaning } from "@/lib/songMeanings";
 import { resolveSongLinks } from "@/lib/chxndlerLinks";
 import { toYouTubeEmbed } from "@/lib/youtube";
-import { getCardImageUrl } from "@/lib/supabaseCardUrl";
+import { getCardImageFilename, getCardImageUrl } from "@/lib/supabaseCardUrl";
 import { youtubeSkyFor } from "@/lib/sky-youtube";
 import { releaseAudioSrc } from "@/components/brand-pitch/artistRelease";
 import type { ArtistRelease } from "@/components/brand-pitch/artistRelease";
 import { getCollabInviteSession } from "@/lib/collabAccess";
-import CollabAccessGate from "@/components/collab/CollabAccessGate";
+import { isOpenCollabSong } from "@/lib/collabCatalog.mjs";
+import { cache } from "react";
 import { AUDIO_ASSETS_BY_SLUG } from "@/data/audioAssets";
 import { getApiUser } from "@/lib/apiAuth";
-import { redirect } from "next/navigation";
+import { supabaseTrackUrl } from "@/lib/supabaseTrackUrl";
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
+export const collabMetadata: Metadata = {
   title: "Invitation to the Heartverse",
   description: "You're invited to collaborate with CHXNDLER in The Heartverse.",
   manifest: "/collab/manifest.webmanifest",
@@ -55,54 +55,99 @@ function rawString(value: unknown): string {
 
 const NON_RELEASE_TITLES = ["welcome to the heartverse", "you are home", "space music", "welcome back", "a little soul"];
 const COLLAB_CATALOG_TITLES = new Set(["IN YOUR DREAMS", "SANTA'S IN MANHATTAN"]);
+const COLLAB_TRACK_OVERRIDES: Record<string, string> = {
+  "who-taught-you-to-love": "WHO TAUGHT YOU TO LOVE?.mp3",
+};
 const normalizeTitle = (title: string) => title.trim().replace(/[‘’ʼ`]/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+function isCatalogSong(row: Record<string, any>) {
+  return !!row.slug && !!row.title && !NON_RELEASE_TITLES.includes(String(row.title).trim().toLowerCase());
+}
+
+function isReadyForCollab(row: Record<string, any>) {
+  return row.slug !== "somebody-too" && (
+    row.ready_for_collab === true || row.collaboration_enabled === true || COLLAB_CATALOG_TITLES.has(normalizeTitle(String(row.title)))
+  );
+}
+
+export const getGallerySession = cache(getCollabInviteSession);
+
+export const getOpenCollabSong = cache(async (slug: string) => {
+  const row = (await fetchSongRows()).find(song => song.slug === slug && isCatalogSong(song));
+  if (!row || !isOpenCollabSong({ slug, title: String(row.title), readyForCollab: isReadyForCollab(row) })) return null;
+  return { id: String(row.id), title: String(row.title), coverArt: songCoverPath(slug, String(row.title)) };
+});
+
 const versionFamilyKey = (title: string) => normalizeTitle(title.replace(/\s*\([^)]*\)\s*$/i, "")).replace(/[^A-Z0-9]+/g, " ").trim();
 
-async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: ArtistRelease[]; unreleased: ArtistRelease[] }> {
-  try {
-    if (onlySongIds && !onlySongIds.length) return { released: [], unreleased: [] };
-    const supabase = getSupabaseAdmin();
-    let songQuery = supabase.from("songs").select("id, slug, title, meaning, is_released, audio_status, collaboration_enabled, ready_for_collab, collab_interests, collaboration_opportunities, video_concept, collaboration_description, release_date, spotify_url, apple_music_url, youtube_music_video_url, sky_video_url");
-    if (onlySongIds) songQuery = songQuery.in("id", onlySongIds);
-    const [initialSongsRes, cardsRes, videoProjectsRes, youtubeContentRes] = await Promise.all([
-      songQuery,
-      supabase.from("cards").select("card_name"),
-      supabase.from("music_video_projects").select("song_id,public_concept,workspace"),
-      supabase.from("youtube_content").select("song_title,video_link"),
-    ]);
-    // Keep the collaborator catalog available if optional metadata columns
-    // have not been deployed to this environment yet. Access is still
-    // restricted below using the validated invite session.
-    let songRows: Array<Record<string, any>> | null = initialSongsRes.data as Array<Record<string, any>> | null;
-    if (initialSongsRes.error) {
-      const optionalFallback = await supabase.from("songs").select("id, slug, title, is_released, collaboration_enabled, ready_for_collab, collab_interests, collaboration_description, release_date, spotify_url, apple_music_url, youtube_music_video_url, sky_video_url");
-      if (!optionalFallback.error) {
-        songRows = (optionalFallback.data || []).map((row) => ({ ...row, audio_status: row.is_released ? "Released" : "Demo", collaboration_opportunities: row.collab_interests || [], video_concept: "", ready_for_collab: row.ready_for_collab ?? row.collaboration_enabled === true }));
+async function fetchCardFilenames(supabase: ReturnType<typeof getSupabaseAdmin>): Promise<Set<string> | null> {
+  const filenames = new Set<string>();
+  const bucket = supabase.storage.from("cards");
+  const limit = 1000;
+  for (let offset = 0; ; offset += limit) {
+    const { data, error } = await bucket.list("", { limit, offset, sortBy: { column: "name", order: "asc" } });
+    if (error) {
+      console.error("[collab] Could not check Supabase card artwork:", error);
+      return null;
+    }
+    for (const entry of data) {
+      if (entry.id) filenames.add(entry.name);
+    }
+    if (data.length < limit) return filenames;
+  }
+}
+
+const fetchSongRows = cache(async () => {
+  const supabase = getSupabaseAdmin();
+  const initialSongsRes = await supabase.from("songs").select("id, slug, title, meaning, is_released, audio_status, collaboration_enabled, ready_for_collab, collab_interests, collaboration_opportunities, video_concept, collaboration_description, release_date, spotify_url, apple_music_url, youtube_music_video_url, sky_video_url");
+  // Keep the collaborator catalog available if optional metadata columns
+  // have not been deployed to this environment yet. Access is still
+  // restricted below using the validated invite session.
+  let songRows: Array<Record<string, any>> | null = initialSongsRes.data as Array<Record<string, any>> | null;
+  if (initialSongsRes.error) {
+    const optionalFallback = await supabase.from("songs").select("id, slug, title, is_released, collaboration_enabled, ready_for_collab, collab_interests, collaboration_description, release_date, spotify_url, apple_music_url, youtube_music_video_url, sky_video_url");
+    if (!optionalFallback.error) {
+      songRows = (optionalFallback.data || []).map((row) => ({ ...row, audio_status: row.is_released ? "Released" : "Demo", collaboration_opportunities: row.collab_interests || [], video_concept: "", ready_for_collab: row.ready_for_collab ?? row.collaboration_enabled === true }));
+    } else {
+      // `ready_for_collab` arrived after the original collaboration flag.
+      // Keep existing invites usable on databases that have not applied the
+      // newer music workspace migration yet.
+      const legacyCollabFallback = await supabase.from("songs").select("id, slug, title, is_released, collaboration_enabled");
+      if (!legacyCollabFallback.error) {
+        songRows = (legacyCollabFallback.data || []).map((row) => ({ ...row, audio_status: row.is_released ? "Released" : "Demo", collab_interests: [], collaboration_description: "", collaboration_opportunities: [], video_concept: "", ready_for_collab: row.collaboration_enabled === true }));
       } else {
-        // `ready_for_collab` arrived after the original collaboration flag.
-        // Keep existing invites usable on databases that have not applied the
-        // newer music workspace migration yet.
-        const legacyCollabFallback = await supabase.from("songs").select("id, slug, title, is_released, collaboration_enabled");
-        if (!legacyCollabFallback.error) {
-          songRows = (legacyCollabFallback.data || []).map((row) => ({ ...row, audio_status: row.is_released ? "Released" : "Demo", collab_interests: [], collaboration_description: "", collaboration_opportunities: [], video_concept: "", ready_for_collab: row.collaboration_enabled === true }));
+        // Keep the final fallback limited to fields present on the oldest
+        // song schema; it cannot safely claim that a song is collaboration-ready.
+        const coreFallback = await supabase.from("songs").select("id, slug, title, is_released");
+        if (!coreFallback.error) {
+          songRows = (coreFallback.data || []).map((row) => ({ ...row, collaboration_enabled: false, ready_for_collab: false, audio_status: row.is_released ? "Released" : "Demo", collaboration_opportunities: [] }));
         } else {
-          // Keep the final fallback limited to fields present on the oldest
-          // song schema; it cannot safely claim that a song is collaboration-ready.
-          const coreFallback = await supabase.from("songs").select("id, slug, title, is_released");
-          if (!coreFallback.error) {
-            songRows = (coreFallback.data || []).map((row) => ({ ...row, collaboration_enabled: false, ready_for_collab: false, audio_status: row.is_released ? "Released" : "Demo", collaboration_opportunities: [] }));
-          } else {
-            songRows = null;
-            console.error("[collab] Could not load song catalog:", initialSongsRes.error, optionalFallback.error, legacyCollabFallback.error, coreFallback.error);
-          }
+          songRows = null;
+          console.error("[collab] Could not load song catalog:", initialSongsRes.error, optionalFallback.error, legacyCollabFallback.error, coreFallback.error);
         }
       }
     }
-    if (!songRows) return { released: [], unreleased: [] };
+  }
+  return songRows || [];
+});
 
+async function fetchArtistSongs(): Promise<{ released: ArtistRelease[]; unreleased: ArtistRelease[] }> {
+  try {
+    const supabase = getSupabaseAdmin();
+    const [songRows, cardFilenames, videoProjectsRes, youtubeContentRes] = await Promise.all([
+      fetchSongRows(),
+      fetchCardFilenames(supabase),
+      supabase.from("music_video_projects").select("song_id,public_concept,workspace"),
+      supabase.from("youtube_content").select("song_title,video_link"),
+    ]);
+
+    // The bucket can contain uploads before their card records are created.
+    // Use the records as a fallback if the storage inventory is unavailable.
     const cardNames = new Map<string, string>();
-    for (const card of cardsRes.data ?? []) {
-      if (card.card_name) cardNames.set(normalizeTitle(String(card.card_name)), String(card.card_name));
+    if (!cardFilenames) {
+      const { data } = await supabase.from("cards").select("card_name");
+      for (const card of data ?? []) {
+        if (card.card_name) cardNames.set(normalizeTitle(String(card.card_name)), String(card.card_name));
+      }
     }
 
     const catalogVideos = new Map<string, string>();
@@ -137,7 +182,7 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
     }
 
     const songs = songRows
-      .filter((row) => !!row.slug && !!row.title && !NON_RELEASE_TITLES.includes(String(row.title).trim().toLowerCase()))
+      .filter(isCatalogSong)
       .map((row) => {
         const slug = String(row.slug);
         const title = String(row.title);
@@ -150,7 +195,7 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
         const collaborationOpen = slug !== "somebody-too";
         // Keep these explicitly requested songs visible even on environments
         // where the additive Supabase migration has not been applied yet.
-        const readyForCollab = collaborationOpen && (row.ready_for_collab === true || row.collaboration_enabled === true || COLLAB_CATALOG_TITLES.has(normalizeTitle(title)));
+        const readyForCollab = isReadyForCollab(row);
         const opportunities: NonNullable<ArtistRelease["collaborationOpportunities"]> = [];
         if (readyForCollab) opportunities.push("remix");
         // Some videos are already recorded but are not published yet. Those
@@ -160,7 +205,9 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
         if (!released) opportunities.push(...savedOpportunities.filter((value: string): value is "feature" => value === "feature"));
         const links = resolveSongLinks(row);
         const rawLink = rawString;
-        const cardName = cardNames.get(normalizeTitle(title));
+        const cardName = cardFilenames
+          ? (cardFilenames.has(getCardImageFilename(title)) ? title : null)
+          : cardNames.get(normalizeTitle(title));
         return {
           released,
           release: {
@@ -219,7 +266,8 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
     }
 
     const withAudio = async (release: ArtistRelease): Promise<ArtistRelease> => {
-      if (!trackPaths) return release;
+      const preferredTrack = COLLAB_TRACK_OVERRIDES[release.slug];
+      if (!trackPaths) return preferredTrack ? { ...release, audioUrl: supabaseTrackUrl(preferredTrack) } : release;
       const expectedUrl = new URL(releaseAudioSrc(release.slug), "https://local.invalid");
       const expected = (expectedUrl.searchParams.get("path") || decodeURIComponent(expectedUrl.pathname.split("/tracks/").pop() || "")).toLowerCase();
       // The public player catalog is the source of truth for current uploads.
@@ -233,17 +281,16 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
       const expectedKey = keyFor(fileParts(expected).stem);
       const catalogKey = catalogPath ? keyFor(fileParts(catalogPath).stem) : "";
       const titleKey = keyFor(release.title);
-      const actualPath = trackPaths.find((path) => catalogPath && path.toLowerCase() === catalogPath)
+      const actualPath = trackPaths.find((path) => path === preferredTrack)
+        ?? trackPaths.find((path) => catalogPath && path.toLowerCase() === catalogPath)
         ?? trackPaths.find((path) => path.toLowerCase() === expected)
         ?? trackPaths.find((path) => catalogKey && keyFor(fileParts(path.split("/").pop() || path).stem) === catalogKey)
         ?? trackPaths.find((path) => keyFor(fileParts(path.split("/").pop() || path).stem) === expectedKey)
         ?? trackPaths.find((path) => keyFor(fileParts(path.split("/").pop() || path).stem) === titleKey);
-      let audioUrl: string | undefined;
-      if (actualPath) audioUrl = `/api/audio?path=${encodeURIComponent(actualPath)}`;
       return {
         ...release,
         audioAvailable: !!actualPath,
-        ...(audioUrl ? { audioUrl } : {}),
+        ...(actualPath ? { audioUrl: supabaseTrackUrl(actualPath) } : {}),
       };
     };
 
@@ -257,12 +304,9 @@ async function fetchArtistSongs(onlySongIds?: string[]): Promise<{ released: Art
   }
 }
 
-export default async function CollabPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const inviteSession = await getCollabInviteSession();
-  const params = await searchParams;
-  const next = typeof params.next === "string" && params.next.startsWith("/collab/workspace") && !params.next.startsWith("//") ? params.next : "/collab";
-  if (!inviteSession) return <CollabAccessGate returnTo={next} />;
-  if (next !== "/collab") redirect(next);
+export default async function CollabGalleryServer() {
+  const inviteSession = await getGallerySession();
+  if (!inviteSession) return null;
   const auth = await getApiUser();
   const showSwitchArtist = auth?.user.email?.trim().toLowerCase() === "contact@alien.world";
   let musicVideos: Array<{ id: string; song_id: string; public_concept: string; public_status: string; songs?: { title: string; slug: string } }> = [];
@@ -296,5 +340,5 @@ export default async function CollabPage({ searchParams }: { searchParams: Promi
   // have not been normalized (for example, a released song marked "Mastered").
   const released = catalogWithAcousticSources.filter(song => song.isReleased === true || song.audioStatus === "Released" || song.audioStatus === "Final");
   const unreleased = catalogWithAcousticSources.filter(song => song.isReleased !== true && song.audioStatus !== "Released" && song.audioStatus !== "Final");
-  return <CollabGallery artistReleases={released} unreleasedSongs={unreleased} invitedSongSlug={inviteSession.scope === "song" ? invitedSong?.slug || null : null} defaultView={inviteSession.scope === "video" ? "video" : "collabs"} invitedDisplayName={inviteSession.display_name} invitedArtistName={inviteSession.artist_name || ""} invitedEmail={inviteSession.email || ""} musicVideos={musicVideos} canViewFeatures showSwitchArtist={showSwitchArtist} />;
+  return <CollabGallery artistReleases={released} unreleasedSongs={unreleased} invitedSongSlug={inviteSession.scope === "song" ? invitedSong?.slug || null : null} defaultView={inviteSession.scope === "video" ? "video" : "collabs"} invitedDisplayName={inviteSession.display_name} invitedArtistName={inviteSession.artist_name || ""} invitedEmail={inviteSession.email || ""} musicVideos={musicVideos} showSwitchArtist={showSwitchArtist} songRoutesEnabled={inviteSession.scope !== "video"} />;
 }

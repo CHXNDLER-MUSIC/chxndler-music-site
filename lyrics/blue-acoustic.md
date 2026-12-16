@@ -1,53 +1,57 @@
-Oh, woah
-Oh, woah
-Oh, woah
+I miss being blue
+I miss being blue
+I miss being blue
+I miss being blue with you
 
-You know you love me (Yo), 
-I know you care (Uh-huh)
-Just shout whenever (Yo), 
-and I'll be there (Uh-huh)
-You are my love (Yo), 
-you are my heart (Uh-huh)
-And we will never, ever, 
-ever be apart (Yo, uh-huh)
-Are we an item? (Yo) Girl, 
-quit playin' (Uh-huh)
-"We're just friends" (Yo), 
-what are you sayin'? (Uh-huh)
-Said, "There's another" (Yo), 
-and looked right in my eyes (Uh-huh)
-My first love broke my heart for the first time (Yo), 
-and I was like (Uh-huh)
+You cried, through the whole movie 
+I tried, just to make you see
+Sadness doesn’t last forever
+Especially when you find whoever 
+Lights up your world
+You said, that you lacked passion
+I bet, you never thought that
+You were the match, to ignite the ash in my heart
 
-Baby, baby, baby, oh
-Like baby, baby, baby, no
-Like baby, baby, baby, oh
-I thought you'd always be mine, mine
-Baby, baby, baby, oh
-Like baby, baby, baby, no
-Like baby, baby, baby, oh
-I thought you'd always be mine, mine
+I miss being blue
+I miss being blue
+I miss being blue
+I miss being blue with you
 
-Oh, for you, 
-I would've done whatever (Uh-huh)
-And I just can't believe we ain't together (Yo, uh-huh)
-And I wanna play it cool (Yo), 
-but I'm losin' you (Uh-huh)
-I'll buy you anything (Yo), 
-I'll buy you any ring (Uh-huh)
-And I'm in pieces (Yo), 
-baby, fix me (Uh-huh)
-And just shake me 'til you wake me from this bad dream (Yo, uh-huh)
-I'm goin' down (Yo), 
-down, down, down (Uh-huh)
-And I just can't believe my first love won't be around, 
-and I'm like
+You read the ending before it began
+But you skipped the parts where we made a plan
+To paint the walls blue and fill them with memories 
+Of a love that doesn’t need an end
 
-Baby, baby, baby, oh
-Like baby, baby, baby, no
-Like baby, baby, baby, oh
-I thought you'd always be mine, mine
-Baby, baby, baby, oh
-Like baby, baby, baby, no
-Like baby, baby, baby, oh
-I thought you'd always be mine, mine
+I miss being blue
+I miss being blue
+I miss being blue
+I miss being blue with you
+
+I hope you know that you’re wrong
+I’ve known all along 
+You’d make a great mom
+You’d make a great mom
+I hope you know that you’re wrong
+I’ve known all along 
+You’d make a great mom
+You’d make a great mom
+
+But you found, yourself a boyfriend
+So now, I can’t see you again
+I let you color me blue 
+And if you only knew
+How I felt about you when
+You made me coffee when my hands were cold
+When we came inside from playing in the snow
+I hope he listens when you speak
+and cares about the little things
+Like you do
+
+I miss being blue
+I miss being blue
+I miss being blue
+I miss being blue with you
+I miss being blue
+I miss being blue
+I miss being blue
+I miss being blue with you

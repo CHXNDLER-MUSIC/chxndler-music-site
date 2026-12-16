@@ -18,14 +18,6 @@ export function encodeSupabasePath(path: string): string {
   return path.split("/").map(s => encodeURIComponent(s).replace(/'/g, "%27")).join("/");
 }
 
-/**
- * Build a public Supabase Storage URL for a card image.
- *
- * @param cardKey — card name such as "ALONE", "Alone", "alone", "BACK", etc.
- *   If cardKey is already a full URL (starts with "http"), it is returned as-is.
- *   The key is trimmed, uppercased, and percent-encoded so spaces,
- *   parentheses, and other special characters resolve correctly.
- */
 const FILENAME_OVERRIDES: Record<string, string> = {
   "HOUSE PARTY (ACOUSTIC)": "HOUSE PARTY (Acoustic)",
   "WE'RE JUST FRIENDS (MICKEY JAS REMIX)": "WE'RE JUST FRIENDS (mickey jas REMIX)",
@@ -40,12 +32,16 @@ const FILENAME_OVERRIDES: Record<string, string> = {
   "AM I PRETTY WHEN I CRY (ACOUSTIC)?": "AM I PRETTY WHEN I CRY (ACOUSTIC)",
 };
 
-export function getCardImageUrl(cardKey: string): string {
-  if (!cardKey) return `${SUPABASE_CARDS_BASE_URL}/${encodeSupabasePath("CHXNDLER")}.webp`;
-  if (cardKey.startsWith("http")) return cardKey;
-  const normalized = String(cardKey).trim()
+export function getCardImageFilename(cardKey: string): string {
+  const normalized = cardKey.trim()
     .replace(/[‘’ʼ`]/g, "'")
     .normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
   const filename = FILENAME_OVERRIDES[normalized] ?? normalized;
-  return `${SUPABASE_CARDS_BASE_URL}/${encodeSupabasePath(filename)}.webp`;
+  return `${filename}.webp`;
+}
+
+/** Build a public Storage URL for a card name, or return a supplied URL. */
+export function getCardImageUrl(cardKey: string): string {
+  if (cardKey?.startsWith("http")) return cardKey;
+  return `${SUPABASE_CARDS_BASE_URL}/${encodeSupabasePath(getCardImageFilename(cardKey || "CHXNDLER"))}`;
 }

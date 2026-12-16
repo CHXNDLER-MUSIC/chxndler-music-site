@@ -63,7 +63,7 @@ export default function ArtistReleaseDetail({
   audioSrcOverride,
   acousticAudioSrc = null,
   acousticCoverSrc = null,
-  acousticCardArt: acousticCardArtOverride = null,
+  acousticCardArt: acousticCardArtOverride,
   acousticSpotifyUrl = null,
   acousticAppleMusicUrl = null,
   remixAudioVariants = [],
@@ -171,7 +171,9 @@ export default function ArtistReleaseDetail({
   const acousticSrc = isAcoustic ? acousticAudioSrc : null;
   const audioSrc = activeRemix?.audioSrc || acousticSrc || (isInstrumental && instrumentalSrcOverride ? instrumentalSrcOverride : mainAudioSrc);
   const displayCover = activeRemix?.coverArt || (isAcoustic && acousticCoverSrc ? acousticCoverSrc : release.coverArt);
-  const acousticCardArt = acousticCardArtOverride || (acousticAudioSrc ? getCardImageUrl(`${release.title} (ACOUSTIC)`) : null);
+  const acousticCardArt = acousticCardArtOverride !== undefined
+    ? acousticCardArtOverride
+    : acousticAudioSrc ? getCardImageUrl(`${release.title} (ACOUSTIC)`) : null;
   const collectibleCardArt = activeRemix?.cardArt || (isAcoustic && acousticCardArt ? acousticCardArt : release.cardArt);
   const activeRemixCardIndex = activeRemix ? remixCardVariants.findIndex(variant => variant.label === activeRemix.label) : -1;
   const displayTitle = activeRemix?.title || (isAcoustic ? `${release.title} (ACOUSTIC)` : release.title);

@@ -37,12 +37,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "This unreleased track requires an active collaboration invitation." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const storage = db.storage.from("tracks");
-  let actualPath = path;
-  // Supabase Storage's SDK expects a raw object key and URL-encodes it
-  // internally. Pre-encoding here breaks signed URLs for names with spaces,
-  // parentheses, or other punctuation (including acoustic release uploads).
-  let { data, error: signedError } = await storage.createSignedUrl(actualPath, 60 * 60);
-  if (signedError || !data?.signedUrl) {
+  const signTrack = async (objectPath: string): Promise<string | null> => {
+    if (!/[?#]/.test(objectPath)) {
+      const { data } = await storage.createSignedUrl(objectPath, 60 * 60);
+      return data?.signedUrl ?? null;
+    }
+    // The batch endpoint accepts raw keys in JSON, so URL delimiters in a
+    // filename reach Storage intact. Escape them in the returned URL path.
+    const { data } = await storage.createSignedUrls([objectPath], 60 * 60);
+    const signedUrl = data?.[0]?.signedUrl;
+    const tokenStart = signedUrl?.lastIndexOf("?token=") ?? -1;
+    if (!signedUrl || tokenStart < 0) return null;
+    return signedUrl.slice(0, tokenStart).replace(/[?#]/g, encodeURIComponent) + signedUrl.slice(tokenStart);
+  };
+  let signedUrl = await signTrack(path);
+  if (!signedUrl) {
     const variantOf = (value: string) => /[\s_-]*\(?acoustic\)?$/i.test(value) ? "acoustic" : /[\s_-]*\(?instrumental\)?$/i.test(value) ? "instrumental" : /[\s_-]*\(?(full|full-version)\)?$/i.test(value) ? "full" : "";
     const requestedVariant = variantOf(stem);
     const expectedKeys = new Set([slugify(song.slug), slugify(song.title)]);
@@ -69,11 +78,8 @@ export async function GET(request: Request) {
       return null;
     };
     const resolved = await walk();
-    if (resolved) {
-      actualPath = resolved;
-      ({ data, error: signedError } = await storage.createSignedUrl(actualPath, 60 * 60));
-    }
+    if (resolved) signedUrl = await signTrack(resolved);
   }
-  if (signedError || !data?.signedUrl) return NextResponse.json({ error: "Audio file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
-  return NextResponse.redirect(data.signedUrl, { status: 307, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+  if (!signedUrl) return NextResponse.json({ error: "Audio file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.redirect(signedUrl, { status: 307, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
 }
