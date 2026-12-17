@@ -88,7 +88,7 @@ begin
   on conflict (song_id, title) where song_id is not null do update set parent_task_id = excluded.parent_task_id, task_category = excluded.task_category;
 
   insert into public.admin_tasks (business_area, song_id, title, description, task_category, parent_task_id, workflow_order)
-  values ('unreleased_song', new.id, 'Create square cover art', 'Prepare the square release artwork.', 'admin', parent_id, 6)
+  values ('unreleased_song', new.id, 'Make square cover art', 'Prepare the square release artwork.', 'admin', parent_id, 6)
   on conflict (song_id, title) where song_id is not null do update set parent_task_id = excluded.parent_task_id;
 
   update public.admin_tasks artwork_task
@@ -188,7 +188,7 @@ as $$
       task_row.song_workflow_key in ('mix', 'mixed') or task_row.title ilike 'Mix %'
     ) then 10
     when task_row.content_item_id is null
-      and task_row.title ~* '^Create (square|vertical|horizontal) cover art( |$)' then 28
+      and task_row.title ~* '^(Create (vertical|horizontal)|Make square) cover art( |$)' then 28
     when task_row.song_workflow_key = 'instrumental' or task_row.title ilike '%instrumental%' then 28
     when task_row.song_workflow_key = 'lyrics' or task_row.title ilike 'write lyrics%' or task_row.title ilike 'finish lyrics%' then 21
     when task_row.song_workflow_key = 'recorded' or task_row.title ilike 'record vocals%' or task_row.title ilike 'record lyrics%' then 14
@@ -305,7 +305,7 @@ grant execute on function public.sync_linked_song_task_dates(uuid) to service_ro
 
 -- Square artwork is the first cover art step for every existing song.
 insert into public.admin_tasks (business_area, song_id, title, description, task_category, parent_task_id, workflow_order, status)
-select parent.business_area, parent.song_id, 'Create square cover art', 'Prepare the square release artwork.', 'admin', parent.id, 6,
+select parent.business_area, parent.song_id, 'Make square cover art', 'Prepare the square release artwork.', 'admin', parent.id, 6,
        case when parent.status = 'done' then 'done' else 'todo' end
 from public.admin_tasks parent
 join public.songs song on song.id = parent.song_id

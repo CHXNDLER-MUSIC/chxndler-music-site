@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { taskSubcategories, type TaskSubcategory } from "@/lib/taskSubcategories";
-import { compareCoverArtSteps, compareSongWorkflowTasks, isChxndlerCardTask, isLinkedSongTask, placeSongArtworkTasks, songTaskParentId, splitProductionTasks, splitSongTaskRows } from "@/lib/songTaskSchedule";
+import { compareCoverArtSteps, compareSongWorkflowTasks, isChxndlerCardTask, isLinkedSongTask, placeSongArtworkTasks, songTaskParentId, splitSongTaskRows, splitSongTaskSections } from "@/lib/songTaskSchedule";
 import { ClipboardList, Music2, PencilLine } from "lucide-react";
 import { taskTypeIcon } from "@/components/admin/TaskTypeIcon";
 
@@ -404,14 +404,16 @@ export default function TasksTab() {
       </article>;
     });
   };
+  const renderSectionBlock = (label: string, color: string, rows: Task[]) => rows.length > 0 && <details open className="group/section rounded-xl border" style={{ borderColor: `${color}40`, backgroundColor: `${color}08` }}>
+    <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider marker:hidden" style={{ color }}><span>{label}<span className="ml-2 font-medium text-white/45">{rows.length}</span></span><span aria-hidden="true" className="text-white/55 transition-transform group-open/section:rotate-180">⌄</span></summary>
+    <div className="space-y-2 border-t p-2" style={{ borderColor: `${color}26` }}>{renderTaskRows(rows)}</div>
+  </details>;
   const renderTaskSections = (rows: Task[]) => {
-    const { production, other } = splitProductionTasks(rows);
+    const { production, musicVideo, other } = splitSongTaskSections(rows);
     return <>
-      {production.length > 0 && <details open className="group/production rounded-xl border border-[#38B6FF]/25 bg-[#38B6FF]/[.03]">
-        <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider text-[#8ed5ff] marker:hidden"><span>Production<span className="ml-2 font-medium text-white/45">{production.length}</span></span><span aria-hidden="true" className="text-white/55 transition-transform group-open/production:rotate-180">⌄</span></summary>
-        <div className="space-y-2 border-t border-[#38B6FF]/15 p-2">{renderTaskRows(production)}</div>
-      </details>}
+      {renderSectionBlock("Production", "#8ED5FF", production)}
       {renderTaskRows(other)}
+      {renderSectionBlock("Music Video", "#FB7185", musicVideo)}
     </>;
   };
   const statusInGroup = (task: Task, rows: Task[]) => {

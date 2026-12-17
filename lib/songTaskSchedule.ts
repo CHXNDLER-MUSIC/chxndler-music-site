@@ -77,7 +77,7 @@ export function songTaskParentId<T extends SchedulableSongTask & { id: string; p
 }
 
 const coverArtSteps = [
-  /^create square cover art\b/i,
+  /^(make|create) square cover art\b/i,
   /^create vertical cover art\b/i,
   /^create spotify canvas\b/i,
   /^animate vertical cover art\b/i,
@@ -117,14 +117,20 @@ function isProductionTask(task: SchedulableSongTask) {
   return task.song_workflow_key ? productionWorkflowKeys.has(task.song_workflow_key) : productionTitle.test(task.title);
 }
 
-/** Separate music production tasks from a song's other work, keeping subtasks with their parent. */
-export function splitProductionTasks<T extends SchedulableSongTask & { id: string; parent_task_id?: string | null }>(tasks: T[]) {
+function isMusicVideoTask(task: SchedulableSongTask) {
+  if (!isCatalogSongTask(task)) return false;
+  return task.song_workflow_key ? task.song_workflow_key === "music_video" : /^((create|edit( full)?) music video|edit video after recording)\b/i.test(task.title);
+}
+
+/** Separate a song's production and music video tasks from its other work, keeping subtasks with their parent. */
+export function splitSongTaskSections<T extends SchedulableSongTask & { id: string; parent_task_id?: string | null }>(tasks: T[]) {
   const byId = new Map(tasks.map(task => [task.id, task]));
-  const inProduction = (task: T) => {
-    const parent = task.parent_task_id ? byId.get(task.parent_task_id) : undefined;
-    return isProductionTask(parent ?? task);
-  };
-  return { production: tasks.filter(inProduction), other: tasks.filter(task => !inProduction(task)) };
+  const sections = { production: [] as T[], musicVideo: [] as T[], other: [] as T[] };
+  for (const task of tasks) {
+    const root = (task.parent_task_id ? byId.get(task.parent_task_id) : undefined) ?? task;
+    sections[isProductionTask(root) ? "production" : isMusicVideoTask(root) ? "musicVideo" : "other"].push(task);
+  }
+  return sections;
 }
 
 export function splitSongTaskRows<T extends SchedulableSongTask & { status: string }>(tasks: T[], statusOf: (task: T) => string = task => task.status) {

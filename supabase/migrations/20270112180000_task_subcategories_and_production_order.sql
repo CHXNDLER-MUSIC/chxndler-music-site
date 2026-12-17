@@ -18,11 +18,11 @@ as $$
     when task_title ~* '^(create sky|animate horizontal cover art for sky)( |$)' then 'sky'
     when task_title ~* '^(make|create|animate) ((square|vertical|horizontal) )?cover art( |$)' then 'cover_art'
     when task_title ~* '^create chxndler card( |$)' then 'card'
-    when task_title ~* '^((create|edit( full)?) music video|edit video after recording)( |$)' then 'music_video'
+    when task_title ~* '^((create|edit( full)?) music video|edit video after recording|make song layback)( |$)' then 'music_video'
     when task_title ~* '^(finish|complete) instrumental( |$)' then 'production'
     when task_title ~* '^(write|finish|complete) lyrics( |$)' then 'production'
     when task_title ~* '^(record (vocals|lyrics)|(finish|complete) vocals)( |$)' then 'production'
-    when task_title ~* '^(((finish|complete) )?mix|make song layback)( |$)' then 'production'
+    when task_title ~* '^((finish|complete) )?mix( |$)' then 'production'
     when task_title ~* '^submit to distrokid( |$)' then 'distribution'
   end;
 $$;
