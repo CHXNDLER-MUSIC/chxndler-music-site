@@ -720,7 +720,7 @@ const HUDPanel = React.memo(function HUDPanel({
       type: 'WATER',
       rarity: 'Common',
       image: getCardImageUrl('OCEAN GIRL'),
-      description: 'A love that moves like the sea — you let go and trust to always come back to you.',
+      description: 'A love that moves like the sea — you let go and trust it to always come back to you.',
       collected: availableSongs.includes('OCEAN GIRL')
     },
     {
@@ -729,7 +729,7 @@ const HUDPanel = React.memo(function HUDPanel({
       type: 'WATER',
       rarity: 'Common',
       image: getCardImageUrl('OCEAN GIRL (ACOUSTIC)'),
-      description: 'A love that moves like the sea — you let go and trust to always come back to you.',
+      description: 'A love that moves like the sea — you let go and trust it to always come back to you.',
       collected: availableSongs.includes('OCEAN GIRL (ACOUSTIC)')
     },
     {
@@ -738,7 +738,7 @@ const HUDPanel = React.memo(function HUDPanel({
       type: 'WATER',
       rarity: 'Common',
       image: getCardImageUrl('OCEAN GIRL (REMIX)'),
-      description: 'A love that moves like the sea — you let go and trust to always come back to you.',
+      description: 'A love that moves like the sea — you let go and trust it to always come back to you.',
       collected: availableSongs.includes('OCEAN GIRL (REMIX)')
     },
 
@@ -812,7 +812,7 @@ const HUDPanel = React.memo(function HUDPanel({
       type: 'LIGHTNING',
       rarity: 'Common',
       image: getCardImageUrl('HOME'),
-      description: 'A journey through the stars to fill the void—only to find home was within all along',
+      description: 'A journey through the stars to fill the void — only to find home was within all along.',
       collected: false
     },
     {
@@ -821,7 +821,7 @@ const HUDPanel = React.memo(function HUDPanel({
       type: 'LIGHTNING',
       rarity: 'Common',
       image: getCardImageUrl('HOME (ACOUSTIC)'),
-      description: 'A journey through the stars to fill the void—only to find home was within all along',
+      description: 'A journey through the stars to fill the void — only to find home was within all along.',
       collected: false
     },
     {

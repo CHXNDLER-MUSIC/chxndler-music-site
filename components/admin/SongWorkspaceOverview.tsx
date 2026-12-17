@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AudioLines, CheckCircle2, Circle, Cloud, CreditCard, FileText, Image, Mic2, Music2, Rocket, Send, SlidersHorizontal, type LucideIcon } from "lucide-react";
-import { songTaskDueDate } from "@/lib/songTaskSchedule";
+import type { TaskSubcategory } from "@/lib/taskSubcategories";
+import { compareSongWorkflowTasks, songTaskDueDate, splitSongTaskRows } from "@/lib/songTaskSchedule";
 
 type Song = { id: string; title: string; release_date: string | null; production_stages: Record<string, boolean> | null; sky_video_url: string | null; youtube_music_video_url: string | null; spotify_url: string | null };
-type Task = { id: string; song_id: string | null; parent_task_id: string | null; title: string; description: string; status: string; priority: string; due_at: string | null; due_at_is_manual?: boolean; task_category?: string; song_workflow_key?: string | null; content?: { id: string; song_id: string; title: string } | null };
+type Task = { id: string; content_item_id?: string | null; song_id: string | null; parent_task_id: string | null; title: string; description: string; status: string; priority: string; due_at: string | null; due_at_is_manual?: boolean; task_category?: string; task_subcategory?: TaskSubcategory | null; workflow_order?: number | null; song_workflow_key?: string | null; content?: { id: string; song_id: string; title: string } | null };
 type OtherReleaseStatus = { contentReleased: boolean; playlistPitched: boolean; syncPlacement: boolean };
 export type MilestoneSong = Partial<Pick<Song, "production_stages" | "sky_video_url" | "youtube_music_video_url">>;
 type Milestone = { key: string; label: string; Icon: LucideIcon; color?: string; patterns: RegExp[]; preferred: RegExp; fallback?: (song: MilestoneSong) => boolean; openTab?: "Content" | "Music Video" };
@@ -20,8 +21,8 @@ export const productionMilestones: Milestone[] = [
 ];
 export const releaseAssetMilestones: Milestone[] = [
   { key: "cover", label: "Cover Art", Icon: Image, color: "#F472B6", patterns: [/^(create|make) cover art(?:\s|$)/i], preferred: /^make cover art/i, fallback: song => song.production_stages?.cover_art === true, openTab: "Content" },
-  { key: "canvas", label: "Canvas", Icon: Music2, color: "#FB923C", patterns: [/^animate vertical cover art/i, /spotify canvas/i], preferred: /^animate vertical cover art/i, fallback: song => song.production_stages?.spotify_canvas === true, openTab: "Content" },
-  { key: "sky", label: "Sky", Icon: Cloud, color: "#22D3EE", patterns: [/^animate horizontal cover art.*sky/i, /create sky video/i], preferred: /^animate horizontal cover art/i, fallback: song => song.production_stages?.sky === true || Boolean(song.sky_video_url), openTab: "Content" },
+  { key: "canvas", label: "Canvas", Icon: Music2, color: "#FB923C", patterns: [/^animate vertical cover art/i, /spotify canvas/i], preferred: /^create spotify canvas/i, fallback: song => song.production_stages?.spotify_canvas === true, openTab: "Content" },
+  { key: "sky", label: "Sky", Icon: Cloud, color: "#22D3EE", patterns: [/^animate horizontal cover art.*sky/i, /^create sky\b/i], preferred: /^create sky\b/i, fallback: song => song.production_stages?.sky === true || Boolean(song.sky_video_url), openTab: "Content" },
   { key: "card", label: "Card", Icon: CreditCard, color: "#A78BFA", patterns: [/^create chxndler card(?:\s|$)/i], preferred: /^create chxndler card/i, fallback: song => song.production_stages?.chxndler_card === true, openTab: "Content" },
   { key: "video", label: "Music Video", Icon: Rocket, color: "#FACC15", patterns: [/^edit full music video(?:\s|$)/i, /^create music video(?:\s|$)/i], preferred: /^edit full music video/i, fallback: song => song.production_stages?.music_video_released === true || song.production_stages?.music_video === true || Boolean(song.youtube_music_video_url), openTab: "Music Video" },
   { key: "distribution", label: "Distribution", Icon: Send, color: "#34D399", patterns: [/^submit to distrokid(?:\s|$)/i], preferred: /^submit to distrokid/i, fallback: song => song.production_stages?.distribution === true || song.production_stages?.distrokid === true, openTab: "Content" },
@@ -108,16 +109,17 @@ export default function SongWorkspaceOverview({ song, otherReleaseStatus, onTogg
   const visibleTasks = useMemo(() => [...songTasks].sort((a, b) => {
     const aDone = a.status === "done", bDone = b.status === "done";
     if (aDone !== bDone) return Number(aDone) - Number(bDone);
+    const workflowOrder = compareSongWorkflowTasks(a, b);
+    if (workflowOrder) return workflowOrder;
     const dateOrder = (songTaskDueDate(a, currentSong.release_date) || "9999-12-31").localeCompare(songTaskDueDate(b, currentSong.release_date) || "9999-12-31");
     if (dateOrder) return dateOrder;
     const aKey = [...productionMilestones, ...releaseAssetMilestones].find(item => matchTask(a, item))?.key;
     const bKey = [...productionMilestones, ...releaseAssetMilestones].find(item => matchTask(b, item))?.key;
     return (rank[aKey || ""] ?? 99) - (rank[bKey || ""] ?? 99) || a.title.localeCompare(b.title);
-  }), [songTasks]);
+  }), [songTasks, currentSong.release_date]);
   const openCount = songTasks.filter(task => task.status !== "done").length;
-  const openTasks = visibleTasks.filter(task => task.status !== "done");
+  const { open: openTasks, completed: completedTasks } = splitSongTaskRows(visibleTasks);
   const shownOpenTasks = showAllTasks ? openTasks : openTasks.slice(0, 5);
-  const completedTasks = visibleTasks.filter(task => task.status === "done");
   const autoScheduledCount = songTasks.filter(task => songTaskDueDate(task, currentSong.release_date) && !task.due_at_is_manual).length;
   const prodTasks = songTasks.filter(task => productionMilestones.some(item => matchTask(task, item)));
   const assetTasks = songTasks.filter(task => releaseAssetMilestones.some(item => matchTask(task, item)));

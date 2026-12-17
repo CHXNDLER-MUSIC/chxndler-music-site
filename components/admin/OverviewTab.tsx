@@ -13,6 +13,7 @@ import PracticeTab, { PRACTICE_STORAGE_KEY } from "@/components/admin/PracticeTa
 import { findSongMilestoneTask, isMilestoneComplete, productionMilestones, releaseAssetMilestones, type SongWorkspaceMilestone } from "@/components/admin/SongWorkspaceOverview";
 import { sfx } from "@/lib/sfx";
 import { getNYDateString } from "@/lib/time";
+import { isLinkedSongTask } from "@/lib/songTaskSchedule";
 
 type Song = {
   id: string; title: string; slug: string; is_released: boolean; release_date?: string | null; workflow_stage?: string | null;
@@ -22,7 +23,7 @@ type Song = {
   postRelease?: { playlistPitched: boolean; syncPlacement: boolean; spotifyCanvas: boolean; sky: boolean; chxndlerCard: boolean; musicVideo: boolean; contentReleased: boolean };
   linkedTask?: Task | null;
 };
-type Task = { id: string; title: string; status: string; priority: string; due_at: string | null; task_category?: "music" | "editing" | "admin"; business_area?: string; song_id?: string | null; song_workflow_key?: string | null; song?: { id: string; title: string } | null; content?: { id: string; song_id: string } | null };
+type Task = { id: string; content_item_id?: string | null; title: string; status: string; priority: string; due_at: string | null; task_category?: "music" | "editing" | "admin"; business_area?: string; song_id?: string | null; song_workflow_key?: string | null; song?: { id: string; title: string } | null; content?: { id: string; song_id: string } | null };
 type OutreachRecord = { id: string; status?: string | null };
 type SyncRecord = { id: string; status?: string | null };
 type CollaborationRequest = { id: string; song_id?: string | null; artist_name: string; contribution_type: string; status: string; submitted_at: string; songs?: { title?: string } | null };
@@ -170,6 +171,7 @@ export default function OverviewTab() {
   const [practiceHistoryPeriod, setPracticeHistoryPeriod] = useState<"week" | "month">("week");
   const [focusCollapsed, setFocusCollapsed] = useState(false);
   const [taskListCollapsed, setTaskListCollapsed] = useState(false);
+  const [taskWeekExpanded, setTaskWeekExpanded] = useState(false);
   const [pendingTaskScrollId, setPendingTaskScrollId] = useState<string | null>(null);
   const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(null);
   const [recentlyCompletedTaskIds, setRecentlyCompletedTaskIds] = useState<Set<string>>(() => new Set());
@@ -330,9 +332,12 @@ export default function OverviewTab() {
   const focusSongTasks = featuredSong ? tasks.filter(task => taskBelongsToSong(task, featuredSong.id)) : [];
   const openFocusTaskCount = focusSongTasks.filter(task => task.status !== "done" && !generatedProfileTask(task.title)).length;
   const belongsInFocus = (task: Task) => featuredSong ? taskBelongsToSong(task, featuredSong.id) : !task.song_id;
-  const focusTasks = tasks
-    .filter(task => !generatedProfileTask(task.title) && belongsInFocus(task) && (task.status !== "done" || recentlyCompletedTaskIds.has(task.id)))
-    .sort(taskOrder());
+  const weekEnd = (() => { const date = parseLocalDate(today); date.setDate(date.getDate() + 7); return dateValue(date); })();
+  const visibleTask = (task: Task) => !generatedProfileTask(task.title) && (task.status !== "done" || recentlyCompletedTaskIds.has(task.id));
+  const dueBy = (task: Task, limit: string) => !!task.due_at && task.due_at.slice(0, 10) <= limit;
+  const todayTasks = tasks.filter(task => visibleTask(task) && dueBy(task, today)).sort(taskOrder());
+  const upcomingWeekTasks = tasks.filter(task => visibleTask(task) && dueBy(task, weekEnd) && !dueBy(task, today)).sort(taskOrder());
+  const focusTasks = taskWeekExpanded ? [...todayTasks, ...upcomingWeekTasks] : todayTasks;
   const nextFocusTask = actionableTasks.find(belongsInFocus) || null;
 
   useEffect(() => {
@@ -407,7 +412,11 @@ export default function OverviewTab() {
     const response = await fetch("/api/admin/tasks", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: task.id, due_at: dueAt || null }) });
     const data = await response.json(); setTaskSaving(null);
     if (!response.ok) { setTaskError(data.error || "Unable to update this task date."); return; }
-    setTasks(rows => rows.map(row => row.id === task.id ? { ...row, due_at: dueAt || null } : row));
+    const linkedDueDates: Record<string, string | null> = data.linkedDueDates || {};
+    setTasks(rows => rows.map(row => {
+      if (row.id in linkedDueDates) return { ...row, due_at: linkedDueDates[row.id] };
+      return row.id === task.id ? { ...row, due_at: dueAt || null } : row;
+    }));
     window.dispatchEvent(new CustomEvent("admin-task-updated", { detail: { id: task.id, due_at: dueAt || null } }));
   }
 
@@ -519,7 +528,7 @@ export default function OverviewTab() {
               <span className="mt-1 text-xs font-bold uppercase tracking-[.12em] text-[#38B6FF]">Open tasks</span>
             </div>
           </div>
-          {nextFocusTask && <div className="mt-4 rounded-xl border border-[#38B6FF]/35 bg-[#38B6FF]/[.07] px-3.5 py-3 shadow-[0_0_18px_rgba(56,182,255,.1)]"><p className="text-[.62rem] font-bold uppercase tracking-[.16em] text-[#38B6FF]">Next task</p><div className="mt-2 flex min-w-0 items-center gap-2.5"><TaskCategoryIcon category={nextFocusTask.task_category} title={nextFocusTask.title}/><button type="button" onClick={() => { playSectionClick(); setPendingTaskScrollId(nextFocusTask.id); setTaskListCollapsed(false); }} style={{ color: taskTitleColor(nextFocusTask.task_category, nextFocusTask.title) }} className="min-w-0 whitespace-normal break-words text-left text-sm font-semibold transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38B6FF]">{displayTaskTitle(nextFocusTask.title)}</button></div></div>}
+          {nextFocusTask && <div className="mt-4 rounded-xl border border-[#38B6FF]/35 bg-[#38B6FF]/[.07] px-3.5 py-3 shadow-[0_0_18px_rgba(56,182,255,.1)]"><p className="text-[.62rem] font-bold uppercase tracking-[.16em] text-[#38B6FF]">Next task</p><div className="mt-2 flex min-w-0 items-center gap-2.5"><TaskCategoryIcon category={nextFocusTask.task_category} title={nextFocusTask.title}/><button type="button" onClick={() => { playSectionClick(); setPendingTaskScrollId(nextFocusTask.id); setTaskListCollapsed(false); if (!todayTasks.some(task => task.id === nextFocusTask.id)) setTaskWeekExpanded(true); }} style={{ color: taskTitleColor(nextFocusTask.task_category, nextFocusTask.title) }} className="min-w-0 whitespace-normal break-words text-left text-sm font-semibold transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38B6FF]">{displayTaskTitle(nextFocusTask.title)}</button></div></div>}
         </div>
         {milestoneCount !== null && <div className="col-span-full grid w-full gap-2.5"><MilestoneRibbon title="Music Production" items={productionMilestones} song={featuredSong} tasks={focusSongTasks} busyTask={taskSaving} onToggle={task => void updateTaskStatus(task, task.status === "done" ? "todo" : "done")}/><MilestoneRibbon title="Release Assets" items={releaseAssetMilestones} song={featuredSong} tasks={focusSongTasks} busyTask={taskSaving} onToggle={task => void updateTaskStatus(task, task.status === "done" ? "todo" : "done")}/></div>}
       </div> : <div className="relative flex flex-col items-center px-5 py-9 text-center sm:py-11"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#FD52AF]/20 bg-[#FD52AF]/[.06] text-xl text-[#FD52AF]" aria-hidden="true">♪</div><h3 className="mt-3 text-lg font-bold text-white">Choose your focus song</h3><p className="mt-1 max-w-sm text-sm leading-5 text-white/45">Your selected song will stay here between visits. Nothing is picked for you.</p><label className="mt-4"><span className="sr-only">Choose a song to feature</span><select value="" disabled={savingSong || !songs.length} onChange={event => { if (event.target.value) void chooseSong(event.target.value); }} className="min-w-48 rounded-xl border border-white/[.12] bg-[#17171c] px-4 py-3 text-sm font-semibold text-white outline-none focus:border-[#FD52AF]/50"><option value="" disabled>{songs.length ? "Choose a song…" : "No songs available"}</option>{songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label></div>}
@@ -544,20 +553,21 @@ export default function OverviewTab() {
           <a href={`/admin?view=outreach&section=collabs&request=${encodeURIComponent(request.id)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openCollaborationRequest(request.id); }} className="order-4 hidden min-w-0 whitespace-normal break-words text-sm font-semibold sm:block" style={{ color: request.songs?.title ? songColor(request.songs.title) : "rgba(255,255,255,.45)" }} title={request.songs?.title || "No song selected"}>{request.songs?.title || "—"}</a>
           <button type="button" disabled={taskSaving === `collab-${request.id}`} onClick={() => void reviewCollaborationRequest(request)} aria-label={`Mark collaboration request from ${request.artist_name} as reviewing`} title="Mark as reviewing" className="order-3 grid h-6 w-6 shrink-0 place-self-end place-items-center rounded-full border border-white/20 text-sm text-transparent transition hover:border-[#FD52AF] hover:bg-[#FD52AF]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:opacity-50 sm:order-5 sm:place-self-center sm:justify-self-end"><span aria-hidden="true">✓</span></button>
         </li>; })}
-        {focusTasks.slice(0, 5).map(task => {
-        const isOverdue = !!task.due_at && task.due_at < today;
+        {focusTasks.map(task => {
+        const isOverdue = !!task.due_at && task.due_at.slice(0, 10) < today;
         const taskHref = task.content ? `/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}` : `/admin?view=tasks&task=${task.id}`;
         const isCompleted = task.status === "done";
         return <li key={task.id} id={`focus-task-${task.id}`} className={`-mx-4 grid grid-cols-[minmax(0,1fr)_6rem_2rem] items-center gap-3 px-4 py-4 first:pt-1 last:pb-1 transition-all duration-500 sm:-mx-5 sm:grid-cols-[minmax(0,3.2fr)_8rem_minmax(7rem,.55fr)_2rem] sm:px-5 ${isCompleted ? "bg-emerald-500/20 shadow-[inset_0_0_0_1px_rgba(110,231,183,.72),0_0_24px_rgba(52,211,153,.38),inset_0_0_22px_rgba(52,211,153,.14)]" : isOverdue ? "bg-red-500/25 shadow-[inset_0_0_0_1px_rgba(248,113,113,.75),0_0_24px_rgba(248,113,113,.48),inset_0_0_22px_rgba(248,113,113,.16)]" : highlightedTaskId === task.id ? "bg-[#38B6FF]/[.12] ring-1 ring-inset ring-[#38B6FF]/45" : ""}`}>
           <div className="order-1 flex min-w-0 items-center gap-2"><span className="relative -left-1"><TaskCategoryIcon category={task.task_category} title={task.title}/></span><div className="min-w-0 flex-1"><Link href={taskHref} style={{ color: taskTitleColor(task.task_category, task.title) }} className="block whitespace-normal break-words text-lg font-semibold transition hover:brightness-125">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-sm font-semibold text-amber-100">High priority</span>}</div></div></div>
           <div className="relative order-2 min-w-0 px-1 py-1 text-center sm:order-3">
             <span className={`text-base tabular-nums ${isOverdue ? "font-bold text-red-400" : "text-white/60"}`}>{displayDate(task.due_at)}</span>
-            <input type="date" aria-label={`Set date for ${task.title}`} value={task.due_at || ""} disabled={taskSaving === task.id} onChange={event => void updateTaskDate(task, event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" />
+            <input type="date" aria-label={`Set date for ${task.title}`} value={task.due_at || ""} disabled={taskSaving === task.id || isLinkedSongTask(task)} onChange={event => void updateTaskDate(task, event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" />
           </div>
-          <span className="order-4 hidden min-w-0 whitespace-normal break-words text-base font-semibold sm:block" style={{ color: songColor(task.song?.title || featuredSong?.title || "") }} title={task.song?.title || featuredSong?.title || "No song"}>{task.song?.title || featuredSong?.title || "—"}</span>
+          <span className="order-4 hidden min-w-0 whitespace-normal break-words text-base font-semibold sm:block" style={{ color: songColor(task.song?.title || "") }} title={task.song?.title || "No song"}>{task.song?.title || "—"}</span>
           <button type="button" disabled={taskSaving === task.id || isCompleted} onClick={() => void completeTask(task)} aria-label={isCompleted ? `${task.title} completed` : `Mark ${task.title} complete`} className={`order-3 grid h-6 w-6 shrink-0 place-self-end place-items-center rounded-full border text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:opacity-70 sm:order-5 sm:place-self-center sm:justify-self-end ${isCompleted || taskSaving === task.id ? "border-emerald-300 bg-emerald-400/20 text-emerald-200" : "border-white/20 text-transparent hover:border-[#FD52AF] hover:bg-[#FD52AF]/10"}`}><span aria-hidden="true">✓</span></button>
         </li>;
-      })}</ul></> : <div className="rounded-xl border border-dashed border-white/[.09] px-4 py-5 text-center"><p className="text-sm font-semibold text-white/65">You’re clear for now.</p><p className="mt-1 text-xs text-white/35">When something needs follow-up, it’ll appear here.</p></div>}
+      })}</ul></> : <div className="rounded-xl border border-dashed border-white/[.09] px-4 py-5 text-center"><p className="text-sm font-semibold text-white/65">{taskWeekExpanded ? "Nothing due this week." : "Nothing due today."}</p><p className="mt-1 text-xs text-white/35">{taskWeekExpanded ? "Tasks due in the next 7 days will appear here." : "Tap the arrow below to see the rest of the week."}</p></div>}
+      {!loading && <button type="button" aria-expanded={taskWeekExpanded} aria-label={taskWeekExpanded ? "Show only tasks due today" : `Show tasks due in the next 7 days${upcomingWeekTasks.length ? ` (${upcomingWeekTasks.length} more)` : ""}`} onClick={() => { playSectionClick(); setTaskWeekExpanded(value => !value); }} className="mx-auto mt-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-[.14em] text-[#38B6FF]/80 transition hover:bg-[#38B6FF]/10 hover:text-[#38B6FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38B6FF]"><span>{taskWeekExpanded ? "Today only" : `Next 7 days${upcomingWeekTasks.length ? ` · ${upcomingWeekTasks.length}` : ""}`}</span><ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${taskWeekExpanded ? "rotate-180" : ""}`}/></button>}
       </div>}
     </section>
     {taskModalOpen && <div className="fixed inset-0 z-[120] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !taskModalSaving) setTaskModalOpen(false); }}>

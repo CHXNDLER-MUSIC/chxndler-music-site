@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Copy, Sparkles } from "lucide-react";
 import { songs as songCatalog } from "@/lib/songs-consolidated";
 import { SONG_ELEMENT_MAPPING } from "@/data/songElements";
-import { liveIntroLibrary } from "@/data/liveIntroLibrary";
+import { songCardText } from "@/lib/songCards";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 
 type PromptEntry = { id: string; category: string; label: string; text: string };
@@ -19,6 +19,7 @@ const firstCardValue = (card: Record<string, unknown> | undefined, keys: string[
   }
   return "";
 };
+const cardPowerText = (name = "", description = "") => [name, description].filter(Boolean).join(": ");
 
 const prompts: PromptEntry[] = [
   {
@@ -175,10 +176,10 @@ export default function CreativePromptLibrary({ categoriesFilter, title = "Promp
           const mappedElement = song ? SONG_ELEMENT_MAPPING[song.slug] : undefined;
           const fallbackElement = song?.element?.toLowerCase();
           setCardElement(cardElements.includes(dbElement as (typeof cardElements)[number]) ? dbElement : mappedElement || (fallbackElement && cardElements.includes(fallbackElement as (typeof cardElements)[number]) ? fallbackElement : ""));
-          const intro = song ? liveIntroLibrary.find(item => songMatchKey(item.title) === songMatchKey(song.title)) : undefined;
-          setCardOneLiner(firstCardValue(matched, ["one_liner", "oneLiner", "card_one_liner", "flavor_text", "bottom_text", "card_description"]) || intro?.oneLiner || song?.subtitle || "");
-          setPowerOne(firstCardValue(matched, ["power_1", "power1", "power_one", "powerOne", "power_1_name", "power1_name", "attack_1", "attack1"]));
-          setPowerTwo(firstCardValue(matched, ["power_2", "power2", "power_two", "powerTwo", "power_2_name", "power2_name", "attack_2", "attack2"]));
+          const approved = song ? songCardText(song.title) : null;
+          setCardOneLiner(firstCardValue(matched, ["one_liner", "oneLiner", "card_one_liner", "flavor_text", "bottom_text", "card_description", "description"]) || approved?.oneLiner || song?.subtitle || "");
+          setPowerOne(cardPowerText(firstCardValue(matched, ["power_1_name"]), firstCardValue(matched, ["power_1_description"])) || cardPowerText(approved?.powers[0].name, approved?.powers[0].description));
+          setPowerTwo(cardPowerText(firstCardValue(matched, ["power_2_name"]), firstCardValue(matched, ["power_2_description"])) || cardPowerText(approved?.powers[1].name, approved?.powers[1].description));
           setCardCopied(false);
         }} className="mt-1 w-full rounded-lg border border-white/10 bg-[#0b0b0e] px-3 py-2.5 text-sm text-white"><option value="">Choose a song…</option>{songCatalog.map(song => <option key={song.slug} value={song.slug}>{song.title}</option>)}</select></label>
         {cardSong && <>

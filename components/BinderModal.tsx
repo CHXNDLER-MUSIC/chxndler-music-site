@@ -14,7 +14,7 @@ import TiltSpinCard from "@/components/TiltSpinCard";
 import TradingCardFace from "@/components/TradingCardFace";
 import { useUserCards } from "@/hooks/useUserCards";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
-import { canonicalSongMeaning } from "@/lib/songMeanings";
+import { songCardText } from "@/lib/songCards";
 import { useBinderSlots, BinderSlot, TOTAL_SLOTS } from "@/hooks/useBinderSlots";
 import { isValidUuid, fetchStarterCardId } from "@/lib/cardUtils";
 import { CARD_THUMB_IMG_STYLE } from "@/lib/cardStyle";
@@ -491,59 +491,15 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
   };
 
   const getCardOneLiner = (songName: string) => {
+    // Non-song cards only; songs come from lib/songCards.ts.
     const oneLiners: { [key: string]: string } = {
       'CHXNDLER': 'The artist behind every heartbeat, every moment, every song.',
-      'MR. BRIGHTSIDE': 'When love turns to doubt and every glance feels like betrayal.',
-      'CHEERLEADER (ACOUSTIC)': 'Wanting the person you love most to be cheering in the crowd.',
-      'I MIGHT FALL IN LOVE WITH YOU (ACOUSTIC)': 'Falling into warm sweaters, slow mornings, and a love that feels like home.',
-      'MAKE BELIEVE': 'Make believe',
-      'LITTLE BLACK HEART (ACOUSTIC)': 'Are you afraid to live or afraid to die?',
-      'LITTLE BLACK HEART': 'Are you afraid to live or afraid to die?',
-      'ALONE': 'Lost in a sea of strangers under the city\'s glittering glow.',
-      'ALONE (ACOUSTIC)': 'Lost in a sea of strangers under the city\'s glittering glow.',
-      'AMERICAN DREAM': 'The American Dream isn\'t where we live — it\'s where our dreams go to die.',
-      'PARIS': 'A love affair with self-destruction — poison dressed up as romance.',
-      'PINK MOON': 'Lost in the static, the pink moon guides me home.',
-      'ALWAYS ON MY MIND': 'Some voices never fade — they just guide you from within.',
-      'ALWAYS ON MY MIND (REMIX)': 'Some voices never fade — they just guide you from within.',
-      'BE MY BEE': 'You buzzed like love on a first date… but the sting brought you back to Earth.',
-      'BE MY BEE (ACOUSTIC)': 'You buzzed like love on a first date… but the sting brought you back to Earth.',
-      'CHEERLEADER': 'Wanting the person you love most to be cheering in the crowd.',
-      'COLLIDE': 'Two souls crash into each other in a cosmic dance of fate.',
-      'COLORS OF OUR HOME (BLUMA Game Soundtrack)': 'A journey from isolation to connection in a world full of color.',
-      'COLORS OF OUR HOME (ACOUSTIC)': 'A journey from isolation to connection in a world full of color.',
-      'COLORS OF OUR HOME': 'A journey from isolation to connection in a world full of color.',
-      'I MIGHT FALL IN LOVE WITH YOU': 'Falling into warm sweaters, slow mornings, and a love that feels like home.',
-      'LOVE ME': 'If I gave it all away for the dream and never made it — would you still love me?',
-      'LOVE ME (ACOUSTIC)': 'If I gave it all away for the dream and never made it — would you still love me?',
-      'SOMEBODY TO LOVE': 'You want to give real love — not the kind they expect, but the kind you know. Too bad they\'re not the one.',
-      'TIENES UN AMIGO': 'No galaxy too far, no accent too strong — friendship always finds a way.',
-      'WE\'RE JUST FRIENDS': 'Unspoken feelings blur the lines between friendship and something more.',
-      'WE\'RE JUST FRIENDS (ACOUSTIC)': 'Unspoken feelings blur the lines between friendship and something more.',
-      'WE\'RE JUST FRIENDS (DMVRCO REMIX)': 'Unspoken feelings blur the lines between friendship and something more.',
-      'WE\'RE JUST FRIENDS (mickey jas REMIX)': 'Unspoken feelings blur the lines between friendship and something more.',
-      'BABY': 'A chaotic, messy, romantic ride through the magic of a first date.',
-      'BLUE (ACOUSTIC)': 'You were the match to ignite the ash in my heart.',
-      'BLUE': 'You were the match to ignite the ash in my heart.',
-      'BRAIN FREEZE': 'A rush of emotion and chaos from chasing summer highs.',
-      'FEELING THIS': 'When chaos feels like connection, and that\'s enough for tonight.',
-      'GAME BOY HEART': 'A nostalgic escape into an 8-bit dreamworld where your heart lives free.',
-      'HOME': 'A journey through the stars to fill the void—only to find home was within all along',
-      'HOME (ACOUSTIC)': 'A journey through the stars to fill the void—only to find home was within all along',
-      'HOUSE PARTY': 'A crowded room, an unspoken crush, and the quiet realization that we\'re all aliens in disguise.',
-      'HOUSE PARTY (ACOUSTIC)': 'A crowded room, an unspoken crush, and the quiet realization that we\'re all aliens in disguise.',
-      'KID FOREVER': 'Live fearlessly in the land your daydreams call home.',
-      'POKÉMON': 'Some dreams don\'t fade — they evolve with you.',
-      'LETTING GO': 'Letting go of expectations — theirs and yours — to finally be free.',
-      'OCEAN GIRL': 'A love that moves like the sea — you let go and trust to always come back to you.',
-      'OCEAN GIRL (ACOUSTIC)': 'A love that moves like the sea — you let go and trust to always come back to you.',
-      'OCEAN GIRL (REMIX)': 'A love that moves like the sea — you let go and trust to always come back to you.',
       'WATER': 'These songs carry waves of emotion — not explosive, but steady, like a tide that pulls you out and then leaves you still',
       'HEART': 'This is the emotional core. These songs don\'t just want — they feel. Love isn\'t clean here — it\'s messy, soft, and intense.',
       'LIGHTNING': 'Lightning is the electric jolt of feeling alive. These tracks buzz. You move fast, crash hard, and maybe regret nothing.',
       'DARKNESS': 'Darkness isn\'t evil — it\'s vulnerability in disguise. These songs explore what\'s not said, what we hide, or what we want but don\'t admit.',
     };
-    return canonicalSongMeaning(songName) || oneLiners[songName] || '';
+    return songCardText(songName)?.oneLiner || oneLiners[songName] || '';
   };
   
   const getCardImage = (songName: string, element: string) => {

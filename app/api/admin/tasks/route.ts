@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { songTaskDueDate } from "@/lib/songTaskSchedule";
+import { isChxndlerCardTask, isLinkedSongTask, isSkyScheduleTask, isSongTaskDateAnchor, songTaskDueDate, withoutRetiredSongTasks } from "@/lib/songTaskSchedule";
+import { inferSongTaskSubcategory, isTaskSubcategory } from "@/lib/taskSubcategories";
 
 export const runtime = "nodejs";
 const areas = ["chxndler_studio", "chxndler", "unreleased_song"] as const;
@@ -9,7 +10,7 @@ const taskStatuses = ["todo", "in_progress", "blocked", "done"] as const;
 const priorities = ["low", "normal", "high"] as const;
 function songTaskCategoryOverride(title: string, songId: unknown): "music" | "admin" | null {
   if (!songId) return null;
-  if (/^(Create Sky video|Create Spotify Canvas|Make cover art|Create .*cover art|Animate .*cover art)/i.test(title)) return "admin";
+  if (/^(Create Sky\b|Create Spotify Canvas|Make cover art|Create .*cover art|Animate .*cover art)/i.test(title)) return "admin";
   if (/^(Record lyrics|Mix\s)/i.test(title)) return "music";
   return null;
 }
@@ -43,11 +44,11 @@ export async function GET() {
   const contentIds = [...new Set(tasks.map(task => task.content_item_id).filter(Boolean))];
   const { data: content } = contentIds.length ? await db.from("song_content_items").select("id,song_id,title").in("id", contentIds) : { data: [] as Array<{id:string;song_id:string;title:string}> };
   const contentMap = new Map((content || []).map(item => [item.id, item]));
-  return NextResponse.json({ tasks: tasks.map(task => {
+  return NextResponse.json({ tasks: withoutRetiredSongTasks(tasks).map(task => {
     const song = task.song_id ? songMap.get(task.song_id) || null : null;
     const taskContent = task.content_item_id ? contentMap.get(task.content_item_id) || null : null;
     const releaseSong = song || (taskContent?.song_id ? songMap.get(taskContent.song_id) || null : null);
-    return { ...task, task_category: songTaskCategoryOverride(task.title, task.song_id) || task.task_category, due_at: songTaskDueDate({ ...task, content: taskContent }, releaseSong?.release_date), song, content: taskContent };
+    return { ...task, task_subcategory: task.task_subcategory === undefined ? inferSongTaskSubcategory(task) : task.task_subcategory, task_category: songTaskCategoryOverride(task.title, task.song_id) || task.task_category, due_at: songTaskDueDate({ ...task, content: taskContent }, releaseSong?.release_date), song, content: taskContent };
   }) });
 }
 
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
   if (denied) return denied;
   const body = await request.json();
   if (!areas.includes(body.business_area) || typeof body.title !== "string" || !body.title.trim()) return NextResponse.json({ error: "Choose a business and enter a task title." }, { status: 400 });
+  if (body.task_subcategory != null && !isTaskSubcategory(body.task_subcategory)) return NextResponse.json({ error: "Choose a valid task subcategory." }, { status: 400 });
   const row: Record<string, unknown> = {
     business_area: body.business_area,
     title: body.title.trim().slice(0, 180),
@@ -68,6 +70,7 @@ export async function POST(request: Request) {
     due_at_is_manual: typeof body.due_at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.due_at),
     song_id: null,
   };
+  if (isTaskSubcategory(body.task_subcategory)) row.task_subcategory = body.task_subcategory;
   if (body.business_area === "unreleased_song" && (!body.song_id || typeof body.song_id !== "string")) return NextResponse.json({ error: "Choose a song for this task." }, { status: 400 });
   if (body.song_id) {
     if (typeof body.song_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.song_id)) return NextResponse.json({ error: "Choose a valid song." }, { status: 400 });
@@ -86,12 +89,14 @@ export async function PATCH(request: Request) {
   if (denied) return denied;
   const body = await request.json();
   if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return NextResponse.json({ error: "Invalid task." }, { status: 400 });
+  if (body.task_subcategory !== undefined && body.task_subcategory !== null && !isTaskSubcategory(body.task_subcategory)) return NextResponse.json({ error: "Choose a valid task subcategory." }, { status: 400 });
   const db = getSupabaseAdmin();
-  const { data: currentTask, error: currentTaskError } = await db.from("admin_tasks").select("title,song_id,task_category").eq("id", body.id).maybeSingle();
+  const { data: currentTask, error: currentTaskError } = await db.from("admin_tasks").select("title,song_id,content_item_id,song_workflow_key,task_category").eq("id", body.id).maybeSingle();
   if (currentTaskError || !currentTask) return NextResponse.json({ error: "Unable to find this task." }, { status: 404 });
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (typeof body.status === "string" && taskStatuses.includes(body.status)) update.status = body.status;
   if (["music", "editing", "admin"].includes(body.task_category)) update.task_category = body.task_category;
+  if (body.task_subcategory !== undefined) update.task_subcategory = body.task_subcategory;
   if (body.parent_task_id === null || body.parent_task_id === "") update.parent_task_id = null;
   else if (typeof body.parent_task_id === "string" && /^[0-9a-f-]{36}$/i.test(body.parent_task_id)) update.parent_task_id = body.parent_task_id;
   if (typeof body.priority === "string" && priorities.includes(body.priority)) update.priority = body.priority;
@@ -103,9 +108,19 @@ export async function PATCH(request: Request) {
     update.due_at_is_manual = true;
   }
   const categoryOverride = songTaskCategoryOverride(typeof update.title === "string" ? update.title : currentTask.title, currentTask.song_id);
+  const nextTask = { ...currentTask, title: typeof update.title === "string" ? update.title : currentTask.title };
+  if ("due_at" in update && isLinkedSongTask(nextTask)) {
+    return NextResponse.json({ error: "Change the Mix or cover art task to reschedule this task." }, { status: 400 });
+  }
   if (categoryOverride) update.task_category = categoryOverride;
   if (Object.keys(update).length === 1) return NextResponse.json({ error: "No valid changes provided." }, { status: 400 });
   const { data, error } = await db.from("admin_tasks").update(update).eq("id", body.id).select("id").maybeSingle();
   if (error || !data) return NextResponse.json({ error: "Unable to update this task." }, { status: 500 });
+  if (currentTask.song_id && ("due_at" in update || "title" in update) &&
+      [currentTask, nextTask].some(task => isSongTaskDateAnchor(task) || isSkyScheduleTask(task) || isChxndlerCardTask(task))) {
+    const { data: songTasks } = await db.from("admin_tasks").select("id,title,song_id,content_item_id,song_workflow_key,due_at").eq("song_id", currentTask.song_id);
+    const linkedDueDates = Object.fromEntries((songTasks || []).filter(task => isLinkedSongTask(task) || isChxndlerCardTask(task)).map(task => [task.id, task.due_at]));
+    return NextResponse.json({ ok: true, linkedDueDates });
+  }
   return NextResponse.json({ ok: true });
 }

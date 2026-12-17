@@ -43,12 +43,15 @@ export async function GET(request: Request) {
       return data?.signedUrl ?? null;
     }
     // The batch endpoint accepts raw keys in JSON, so URL delimiters in a
-    // filename reach Storage intact. Escape them in the returned URL path.
+    // filename reach Storage intact. Storage already escapes them in the
+    // returned path ("?" -> "%3F"), but the SDK then runs encodeURI over it,
+    // turning "%3F" into "%253F" and invalidating the signature. Undo only
+    // that extra "%" escaping in the path portion.
     const { data } = await storage.createSignedUrls([objectPath], 60 * 60);
     const signedUrl = data?.[0]?.signedUrl;
     const tokenStart = signedUrl?.lastIndexOf("?token=") ?? -1;
     if (!signedUrl || tokenStart < 0) return null;
-    return signedUrl.slice(0, tokenStart).replace(/[?#]/g, encodeURIComponent) + signedUrl.slice(tokenStart);
+    return signedUrl.slice(0, tokenStart).replace(/%25/g, "%") + signedUrl.slice(tokenStart);
   };
   let signedUrl = await signTrack(path);
   if (!signedUrl) {
