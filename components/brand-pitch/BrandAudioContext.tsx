@@ -112,7 +112,8 @@ export function BrandAudioProvider({
     const audio = audioRef.current;
     if (!audio || !src) return;
 
-    if (activeIdRef.current !== id || !audio.getAttribute("src")) {
+    // A failed element keeps rejecting play() until its source is loaded again.
+    if (activeIdRef.current !== id || !audio.getAttribute("src") || audio.error) {
       activeIdRef.current = id;
       clipNowPlayingRef.current = nowPlaying;
       audio.src = src;
@@ -128,7 +129,7 @@ export function BrandAudioProvider({
       const message = name === "NotAllowedError"
         ? "Playback was blocked — tap play again."
         : name === "NotSupportedError"
-          ? "This audio format isn’t supported by your browser."
+          ? "This song couldn’t be loaded. Tap play to try again."
           : "The song couldn’t start. Check your connection and try again.";
       setState((s) => ({ ...s, playing: false, loading: false, error: message }));
     });
@@ -145,7 +146,7 @@ export function BrandAudioProvider({
 
   const prepare = useCallback((id: string, src: string, nowPlaying?: NowPlaying) => {
     const audio = audioRef.current;
-    if (!audio || !src || (activeIdRef.current === id && audio.getAttribute("src"))) return;
+    if (!audio || !src || (activeIdRef.current === id && audio.getAttribute("src") && !audio.error)) return;
     audio.pause();
     activeIdRef.current = id;
     clipNowPlayingRef.current = nowPlaying;

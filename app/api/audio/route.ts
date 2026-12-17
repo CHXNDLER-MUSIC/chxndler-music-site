@@ -29,10 +29,16 @@ export async function GET(request: Request) {
   if (baseResult?.error) return NextResponse.json({ error: "Audio is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const song = exactResult.data || baseResult?.data || null;
   if (!song) return NextResponse.json({ error: "Audio file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  // The gallery offers a song's acoustic version under the main song, so an
+  // invitation to the main song also covers its acoustic row.
+  const mainSlug = song.slug.replace(/-acoustic$/i, "");
+  const mainResult = mainSlug === song.slug ? null : await db.from("songs").select("id,ready_for_collab").eq("slug", mainSlug).limit(1).maybeSingle();
+  if (mainResult?.error) return NextResponse.json({ error: "Audio is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  const inviteSongs = [song, mainResult?.data].filter(candidate => candidate != null);
   const auth = await getApiUser();
   const invite = await getCollabInviteSession();
   const admin = !!(auth && isAdminUser(auth.user));
-  const invitedSongAccess = !!(invite && invite.scope !== "video" && (invite.source === "authorized_person" || (invite.scope === "catalog" && song.ready_for_collab === true) || (invite.scope === "song" && invite.song_id === song.id)));
+  const invitedSongAccess = !!(invite && invite.scope !== "video" && (invite.source === "authorized_person" || (invite.scope === "catalog" && inviteSongs.some(candidate => candidate.ready_for_collab === true)) || (invite.scope === "song" && inviteSongs.some(candidate => candidate.id === invite.song_id))));
   if (!song.is_released && !admin && !invitedSongAccess) {
     return NextResponse.json({ error: "This unreleased track requires an active collaboration invitation." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }

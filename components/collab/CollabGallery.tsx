@@ -273,7 +273,6 @@ function CollabGalleryContent({
         video.removeEventListener("error", finish);
         video.pause();
         if (finishWarpVideoRef.current === finish) finishWarpVideoRef.current = null;
-        setWarpActive(false);
         resolve();
       };
       finishWarpVideoRef.current = finish;
@@ -287,6 +286,7 @@ function CollabGalleryContent({
     });
   }
 
+  // Leaves the last warp frame covering the page; the caller reveals what's next.
   function playWarpEffect() {
     setWarpActive(true);
     const audioDone = playAndWait(warpAudioRef.current, 4000);
@@ -456,21 +456,23 @@ function CollabGalleryContent({
     playCoverOpenSound();
     void playWarpEffect().then(() => {
       openingItemRef.current = false;
-      setWarpActive(false);
-      if (window.location.pathname !== sourcePath) return;
+      if (window.location.pathname !== sourcePath) { setWarpActive(false); return; }
       setActiveItemId(item.id);
+      // Open the song under the warp right away. The route then takes over the
+      // same panel, so the gallery never shows while the page is loading.
+      setLocalSelection(item);
+      window.setTimeout(() => setWarpActive(false), 250);
       if (songPath) {
         openedSongRef.current = { path: songPath, tab: item.from };
         startRouteTransition(() => router.push(songPath, { scroll: false }));
-      } else {
-        setLocalSelection(item);
       }
     });
   };
 
   const closeDetail = () => {
+    if (routePending) return;
     setLocalSelection(null);
-    if (!routedItem || routePending || closingDetailRef.current) return;
+    if (!routedItem || closingDetailRef.current) return;
     closingDetailRef.current = true;
     if (openedSongRef.current?.path === collabSongPath(routedItem.release.slug)) {
       router.back();
@@ -809,8 +811,10 @@ function CollabGalleryContent({
         .collab-artwork-open{transition:box-shadow .25s ease,filter .25s ease}
         .collab-artwork-open:hover{box-shadow:0 0 2rem rgba(255,62,165,.24);filter:brightness(1.06)}
         .collab-artwork-open:focus-visible{outline:2px solid #ff77bb;outline-offset:3px}
-        .collab-explore-song{display:block;margin:0 auto;padding:.2rem .6rem;border:0;background:transparent;color:#ff3ea5;font-size:.68rem;font-weight:800;letter-spacing:.12em;line-height:1.4;text-transform:uppercase;cursor:pointer}
-        .collab-explore-song:hover{text-decoration:underline}
+        .collab-explore-song{position:relative;z-index:3;display:block;margin:-.5rem auto 0;padding:.2rem .75rem .35rem;border:0;background:transparent;color:#ffd6ec;text-shadow:0 0 .25rem #ff8fca,0 0 .6rem #ff3ea5,0 0 1.25rem #ff3ea5;animation:collab-neon-pulse 1.8s ease-in-out infinite;font-size:.82rem;font-weight:800;letter-spacing:.12em;line-height:1.4;text-transform:uppercase;cursor:pointer}
+        @keyframes collab-neon-pulse{0%,100%{opacity:.78;transform:scale(1);text-shadow:0 0 .15rem #ff8fca,0 0 .4rem #ff3ea5,0 0 .8rem rgba(255,62,165,.6)}50%{opacity:1;transform:scale(1.05);text-shadow:0 0 .3rem #ffb3dc,0 0 .8rem #ff3ea5,0 0 1.6rem #ff3ea5,0 0 2.6rem rgba(255,62,165,.75)}}
+        .collab-explore-song:hover{color:#fff}
+        .collab-explore-song:focus-visible{outline:2px solid #ff3ea5;outline-offset:2px;border-radius:.4rem}
         .collab-carousel-count{margin:.05rem auto 0}
         .collab-carousel-track{padding-bottom:.75rem}
         .collab-song-info .collab-song-artist{margin-top:.4rem}
@@ -866,7 +870,7 @@ function CollabGalleryContent({
         .collab-grid .collab-cover img{animation:none!important}
         @media(max-width:520px){.collab-tabs button{min-width:0;white-space:nowrap;font-size:clamp(.68rem,3.15vw,.82rem);letter-spacing:.045em;padding:.58rem .15rem;line-height:1.1}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}.collab-heading.has-switch{margin-bottom:2.8rem}.collab-heading>button:not(.collab-wordmark){top:calc(100% + .35rem);right:0}}
         @media(max-width:600px){.collab-page{padding-bottom:calc(4.5rem + env(safe-area-inset-bottom))}.collab-heading{margin-bottom:.7rem}.collab-tabs{margin-bottom:.75rem}.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.75rem 0 1rem}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-mini-player{position:fixed;z-index:60;left:0;right:0;bottom:0;box-sizing:border-box;width:100%;max-width:none;flex-direction:row;align-items:center;gap:.65rem;margin:0;padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom));border-top:1px solid rgba(255,62,165,.34);background:rgba(10,10,15,.96);backdrop-filter:blur(16px)}.collab-mini-player>button{width:2.5rem;height:2.5rem}.collab-mini-track{flex:1;min-width:0}.collab-release-tabs{margin-bottom:.5rem}.collab-extra-cta{margin-top:.75rem}}
-        @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}.collab-artwork-open img,.collab-grid .collab-cover img,.collab-video-card>img{animation:none!important;will-change:auto}.collab-shooting-stars{display:none}.collab-arrow{animation:none}}
+        @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}.collab-artwork-open img,.collab-grid .collab-cover img,.collab-video-card>img{animation:none!important;will-change:auto}.collab-shooting-stars{display:none}.collab-arrow,.collab-explore-song{animation:none}}
       `}</style>
     </main>
   );

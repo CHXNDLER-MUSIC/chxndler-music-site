@@ -20,11 +20,11 @@ const COVER_OVERRIDES: Record<string, string> = {
   "were-just-friends-acoustic": "/covers/WE'RE JUST FRIENDS (Acoustic).webp",
   "make-believe": "/covers/MAKE BELIEVE.webp",
   "play-house": "/covers/PLAY HOUSE.png",
-  "almost-human-acoustic": "/covers/ALMOST HUMAN (ACOUSTIC).png",
+  "almost-human-acoustic": "/covers/ALMOST HUMAN (ACOUSTIC).webp",
   "a-little-soul": "/covers/A LITTLE SOUL.png",
-  "in-your-dreams": "/covers/IN YOUR DREAMS.png",
+  "in-your-dreams": "/covers/in your dreams.webp",
   "santas-in-manhattan": "/covers/SANTA'S IN MANHATTAN.png",
-  "my-mom-thinks-im-famous-acoustic": "/covers/MY MOM THINKS I'M FAMOUS (ACOUSTIC).png",
+  "my-mom-thinks-im-famous-acoustic": "/covers/MY MOM THINKS I'M FAMOUS (ACOUSTIC).webp",
   "somebody-too-acoustic": "/covers/SOMEBODY TOO (ACOUSTIC).png",
   "who-taught-you-to-love-acoustic": "/covers/WHO TAUGHT YOU TO LOVE_ (ACOUSTIC).png",
   "sugar-were-going-down": "/covers/SUGAR, WE'RE GOING DOWN.webp",
@@ -35,14 +35,18 @@ const COVER_OVERRIDES: Record<string, string> = {
   "were-just-friends-mickey-jas-remix": "/covers/WE'RE JUST FRIENDS (Mickey Jas Remix).webp",
   // The display title includes a question mark; the uploaded artwork filename does not.
   "who-taught-you-to-love": "/covers/WHO TAUGHT YOU TO LOVE.webp",
-  // These cover files are PNGs rather than the default WEBP extension.
-  "bad-idea": "/covers/BAD IDEA.png",
-  "like-this": "/covers/LIKE THIS.png",
-  "my-mom-thinks-im-famous": "/covers/MY MOM THINKS I'M FAMOUS.png",
+  "bad-idea": "/covers/BAD IDEA.webp",
+  "like-this": "/covers/LIKE THIS.webp",
+  "my-mom-thinks-im-famous": "/covers/MY MOM THINKS I'M FAMOUS.webp",
+  // These filenames are partly lowercase, and production hosts are case-sensitive.
+  "bad-idea-acoustic": "/covers/BAD IDEA (acoustic).webp",
+  "copycat-acoustic": "/covers/COPYCAT (acoustic).webp",
+  "like-this-acoustic": "/covers/LIKE THIS (acoustic).webp",
+  "in-your-dreams-acoustic": "/covers/in your dreams (ACOUSTIC).webp",
   // Artwork for these tracks has not been uploaded yet. Keep a valid CHXNDLER
   // card visible until their individual covers are added.
   // Bump the URL so browsers that cached the earlier COPYCAT artwork reload it.
-  copycat: "/covers/COPYCAT.png?v=2",
+  copycat: "/covers/COPYCAT.webp?v=3",
 };
 
 /** A song's cover art path: overrides, then the static song data, then
@@ -55,7 +59,7 @@ export function songCoverPath(slug: string, title: string): string {
   // release is titled "I'm On Vacation".
   if (/^(?:i['’]m\s+on\s+)?vacation$/i.test(title.trim())) return "/covers/VACATION.webp";
   const normalizedTitle = title.trim().replace(/[‘’ʼ`]/g, "'").toUpperCase();
-  if (normalizedTitle === "IN YOUR DREAMS") return "/covers/IN YOUR DREAMS.png";
+  if (normalizedTitle === "IN YOUR DREAMS") return "/covers/in your dreams.webp";
   if (normalizedTitle === "A LITTLE SOUL") return "/covers/A LITTLE SOUL.png";
   if (normalizedTitle === "SANTA'S IN MANHATTAN") return "/covers/SANTA'S IN MANHATTAN.png";
   const staticCover = getSongBySlug(slug)?.cover;

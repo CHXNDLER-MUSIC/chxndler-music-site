@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Clapperboard, FileStack, Link2, ListMusic, UserRound, Cloud } from "lucide-react";
+import { Clapperboard, FileStack, Link2, ListMusic, Cloud } from "lucide-react";
 import Link from "next/link";
+import { getCardImageUrl } from "@/lib/supabaseCardUrl";
 import { songCoverPath } from "@/lib/songCover";
 import { getBrandArtUrl } from "@/lib/brandPitchStorage";
 import { songPipelineKey, type SongPipelineKey } from "@/lib/songWorkflow";
@@ -88,8 +89,9 @@ export const postReleaseKpis: Array<{ key: keyof NonNullable<SongRow["postReleas
   { key: "syncPlacement", label: "Sync Placement", kind: "sync", color: "#F2B84B" },
 ];
 export function OpportunityIcon({ kind, className = "h-3.5 w-3.5", color }: { kind: OpportunityIconKind; className?: string; color?: string }) {
-  if (kind === "video" || kind === "content" || kind === "playlist" || kind === "sync" || kind === "card" || kind === "sky") {
-    const Icon = kind === "video" ? Clapperboard : kind === "content" ? FileStack : kind === "playlist" ? ListMusic : kind === "sync" ? Link2 : kind === "card" ? UserRound : Cloud;
+  if (kind === "card") return <img src={getCardImageUrl("BACK")} alt="" aria-hidden="true" className={`${className} shrink-0 object-contain`}/>;
+  if (kind === "video" || kind === "content" || kind === "playlist" || kind === "sync" || kind === "sky") {
+    const Icon = kind === "video" ? Clapperboard : kind === "content" ? FileStack : kind === "playlist" ? ListMusic : kind === "sync" ? Link2 : Cloud;
     return <Icon aria-hidden="true" className={`${className} shrink-0`} strokeWidth={1.7} style={color ? { color } : undefined} />;
   }
   return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0`} style={color ? { color } : undefined}>
