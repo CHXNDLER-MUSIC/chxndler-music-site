@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { isChxndlerCardTask, isLinkedSongTask, isSkyScheduleTask, isSongTaskDateAnchor, songTaskDueDate, withoutRetiredSongTasks } from "@/lib/songTaskSchedule";
+import { isHiddenAdminSong } from "@/lib/hiddenAdminSongs";
+import { isChxndlerCardTask, isCoverArtSection, isLinkedSongTask, isSkyScheduleTask, isSongTaskDateAnchor, songTaskDueDate, withCoverArtStatus, withoutRetiredSongTasks } from "@/lib/songTaskSchedule";
 import { inferSongTaskSubcategory, isTaskSubcategory } from "@/lib/taskSubcategories";
 
 export const runtime = "nodejs";
@@ -44,7 +45,8 @@ export async function GET() {
   const contentIds = [...new Set(tasks.map(task => task.content_item_id).filter(Boolean))];
   const { data: content } = contentIds.length ? await db.from("song_content_items").select("id,song_id,title").in("id", contentIds) : { data: [] as Array<{id:string;song_id:string;title:string}> };
   const contentMap = new Map((content || []).map(item => [item.id, item]));
-  return NextResponse.json({ tasks: withoutRetiredSongTasks(tasks).map(task => {
+  const visibleTasks = tasks.filter(task => !task.song_id || !isHiddenAdminSong(songMap.get(task.song_id)?.title));
+  return NextResponse.json({ tasks: withCoverArtStatus(withoutRetiredSongTasks(visibleTasks)).map(task => {
     const song = task.song_id ? songMap.get(task.song_id) || null : null;
     const taskContent = task.content_item_id ? contentMap.get(task.content_item_id) || null : null;
     const releaseSong = song || (taskContent?.song_id ? songMap.get(taskContent.song_id) || null : null);
@@ -93,6 +95,9 @@ export async function PATCH(request: Request) {
   const db = getSupabaseAdmin();
   const { data: currentTask, error: currentTaskError } = await db.from("admin_tasks").select("title,song_id,content_item_id,song_workflow_key,task_category").eq("id", body.id).maybeSingle();
   if (currentTaskError || !currentTask) return NextResponse.json({ error: "Unable to find this task." }, { status: 404 });
+  if (body.status !== undefined && isCoverArtSection(currentTask)) {
+    return NextResponse.json({ error: "Cover Art completes on its own once its square, vertical, horizontal, Canvas and Sky tasks are done." }, { status: 400 });
+  }
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (typeof body.status === "string" && taskStatuses.includes(body.status)) update.status = body.status;
   if (["music", "editing", "admin"].includes(body.task_category)) update.task_category = body.task_category;

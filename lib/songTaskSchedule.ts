@@ -86,6 +86,32 @@ const coverArtSteps = [
   /^animate horizontal cover art\b/i,
 ];
 
+/** The old "Make cover art" row. It is now the Cover Art section, not a task of its own. */
+export function isCoverArtSection(task: SchedulableSongTask) {
+  return isCatalogSongTask(task) && (task.song_workflow_key === "cover_art" || /^(make|create) cover art\b/i.test(task.title));
+}
+
+/** Square, vertical and horizontal cover art, Spotify Canvas and Sky. */
+export function isCoverArtStep(task: SchedulableSongTask) {
+  return isCatalogSongTask(task) && !isCoverArtSection(task) && coverArtSteps.some(step => step.test(task.title));
+}
+
+/** Cover Art is finished only when every one of the song's cover art steps is done. */
+export function coverArtProgress<T extends SchedulableSongTask & { status: string }>(tasks: T[], songId: string | null | undefined) {
+  const steps = tasks.filter(task => task.song_id === songId && isCoverArtStep(task));
+  const done = steps.filter(task => task.status === "done").length;
+  return { done, total: steps.length, complete: steps.length > 0 && done === steps.length };
+}
+
+/** Take the Cover Art section's status from its steps instead of its saved value. */
+export function withCoverArtStatus<T extends SchedulableSongTask & { status: string }>(tasks: T[]): T[] {
+  return tasks.map(task => {
+    if (!isCoverArtSection(task)) return task;
+    const { total, complete } = coverArtProgress(tasks, task.song_id);
+    return total ? { ...task, status: complete ? "done" : "todo" } : task;
+  });
+}
+
 /** Cover art steps run square, then vertical with its Canvas, then horizontal with its Sky. */
 export function compareCoverArtSteps(a: { title: string }, b: { title: string }) {
   const rank = (task: { title: string }) => {
@@ -122,14 +148,15 @@ function isMusicVideoTask(task: SchedulableSongTask) {
   return task.song_workflow_key ? task.song_workflow_key === "music_video" : /^((create|edit( full)?) music video|edit video after recording)\b/i.test(task.title);
 }
 
-/** Separate a song's production and music video tasks from its other work, keeping subtasks with their parent. */
+/** Separate a song's production, cover art and music video tasks from its other work, keeping subtasks with their parent. */
 export function splitSongTaskSections<T extends SchedulableSongTask & { id: string; parent_task_id?: string | null }>(tasks: T[]) {
   const byId = new Map(tasks.map(task => [task.id, task]));
-  const sections = { production: [] as T[], musicVideo: [] as T[], other: [] as T[] };
+  const sections = { production: [] as T[], coverArt: [] as T[], musicVideo: [] as T[], other: [] as T[] };
   for (const task of tasks) {
     const root = (task.parent_task_id ? byId.get(task.parent_task_id) : undefined) ?? task;
-    sections[isProductionTask(root) ? "production" : isMusicVideoTask(root) ? "musicVideo" : "other"].push(task);
+    sections[isProductionTask(root) ? "production" : isCoverArtStep(task) ? "coverArt" : isMusicVideoTask(root) ? "musicVideo" : "other"].push(task);
   }
+  sections.coverArt.sort(compareCoverArtSteps);
   return sections;
 }
 

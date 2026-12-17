@@ -1,23 +1,10 @@
 import { NextResponse } from "next/server";
 import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { isHiddenAdminSong, normalizeSongTitle } from "@/lib/hiddenAdminSongs";
 import { slugify } from "@/lib/slug";
+import { isCoverArtSection } from "@/lib/songTaskSchedule";
 import { youtubeSkyFor } from "@/lib/sky-youtube";
-
-const HIDDEN_ADMIN_SONG_TITLES = new Set([
-  "welcome back",
-  "welcome to the heartverse",
-  "you are home",
-  "space music",
-]);
-
-function normalizeSongTitle(title: unknown) {
-  return String(title || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
-}
 
 export async function GET() {
   const auth = await getApiUser();
@@ -28,7 +15,7 @@ export async function GET() {
     db.from("songs").select("id,title,slug,is_released,release_date,updated_at,audio_status,collaboration_opportunities,video_concept,collaboration_enabled,production_stages,production_tracking_started,production_progress_verified,ready_for_collab,collab_interests,collaboration_description,workflow_stage,next_action,next_action_manual,created_at,sky_video_url,youtube_music_video_url,spotify_url,karaoke_url,practice_notes").order("title", { ascending: true }),
     db.from("collaboration_requests").select("id,song_id,status,submitted_at,contribution_type"),
     db.from("music_video_projects").select("id,song_id,status,visibility,next_action,assigned_videographer,public_concept,public_status,project_type,collaboration_stage"),
-    db.from("admin_tasks").select("id,song_id,title,status,priority,due_at,created_at").neq("status", "done").not("song_id", "is", null).order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }),
+    db.from("admin_tasks").select("id,song_id,content_item_id,title,status,priority,due_at,created_at").neq("status", "done").not("song_id", "is", null).order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }),
     db.from("outreach_records").select("id,song_id,status,category").not("song_id", "is", null),
     db.from("sync_opportunities").select("id,song_id,status").not("song_id", "is", null),
     db.from("sync_placements").select("id,song_id").not("song_id", "is", null),
@@ -56,7 +43,7 @@ export async function GET() {
   // Projects are an additive feature and may not be migrated in this environment yet.
   const videoRows = videos.error ? [] : videos.data || [];
   const requestRows = requests.error ? [] : requests.data || [];
-  const taskRows = tasks.error ? [] : tasks.data || [];
+  const taskRows = (tasks.error ? [] : tasks.data || []).filter(task => !isCoverArtSection(task));
   const outreachRows = outreach.error ? [] : outreach.data || [];
   const syncRows = sync.error ? [] : sync.data || [];
   const placementRows = placements.error ? [] : placements.data || [];
@@ -72,7 +59,7 @@ export async function GET() {
   }
   const activePitchStatuses = new Set(["Planned", "Sent", "Follow-up"]);
   const terminalSyncStatuses = new Set(["Licensed", "Passed", "Declined", "Closed"]);
-  return NextResponse.json({ releaseDateAvailable, updatedAtAvailable, songs: (songs.data || []).filter(song => !HIDDEN_ADMIN_SONG_TITLES.has(normalizeSongTitle(song.title))).map(song => {
+  return NextResponse.json({ releaseDateAvailable, updatedAtAvailable, songs: (songs.data || []).filter(song => !isHiddenAdminSong(song.title)).map(song => {
     const musicVideo = videoRows.find(row => row.song_id === song.id && (!row.project_type || row.project_type === "primary")) || null;
     const linkedTask = song.next_action_manual ? null : taskRows.find(task => task.song_id === song.id) || null;
     const activeOutreachCount = outreachRows.filter(row => row.song_id === song.id && activePitchStatuses.has(row.status || "")).length

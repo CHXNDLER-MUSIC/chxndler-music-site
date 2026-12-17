@@ -13,7 +13,7 @@ import PracticeTab, { PRACTICE_STORAGE_KEY } from "@/components/admin/PracticeTa
 import { findSongMilestoneTask, isMilestoneComplete, productionMilestones, releaseAssetMilestones, type SongWorkspaceMilestone } from "@/components/admin/SongWorkspaceOverview";
 import { sfx } from "@/lib/sfx";
 import { getNYDateString } from "@/lib/time";
-import { isLinkedSongTask } from "@/lib/songTaskSchedule";
+import { isCoverArtSection, isLinkedSongTask, withCoverArtStatus } from "@/lib/songTaskSchedule";
 
 type Song = {
   id: string; title: string; slug: string; is_released: boolean; release_date?: string | null; workflow_stage?: string | null;
@@ -23,7 +23,7 @@ type Song = {
   postRelease?: { playlistPitched: boolean; syncPlacement: boolean; spotifyCanvas: boolean; sky: boolean; chxndlerCard: boolean; musicVideo: boolean; contentReleased: boolean };
   linkedTask?: Task | null;
 };
-type Task = { id: string; content_item_id?: string | null; title: string; status: string; priority: string; due_at: string | null; task_category?: "music" | "editing" | "admin"; business_area?: string; song_id?: string | null; song_workflow_key?: string | null; song?: { id: string; title: string } | null; content?: { id: string; song_id: string } | null };
+type Task = { id: string; content_item_id?: string | null; title: string; status: string; priority: string; due_at: string | null; task_category?: "music" | "editing" | "admin"; business_area?: string; song_id?: string | null; song_workflow_key?: string | null; song?: { id: string; title: string } | null; content?: { id: string; song_id: string; title?: string | null } | null };
 type OutreachRecord = { id: string; status?: string | null };
 type SyncRecord = { id: string; status?: string | null };
 type CollaborationRequest = { id: string; song_id?: string | null; artist_name: string; contribution_type: string; status: string; submitted_at: string; songs?: { title?: string } | null };
@@ -144,7 +144,8 @@ function taskOrder() {
 
 export default function OverviewTab() {
   const [songs, setSongs] = useState<Song[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [taskRows, setTasks] = useState<Task[]>([]);
+  const tasks = useMemo(() => withCoverArtStatus(taskRows), [taskRows]);
   const [collaborationRequests, setCollaborationRequests] = useState<CollaborationRequest[]>([]);
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -325,15 +326,15 @@ export default function OverviewTab() {
 
   const today = localToday();
   const actionableTasks = useMemo(() => tasks
-    .filter(task => task.status !== "done" && !generatedProfileTask(task.title))
+    .filter(task => task.status !== "done" && !generatedProfileTask(task.title) && !isCoverArtSection(task))
     .sort(taskOrder()), [tasks]);
   const featuredSong = songs.find(song => song.id === selectedSongId) || null;
   const taskBelongsToSong = (task: Task, songId: string) => task.song_id === songId || task.song?.id === songId || task.content?.song_id === songId;
   const focusSongTasks = featuredSong ? tasks.filter(task => taskBelongsToSong(task, featuredSong.id)) : [];
-  const openFocusTaskCount = focusSongTasks.filter(task => task.status !== "done" && !generatedProfileTask(task.title)).length;
+  const openFocusTaskCount = focusSongTasks.filter(task => task.status !== "done" && !generatedProfileTask(task.title) && !isCoverArtSection(task)).length;
   const belongsInFocus = (task: Task) => featuredSong ? taskBelongsToSong(task, featuredSong.id) : !task.song_id;
   const weekEnd = (() => { const date = parseLocalDate(today); date.setDate(date.getDate() + 7); return dateValue(date); })();
-  const visibleTask = (task: Task) => !generatedProfileTask(task.title) && (task.status !== "done" || recentlyCompletedTaskIds.has(task.id));
+  const visibleTask = (task: Task) => !generatedProfileTask(task.title) && !isCoverArtSection(task) && (task.status !== "done" || recentlyCompletedTaskIds.has(task.id));
   const dueBy = (task: Task, limit: string) => !!task.due_at && task.due_at.slice(0, 10) <= limit;
   const todayTasks = tasks.filter(task => visibleTask(task) && dueBy(task, today)).sort(taskOrder());
   const upcomingWeekTasks = tasks.filter(task => visibleTask(task) && dueBy(task, weekEnd) && !dueBy(task, today)).sort(taskOrder());

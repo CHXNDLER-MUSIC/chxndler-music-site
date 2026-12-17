@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AudioLines, CheckCircle2, Circle, Cloud, CreditCard, FileText, Image, Mic2, Music2, Rocket, Send, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import type { TaskSubcategory } from "@/lib/taskSubcategories";
-import { compareSongWorkflowTasks, songTaskDueDate, splitSongTaskRows } from "@/lib/songTaskSchedule";
+import { compareSongWorkflowTasks, isCoverArtSection, songTaskDueDate, splitSongTaskRows } from "@/lib/songTaskSchedule";
 
 type Song = { id: string; title: string; release_date: string | null; production_stages: Record<string, boolean> | null; sky_video_url: string | null; youtube_music_video_url: string | null; spotify_url: string | null };
 type Task = { id: string; content_item_id?: string | null; song_id: string | null; parent_task_id: string | null; title: string; description: string; status: string; priority: string; due_at: string | null; due_at_is_manual?: boolean; task_category?: string; task_subcategory?: TaskSubcategory | null; workflow_order?: number | null; song_workflow_key?: string | null; content?: { id: string; song_id: string; title: string } | null };
@@ -106,7 +106,7 @@ export default function SongWorkspaceOverview({ song, otherReleaseStatus, onTogg
     while (changed) { changed = false; for (const task of allTasks) if (task.parent_task_id && related.has(task.parent_task_id) && !related.has(task.id)) { related.add(task.id); changed = true; } }
     return allTasks.filter(task => related.has(task.id) && task.title.trim().toLowerCase() !== "complete song profile");
   }, [allTasks, song.id]);
-  const visibleTasks = useMemo(() => [...songTasks].sort((a, b) => {
+  const visibleTasks = useMemo(() => songTasks.filter(task => !isCoverArtSection(task)).sort((a, b) => {
     const aDone = a.status === "done", bDone = b.status === "done";
     if (aDone !== bDone) return Number(aDone) - Number(bDone);
     const workflowOrder = compareSongWorkflowTasks(a, b);
@@ -117,10 +117,10 @@ export default function SongWorkspaceOverview({ song, otherReleaseStatus, onTogg
     const bKey = [...productionMilestones, ...releaseAssetMilestones].find(item => matchTask(b, item))?.key;
     return (rank[aKey || ""] ?? 99) - (rank[bKey || ""] ?? 99) || a.title.localeCompare(b.title);
   }), [songTasks, currentSong.release_date]);
-  const openCount = songTasks.filter(task => task.status !== "done").length;
+  const openCount = visibleTasks.filter(task => task.status !== "done").length;
   const { open: openTasks, completed: completedTasks } = splitSongTaskRows(visibleTasks);
   const shownOpenTasks = showAllTasks ? openTasks : openTasks.slice(0, 5);
-  const autoScheduledCount = songTasks.filter(task => songTaskDueDate(task, currentSong.release_date) && !task.due_at_is_manual).length;
+  const autoScheduledCount = visibleTasks.filter(task => songTaskDueDate(task, currentSong.release_date) && !task.due_at_is_manual).length;
   const prodTasks = songTasks.filter(task => productionMilestones.some(item => matchTask(task, item)));
   const assetTasks = songTasks.filter(task => releaseAssetMilestones.some(item => matchTask(task, item)));
   useEffect(() => {

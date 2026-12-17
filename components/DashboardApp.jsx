@@ -995,7 +995,19 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     };
 
     // If no database songs yet, fallback to static
-    if (!dbSongs || dbSongs.length === 0) return staticHudSongs;
+    if (!dbSongs || dbSongs.length === 0) {
+      // Released songs that live only in public.songs, so the dropdown stays
+      // complete while the request is loading or if it fails.
+      const dbOnlySongs = [
+        { id: 'make-believe', title: 'MAKE BELIEVE', icon: 'water' },
+        { id: 'sugar-were-going-down', title: "SUGAR, WE'RE GOING DOWN", icon: 'heart' },
+        { id: 'whats-my-age-again', title: "WHAT'S MY AGE AGAIN?", icon: 'lightning' },
+      ]
+        .filter(song => !staticHudSongs.some(s => s.id === song.id))
+        .map(song => ({ ...song, color: ELEMENT_COLORS[song.icon], cover: SONG_COVER_OVERRIDES[song.id]?.cover }));
+      return [...staticHudSongs, ...dbOnlySongs]
+        .sort((a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }));
+    }
 
     // Create a map of slug -> static song data for enrichment
     const staticMap = new Map();
