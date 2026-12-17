@@ -4,7 +4,26 @@ import { useEffect, useRef, useState } from "react";
 
 const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
-function detectPitch(buffer: Float32Array, sampleRate: number) {
+// Standard tuning, low to high.
+const STRINGS = [
+  { label: "E", midi: 40 },
+  { label: "A", midi: 45 },
+  { label: "D", midi: 50 },
+  { label: "G", midi: 55 },
+  { label: "B", midi: 59 },
+  { label: "e", midi: 64 },
+];
+
+// Once a note is locked we keep following it as the string rings out, so the
+// level gate and clarity threshold relax while tracking.
+const ACQUIRE_RMS = 0.004;
+const SUSTAIN_RMS = 0.001;
+const ACQUIRE_CLARITY = 0.28;
+const SUSTAIN_CLARITY = 0.45;
+// How long without a usable reading before the display is marked as stale.
+const STALE_AFTER_MS = 400;
+
+function detectPitch(buffer: Float32Array, sampleRate: number, tracking: boolean) {
   if (buffer.length < 1024) return null;
   let mean = 0;
   for (const sample of buffer) mean += sample;
@@ -13,7 +32,7 @@ function detectPitch(buffer: Float32Array, sampleRate: number) {
   let rms = 0;
   for (const sample of buffer) rms += (sample - mean) ** 2;
   // Ignore room noise while still accepting a quiet, close-miked guitar.
-  if (Math.sqrt(rms / buffer.length) < 0.005) return null;
+  if (Math.sqrt(rms / buffer.length) < (tracking ? SUSTAIN_RMS : ACQUIRE_RMS)) return null;
 
   // YIN's cumulative mean normalized difference resists octave errors better
   // than choosing the largest raw autocorrelation peak.
@@ -33,10 +52,12 @@ function detectPitch(buffer: Float32Array, sampleRate: number) {
   }
 
   let bestLag = -1;
+  let clarity = 0;
   for (let lag = minLag; lag <= maxLag; lag++) {
     if (normalized[lag] < 0.15) {
       while (lag < maxLag && normalized[lag + 1] < normalized[lag]) lag++;
       bestLag = lag;
+      clarity = normalized[lag];
       break;
     }
   }
@@ -46,7 +67,8 @@ function detectPitch(buffer: Float32Array, sampleRate: number) {
     for (let lag = minLag; lag <= maxLag; lag++) {
       if (normalized[lag] < minimum) { minimum = normalized[lag]; bestLag = lag; }
     }
-    if (minimum > 0.28) return null;
+    if (minimum > (tracking ? SUSTAIN_CLARITY : ACQUIRE_CLARITY)) return null;
+    clarity = minimum;
   }
 
   const left = normalized[bestLag - 1] ?? normalized[bestLag];
@@ -55,13 +77,17 @@ function detectPitch(buffer: Float32Array, sampleRate: number) {
   const denominator = left - 2 * center + right;
   const offset = Math.abs(denominator) > 1e-9 ? 0.5 * (left - right) / denominator : 0;
   const period = bestLag + Math.max(-1, Math.min(1, offset));
-  return period > 0 ? sampleRate / period : null;
+  return period > 0 ? { frequency: sampleRate / period, clarity } : null;
 }
 
 export default function GuitarTuner() {
   const [active, setActive] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [pitch, setPitch] = useState<number | null>(null);
+  const [live, setLive] = useState(false);
+  const [pickString, setPickString] = useState(false);
+  // null = auto-pick the string closest to what's being played.
+  const [lockedString, setLockedString] = useState<number | null>(null);
   const [inTuneHeld, setInTuneHeld] = useState(false);
   const [error, setError] = useState("");
   const streamRef = useRef<MediaStream | null>(null);
@@ -116,24 +142,36 @@ export default function GuitarTuner() {
       const update = () => {
         if (frame++ % 3 === 0) {
           analyser.getFloatTimeDomainData(samples);
-          const detectedPitch = detectPitch(samples, context.sampleRate);
-          if (detectedPitch !== null) {
-            lastPitchAtRef.current = performance.now();
-            const detectedMidi = 69 + 12 * Math.log2(detectedPitch / 440);
+          const now = performance.now();
+          const previous = smoothedMidiRef.current;
+          const tracking = previous !== null && lastPitchAtRef.current !== null && now - lastPitchAtRef.current < STALE_AFTER_MS;
+          const detection = detectPitch(samples, context.sampleRate, tracking);
+          const detectedMidi = detection ? 69 + 12 * Math.log2(detection.frequency / 440) : null;
+          // Relaxed (low-clarity) readings are only trusted when they stay on the
+          // note already being tracked; anything else is treated as noise.
+          const accepted = detection !== null && detectedMidi !== null && (
+            detection.clarity <= ACQUIRE_CLARITY || (tracking && previous !== null && Math.abs(detectedMidi - previous) < 1)
+          );
+          if (accepted && detectedMidi !== null) {
+            lastPitchAtRef.current = now;
             recentMidiRef.current = [...recentMidiRef.current.slice(-4), detectedMidi];
             const orderedMidi = [...recentMidiRef.current].sort((a, b) => a - b);
             const medianMidi = orderedMidi[Math.floor(orderedMidi.length / 2)];
-            const previous = smoothedMidiRef.current;
-            // Smooth small frame-to-frame changes but keep the display responsive
-            // when a new note is plucked.
-            const smoothedMidi = previous === null ? medianMidi : previous + (medianMidi - previous) * 0.22;
+            // Smooth small frame-to-frame changes, but snap straight to a new
+            // note instead of sliding through the ones in between.
+            const smoothedMidi = previous === null || Math.abs(medianMidi - previous) > 0.6
+              ? medianMidi
+              : previous + (medianMidi - previous) * 0.22;
             smoothedMidiRef.current = smoothedMidi;
             setPitch(440 * 2 ** ((smoothedMidi - 69) / 12));
-          } else if (lastPitchAtRef.current !== null && performance.now() - lastPitchAtRef.current > 280) {
+            setLive(true);
+          } else if (lastPitchAtRef.current !== null && now - lastPitchAtRef.current > STALE_AFTER_MS) {
+            // Keep the last reading on screen (dimmed) until the next note, but
+            // start the next detection fresh.
             lastPitchAtRef.current = null;
             recentMidiRef.current = [];
             smoothedMidiRef.current = null;
-            setPitch(null);
+            setLive(false);
           }
         }
         frameRef.current = requestAnimationFrame(update);
@@ -158,6 +196,7 @@ export default function GuitarTuner() {
     if (context && context.state !== "closed") void context.close();
     setActive(false);
     setPitch(null);
+    setLive(false);
     setInTuneHeld(false);
     smoothedMidiRef.current = null;
     recentMidiRef.current = [];
@@ -176,15 +215,29 @@ export default function GuitarTuner() {
     return stop;
   }, [collapsed]);
 
-  const midi = pitch ? Math.round(69 + 12 * Math.log2(pitch / 440)) : null;
+  const playedMidi = pitch ? 69 + 12 * Math.log2(pitch / 440) : null;
+  const autoString = playedMidi === null ? null : STRINGS.reduce((best, string, index) =>
+    Math.abs(string.midi - playedMidi) < Math.abs(STRINGS[best].midi - playedMidi) ? index : best, 0);
+  const targetString = pickString ? lockedString ?? autoString : null;
+  const target = targetString === null ? null : STRINGS[targetString];
+  // In string mode the needle measures against the chosen string; otherwise
+  // against whichever note is closest.
+  const midi = target ? target.midi : pitch ? Math.round(69 + 12 * Math.log2(pitch / 440)) : null;
   const note = midi === null ? null : NOTE_NAMES[((midi % 12) + 12) % 12];
   const octave = midi === null ? null : Math.floor(midi / 12) - 1;
-  const cents = pitch && midi !== null ? Math.round(1200 * Math.log2(pitch / (440 * 2 ** ((midi - 69) / 12)))) : null;
-  const inTune = cents !== null && Math.abs(cents) <= 5;
+  let rawCents = pitch && midi !== null ? 1200 * Math.log2(pitch / (440 * 2 ** ((midi - 69) / 12))) : null;
+  // A picked string can read an octave off from a strong harmonic; fold it back.
+  if (target && rawCents !== null) {
+    while (rawCents > 600) rawCents -= 1200;
+    while (rawCents < -600) rawCents += 1200;
+  }
+  const cents = rawCents === null ? null : Math.round(rawCents);
+  const inTune = live && cents !== null && Math.abs(cents) <= 5;
   const pitchKey = note !== null && octave !== null ? `${note}${octave}` : null;
   const pitchColor = cents === null ? "#94a3b8" : inTune ? "#34d399" : cents < 0 ? "#38bdf8" : "#fb7185";
   const pitchStatus = cents === null
     ? active ? "PLAY A STRING" : ""
+    : !live ? "LAST READING · PLAY AGAIN"
     : inTune ? inTuneHeld ? "IN TUNE · HELD" : "HOLD STEADY FOR 2 SECONDS"
     : cents < 0 ? "FLAT · TUNE UP" : "SHARP · TUNE DOWN";
   const markerPosition = cents === null ? 50 : Math.max(0, Math.min(100, 50 + cents * 2));
@@ -235,6 +288,7 @@ export default function GuitarTuner() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3"><h2 className="text-[.65rem] font-bold uppercase tracking-[.18em] text-[#ff9dcd]">Tuner</h2>{!collapsed && !error && <span className={`rounded-full px-2.5 py-1 text-[.6rem] font-bold uppercase tracking-[.12em] ${active ? "bg-emerald-300/10 text-emerald-200" : "bg-white/[.06] text-white/45"}`}>{active ? "Mic on" : "Starting"}</span>}</div>
       <div className="flex items-center gap-3">
+        {!collapsed && <button type="button" aria-pressed={pickString} onClick={() => setPickString(value => !value)} className={`rounded-full border px-2.5 py-1 text-[.6rem] font-bold uppercase tracking-[.12em] transition ${pickString ? "border-[#ff66b4]/60 bg-[#ff66b4]/15 text-[#ff9dcd]" : "border-white/15 bg-transparent text-white/55 hover:text-white"}`}>Pick string</button>}
         {error && <button type="button" onClick={() => void start()} className="text-xs font-bold text-white underline underline-offset-4">Try again</button>}
         <button type="button" aria-expanded={!collapsed} aria-label={collapsed ? "Expand tuner" : "Collapse tuner"} onClick={() => setCollapsed(value => !value)} className="grid h-9 w-9 place-items-center rounded-full border-0 bg-transparent text-white/70 transition hover:bg-white/10 hover:text-white">
           <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-5 w-5 transition-transform ${collapsed ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
@@ -242,11 +296,15 @@ export default function GuitarTuner() {
       </div>
     </div>
     {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
+    {!collapsed && !error && pickString && <div role="group" aria-label="Target string" className="mt-4 flex flex-wrap gap-2">
+      <button type="button" aria-pressed={lockedString === null} onClick={() => setLockedString(null)} className={`grid h-9 flex-1 place-items-center rounded-lg border px-3 text-[.65rem] font-bold uppercase tracking-[.12em] transition sm:flex-none ${lockedString === null ? "border-[#ff66b4] bg-[#ff66b4]/20 text-white" : "border-white/10 bg-white/[.04] text-white/60 hover:text-white"}`}>Auto</button>
+      {STRINGS.map((string, index) => <button key={string.midi} type="button" aria-pressed={lockedString === index} onClick={() => setLockedString(current => current === index ? null : index)} className={`grid h-9 min-w-9 flex-1 place-items-center rounded-lg border text-sm font-black transition sm:flex-none sm:px-3 ${lockedString === index ? "border-[#ff66b4] bg-[#ff66b4]/20 text-white" : lockedString === null && targetString === index ? "border-[#ff66b4]/50 bg-[#ff66b4]/10 text-[#ff9dcd]" : "border-white/10 bg-white/[.04] text-white/60 hover:text-white"}`}>{string.label}<span className="sr-only"> string, {NOTE_NAMES[string.midi % 12]}{Math.floor(string.midi / 12) - 1}</span></button>)}
+    </div>}
     {!collapsed && !error && <div className="mt-5 grid items-center gap-5 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-7">
-      <div className="mx-auto grid h-24 w-24 place-items-center rounded-2xl border-2 bg-black/25 text-center shadow-inner" style={{ borderColor: `${pitchColor}88`, color: pitchColor, boxShadow: `0 0 24px ${pitchColor}18, inset 0 0 18px ${pitchColor}10` }} aria-live="polite" aria-label={note ? `${note}${octave}` : "No pitch detected"}>
+      <div className={`mx-auto grid h-24 w-24 place-items-center rounded-2xl border-2 bg-black/25 text-center shadow-inner transition-opacity ${live || !note ? "opacity-100" : "opacity-50"}`} style={{ borderColor: `${pitchColor}88`, color: pitchColor, boxShadow: `0 0 24px ${pitchColor}18, inset 0 0 18px ${pitchColor}10` }} aria-live="polite" aria-label={note ? `${note}${octave}` : "No pitch detected"}>
         {note ? <span className="flex items-baseline font-black tabular-nums"><span className="text-4xl leading-none">{note}</span><sub className="ml-1 text-sm">{octave}</sub></span> : <span className="text-3xl font-bold text-white/25">—</span>}
       </div>
-      <div className="min-w-0">
+      <div className={`min-w-0 transition-opacity ${live || cents === null ? "opacity-100" : "opacity-60"}`}>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <div><p className="text-sm font-extrabold tracking-[.08em]" style={{ color: pitchColor }}>{pitchStatus}</p><p className="mt-1 text-xs tabular-nums text-white/55">{cents === null ? "Play one string at a time" : `${cents > 0 ? "+" : ""}${cents} cents`}</p></div>
           <p className="text-sm font-semibold tabular-nums text-white/70">{pitch ? `${pitch.toFixed(1)} Hz` : ""}</p>
