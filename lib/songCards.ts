@@ -32,14 +32,14 @@ const SONG_CARDS: Record<string, SongCardText> = {
     oneLiner: "Some voices never fade — they just guide you from within.",
     powers: [
       { name: "Northern Star", description: "Uses the memory of someone you love to guide you through darkness." },
-      { name: "Memory Loop", description: "Traps a familiar soul inside a melody that never fades." },
+      { name: "Memory Loop", description: "You run through my mind like a melody that never fades." },
     ],
   },
   "AM I PRETTY WHEN I CRY?": {
     oneLiner: "You were never the problem — you just couldn’t see it yet.",
     powers: [
       { name: "Glass Stare", description: "Reveals the distorted reflection created by your own insecurities." },
-      { name: "Inner Glow", description: "Breaks through insecurity to reveal real self-worth." },
+      { name: "Inner Glow", description: "Breaks through insecurity, revealing a quiet, undeniable self-worth beneath the surface." },
     ],
   },
   "AMERICAN DREAM": {
@@ -137,7 +137,7 @@ const SONG_CARDS: Record<string, SongCardText> = {
     oneLiner: "When chaos feels like connection, and that’s enough for tonight.",
     powers: [
       { name: "Faded Smile", description: "Conceals emotional uncertainty beneath a moment of euphoria." },
-      { name: "Passion Fog", description: "Releases a rush of emotion that clouds all logic." },
+      { name: "Passion Fog", description: "A steamy rush of emotion that clouds all logic." },
     ],
   },
   "GAME BOY HEART": {

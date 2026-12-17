@@ -75,7 +75,7 @@ export const SONG_ELEMENT_MAPPING: Record<string, ElementType> = {
   "always-on-my-mind-acoustic": "heart", 
   "always-on-my-mind-remix": "heart",
   "baby": "heart",
-  "be-my-bee": "heart",
+  "be-my-bee": "darkness",
   "collide": "heart",
   "colors-of-our-home": "heart",
   "colors-of-our-home-acoustic": "heart",
@@ -89,15 +89,15 @@ export const SONG_ELEMENT_MAPPING: Record<string, ElementType> = {
   "were-just-friends-mickey-jas-remix": "heart",
   
   // Lightning songs
-  "american-dream": "lightning",
+  "american-dream": "darkness",
   "brain-freeze": "lightning", 
   "feeling-this": "lightning",
   "game-boy-heart": "lightning",
-  "home": "lightning",
+  "home": "water",
   "house-party": "lightning",
   "kid-forever": "lightning",
   "pokemon": "lightning",
-  "blue": "lightning",
+  "blue": "water",
   
   // Water songs
   "ocean-girl": "water",

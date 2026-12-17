@@ -28,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const amount = Number(body.amount);
   const purchasedOn = body.purchased_on || null;
   const quantity = body.quantity === "" || body.quantity == null ? null : Number(body.quantity);
-  if (!Number.isFinite(amount) || amount < 0 || Math.round(amount * 100) !== amount * 100) return NextResponse.json({ error: "Enter a valid purchase amount." }, { status: 400 });
+  if (!Number.isFinite(amount) || amount < 0 || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) return NextResponse.json({ error: "Enter a valid purchase amount." }, { status: 400 });
   if (purchasedOn !== null && (typeof purchasedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(purchasedOn))) return NextResponse.json({ error: "Enter a valid purchase date." }, { status: 400 });
   if (quantity !== null && (!Number.isInteger(quantity) || quantity < 0)) return NextResponse.json({ error: "Quantity must be a whole number of zero or more." }, { status: 400 });
   const db = getSupabaseAdmin();

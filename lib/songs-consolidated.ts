@@ -1,6 +1,7 @@
 import { slugify } from "@/lib/slug";
 import { supabaseTrackUrl } from "@/lib/supabaseTrackUrl";
 import { canonicalSongMeaning } from "@/lib/songMeanings";
+import { songElement } from "@/lib/songElements";
 
 export type ElementKind = 'WATER' | 'HEART' | 'LIGHTNING' | 'DARKNESS' | 'FIRE' | 'EARTH' | 'AIR';
 
@@ -128,6 +129,9 @@ const ELEMENT_THEMES: Record<ElementKind, { bg: Song['bg']; theme: Record<string
 
 // Function to determine element based on song content
 function getElementForSong(title: string, slug: string): ElementKind {
+  const approved = songElement(title) || songElement(slug);
+  if (approved) return approved;
+
   const s = slug.toLowerCase();
   const t = title.toLowerCase();
   

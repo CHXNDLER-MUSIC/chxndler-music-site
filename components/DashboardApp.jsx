@@ -999,7 +999,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
       // Released songs that live only in public.songs, so the dropdown stays
       // complete while the request is loading or if it fails.
       const dbOnlySongs = [
-        { id: 'make-believe', title: 'MAKE BELIEVE', icon: 'water' },
+        { id: 'make-believe', title: 'MAKE BELIEVE', icon: 'lightning' },
         { id: 'sugar-were-going-down', title: "SUGAR, WE'RE GOING DOWN", icon: 'heart' },
         { id: 'whats-my-age-again', title: "WHAT'S MY AGE AGAIN?", icon: 'lightning' },
       ]

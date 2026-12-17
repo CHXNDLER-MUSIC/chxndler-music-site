@@ -64,8 +64,8 @@ export const SONG_PLANET_DATA: Record<string, {
     surfaceElements: "Deep cracks, barren plains, no vegetation"
   },
   "cheerleader": {
-    element: "darkness", 
-    color: "#000000",
+    element: "heart", 
+    color: "#FC54AF",
     surface: "Black asphalt terrain with faded white lines like abandoned stadium floor",
     atmosphere: "Faint echo of crowd cheers in static, neon scoreboard flashes glitching",
     shape: "Round, smooth but with flat plateau tops",
@@ -122,16 +122,16 @@ export const SONG_PLANET_DATA: Record<string, {
     surfaceElements: "Carousel ridges, toy block mountains"
   },
   "be-my-bee": {
-    element: "heart",
-    color: "#FC54AF",
+    element: "darkness",
+    color: "#000000",
     surface: "Golden honeycomb crust glowing from within, dripping molten honey",
     atmosphere: "Warm pollen mist shimmering like glitter", 
     shape: "Hex-patterned globe",
     surfaceElements: "Honeycomb surface, flower meadows, nectar pools"
   },
   "be-my-bee-acoustic": {
-    element: "heart",
-    color: "#FC54AF",
+    element: "darkness",
+    color: "#000000",
     surface: "Golden honeycomb crust with pink nectar pools replacing green",
     atmosphere: "Warm pollen mist shimmering pinkish gold",
     shape: "Hex-patterned globe",
@@ -178,8 +178,8 @@ export const SONG_PLANET_DATA: Record<string, {
     surfaceElements: "Canyons glowing violet, rose gardens sprouting"
   },
   "pink-moon": {
-    element: "heart",
-    color: "#FC54AF",
+    element: "darkness",
+    color: "#000000",
     surface: "Bright pink glowing terrain illuminated with neon lights",
     atmosphere: "Neon glow mist orbiting like auroras",
     shape: "Rounded neon orb",
@@ -228,16 +228,16 @@ export const SONG_PLANET_DATA: Record<string, {
 
   // LIGHTNING PLANETS
   "american-dream": {
-    element: "lightning",
-    color: "#F2EF1D",
+    element: "darkness",
+    color: "#000000",
     surface: "Neon yellow skyscraper formations like jagged teeth covered in glowing billboards",
     atmosphere: "Smog of green lightning bolts shaped like dollar signs",
     shape: "Jagged high-rise sphere", 
     surfaceElements: "Skyscrapers, digital billboards"
   },
   "blue": {
-    element: "lightning",
-    color: "#F2EF1D",
+    element: "water",
+    color: "#38B6FF",
     surface: "Yellow crust covered with stormy sapphire-blue clouds",
     atmosphere: "Electric rain flashing between blue and gold",
     shape: "Rounded glowing orb",
@@ -276,16 +276,16 @@ export const SONG_PLANET_DATA: Record<string, {
     surfaceElements: "Pixel platforms, arcade hills"
   },
   "home": {
-    element: "lightning",
-    color: "#F2EF1D", 
+    element: "water",
+    color: "#38B6FF", 
     surface: "Golden stitched quilt patches glowing softly",
     atmosphere: "Amber lantern haze and warm smoke drifting",
     shape: "Round cozy orb",
     surfaceElements: "Patchwork lands, lantern-lit cottages"
   },
   "home-acoustic": {
-    element: "lightning",
-    color: "#F2EF1D", 
+    element: "water",
+    color: "#38B6FF", 
     surface: "Golden quilt patches mixed with pink and blue accents",
     atmosphere: "Amber lantern haze with pink-blue smoke drifting",
     shape: "Round cozy orb",
@@ -1103,8 +1103,8 @@ export function buildPlanetSongs(): { hudSongs: HudSong[]; holoSongs: HoloSong[]
     ["ALWAYS ON MY MIND (ACOUSTIC)", "heart"],
     ["ALWAYS ON MY MIND (REMIX)", "heart"],
     ["BABY", "heart"],
-    ["BE MY BEE", "heart"],
-    ["BE MY BEE (ACOUSTIC)", "heart"],
+    ["BE MY BEE", "darkness"],
+    ["BE MY BEE (ACOUSTIC)", "darkness"],
     ["COLLIDE", "heart"],
     ["COLORS OF OUR HOME", "heart"],
     ["COLORS OF OUR HOME (ACOUSTIC)", "heart"],
@@ -1113,7 +1113,7 @@ export function buildPlanetSongs(): { hudSongs: HudSong[]; holoSongs: HoloSong[]
     ["I MIGHT FALL IN LOVE WITH YOU (ACOUSTIC)", "heart"],
     ["LOVE ME", "heart"],
     ["LOVE ME (ACOUSTIC)", "heart"],
-    ["PINK MOON", "heart"],
+    ["PINK MOON", "darkness"],
     ["SOMEBODY TO LOVE", "heart"],
     ["TIENES UN AMIGO", "heart"],
     ["WE'RE JUST FRIENDS", "heart"],
@@ -1128,14 +1128,14 @@ export function buildPlanetSongs(): { hudSongs: HudSong[]; holoSongs: HoloSong[]
     ["OCEAN GIRL (REMIX)", "water"],
     
     // LIGHTNING ELEMENT SONGS
-    ["AMERICAN DREAM", "lightning"],
-    ["BLUE", "lightning"],
-    ["BLUE (ACOUSTIC)", "lightning"],
+    ["AMERICAN DREAM", "darkness"],
+    ["BLUE", "water"],
+    ["BLUE (ACOUSTIC)", "water"],
     ["BRAIN FREEZE", "lightning"],
     ["FEELING THIS", "lightning"],
     ["GAME BOY HEART", "lightning"],
-    ["HOME", "lightning"],
-    ["HOME (ACOUSTIC)", "lightning"],
+    ["HOME", "water"],
+    ["HOME (ACOUSTIC)", "water"],
     ["HOUSE PARTY", "lightning"],
     ["HOUSE PARTY (ACOUSTIC)", "lightning"],
     ["KID FOREVER", "lightning"],
@@ -1147,6 +1147,40 @@ export function buildPlanetSongs(): { hudSongs: HudSong[]; holoSongs: HoloSong[]
     ["MR. BRIGHTSIDE", "darkness"],
     ["PARIS", "darkness"],
     
+    // REMAINING CATALOG
+    ["A LITTLE SOUL", "heart"],
+    ["ALMOST HUMAN", "heart"],
+    ["CHEERLEADER", "heart"],
+    ["DON'T EAT THE HOMIES", "heart"],
+    ["HOLY", "heart"],
+    ["HOW TO LOVE", "heart"],
+    ["I LIKE ME BETTER", "heart"],
+    ["MY MOM THINKS I'M FAMOUS", "heart"],
+    ["PLAY HOUSE", "heart"],
+    ["SOMEBODY TOO", "heart"],
+    ["SUGAR, WE'RE GOING DOWN", "heart"],
+    ["THREE CHEERS FOR FIVE YEARS", "heart"],
+    ["WHO TAUGHT YOU TO LOVE?", "heart"],
+    ["YOU FEEL IT", "heart"],
+    ["CHUCKS ON", "lightning"],
+    ["COPYCAT", "lightning"],
+    ["LIKE THIS", "lightning"],
+    ["LOVE AT FIRST SWIPE", "lightning"],
+    ["MAKE BELIEVE", "lightning"],
+    ["STUDIO", "lightning"],
+    ["SUPERSTAR", "lightning"],
+    ["WHAT'S MY AGE AGAIN?", "lightning"],
+    ["WOW NO COW", "lightning"],
+    ["I'M ON VACATION", "water"],
+    ["LOST IN BERMUDA", "water"],
+    ["TIDE IN", "water"],
+    ["AM I PRETTY WHEN I CRY?", "darkness"],
+    ["BAD IDEA", "darkness"],
+    ["EMO GIRL", "darkness"],
+    ["HAPPY MEAL", "darkness"],
+    ["I WOULD DIE FOR YOUR LOVE", "darkness"],
+    ["PLAYDOUGH", "darkness"],
+
     // Legacy mappings (keeping for compatibility)
     ["BELIEVE IN ME", "heart"],
     ["LOVE", "heart"],
@@ -1171,7 +1205,7 @@ export function buildPlanetSongs(): { hudSongs: HudSong[]; holoSongs: HoloSong[]
   const ordered = [...tracks].sort((a, b) => (a.title || "").localeCompare(b.title || "", undefined, { sensitivity: "base" }));
   ordered.forEach((t, i) => {
     const id = (t.slug || `track-${i + 1}`);
-    const element = TITLE_ELEMENT_MAP[id] ?? pickElement(id, i);
+    const element = TITLE_ELEMENT_MAP[id] ?? TITLE_ELEMENT_MAP[id.replace(/-(acoustic|remix)$/, "")] ?? pickElement(id, i);
     const color = ELEMENT_COLORS[element];
 
     hudSongs.push({ id, title: t.title, icon: element, color, hasLyrics: (t as any).hasLyrics !== false });
