@@ -4,9 +4,14 @@ Up up in the studio, studio
 I’ll be in the studio
 I’ll be in the studio
 
-Alien kid, I was born out in space Head in the stars since the very first day Spent my whole life tryna find my place
+Alien kid, I was born out in space
+Head in the stars since the very first day
+Spent my whole life tryna find my place
 Dreaming that one day I could fly away
-Only got one life, one shot, I ain't taking it slow Strapped my heart to a rocket, ready to blow Where we even going? I don’t care, I don’t know If I'm leaving this world, take you wherever I go
+Only got one life, one shot, I ain't taking it slow
+Strapped my heart to a rocket, ready to blow
+Where we even going? I don’t care, I don’t know
+If I'm leaving this world, take you wherever I go
 Earth in the rear view, we’re moving fast
 Two runaway kids, we ain’t turning back
 Got the whole universe and one hell of a view
