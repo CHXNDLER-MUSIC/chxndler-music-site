@@ -1,7 +1,7 @@
 "use client";
 
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Paperclip, Plus } from "lucide-react";
+import { ArrowLeft, ChevronDown, Paperclip, Plus } from "lucide-react";
 
 type Category = "Software" | "Merch" | "Advertising";
 type FinanceRecord = {
@@ -56,6 +56,10 @@ const trackedAmount = (r: FinanceRecord) => r.payment_instances?.some(payment =>
 // Vendors shown as one section holding each of their items. The items stay separate records, with their own payments and receipts.
 const groupedVendors: Record<string, string> = { godaddy: "Go Daddy" };
 const vendorGroup = (r: FinanceRecord) => r.category === "Software" ? groupedVendors[r.vendor.toLowerCase().replace(/[^a-z]/g, "")] || null : null;
+// An expense's name says what it's for, so it is the subcategory: "Website" and "Website (The After Party)" count together.
+const subcategoryOf = (r: FinanceRecord) => r.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || r.name;
+const categoryColors: Record<Category, string> = { Software: "#7dd3fc", Merch: "#fcd34d", Advertising: "#c4b5fd" };
+const subcategoryColors = ["#38BDF8", "#F59E0B", "#FD52AF", "#22C55E", "#A855F7", "#FDE047", "#F43F5E", "#14B8A6", "#EA580C", "#818CF8", "#A3E635", "#E879F9", "#FDA4AF", "#D4A373"];
 const categoryTone: Record<Category, string> = { Software: "text-sky-300 bg-sky-300/10", Merch: "text-amber-300 bg-amber-300/10", Advertising: "text-violet-300 bg-violet-300/10" };
 const statusTone: Record<string, string> = { active: "text-emerald-300", running: "text-emerald-300", received: "text-emerald-300", paid: "text-emerald-300", ordered: "text-sky-300", planned: "text-amber-200", needs_review: "text-amber-200", unknown: "text-white/50", unpaid: "text-white/60", cancelled: "text-white/35", completed: "text-white/60" };
 
@@ -64,7 +68,9 @@ export default function FinanceTab() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [recurringView, setRecurringView] = useState<"monthly" | "annual">("monthly");
-  const [filter, setFilter] = useState<Category | "All" | "Recurring">("All");
+  const [filter, setFilterValue] = useState<Category | "All" | "Recurring">("All");
+  const [subcategory, setSubcategory] = useState<string | null>(null);
+  const setFilter = (next: Category | "All" | "Recurring") => { setFilterValue(next); setSubcategory(null); };
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -107,10 +113,17 @@ export default function FinanceTab() {
   }, [records]);
   const breakdown = useMemo(() => ([{ category: "Software" as Category, value: totals.software }, { category: "Merch" as Category, value: totals.merch }, { category: "Advertising" as Category, value: totals.advertising }]), [totals]);
   const maxBreakdown = Math.max(...breakdown.map(x => x.value), 0);
+  // The chosen category split into what it was spent on, largest first. Colors go by name, so they don't move when costs change.
+  const subcategories = useMemo(() => {
+    const sums = new Map<string, number>();
+    for (const record of records) if (record.category === chartCategory) sums.set(subcategoryOf(record), (sums.get(subcategoryOf(record)) || 0) + trackedAmount(record));
+    return [...sums].sort(([a], [b]) => a.localeCompare(b)).map(([name, value], index) => ({ name, value, color: subcategoryColors[index % subcategoryColors.length] })).sort((a, b) => b.value - a.value);
+  }, [records, chartCategory]);
+  const maxSubcategory = Math.max(...subcategories.map(x => x.value), 0);
   const filtered = useMemo(() => records.filter(r => {
     const emptyAdPlaceholder = r.category === "Advertising" && r.amount === null && r.actual_amount === null && !r.campaign_start && !r.campaign_end && !r.notes && !r.description;
-    return (!emptyAdPlaceholder || filter !== "All") && (filter === "All" || (filter === "Recurring" ? isRecurring(r) : r.category === filter)) && `${r.name} ${r.vendor} ${r.description} ${r.notes}`.toLowerCase().includes(query.toLowerCase());
-  }).sort((a, b) => (filter === "Recurring" ? recurringCost(b, recurringView) - recurringCost(a, recurringView) : 0) || a.name.localeCompare(b.name)), [records, filter, query, recurringView]);
+    return (!emptyAdPlaceholder || filter !== "All") && (filter === "All" || (filter === "Recurring" ? isRecurring(r) : r.category === filter)) && (!subcategory || subcategoryOf(r) === subcategory) && `${r.name} ${r.vendor} ${r.description} ${r.notes}`.toLowerCase().includes(query.toLowerCase());
+  }).sort((a, b) => (filter === "Recurring" ? recurringCost(b, recurringView) - recurringCost(a, recurringView) : 0) || a.name.localeCompare(b.name)), [records, filter, subcategory, query, recurringView]);
   // Each entry is one expense, or a vendor section with its items. Sections sort among the other rows by vendor name or combined cost.
   const entries = useMemo(() => {
     const list: Array<{ vendor: string | null; records: FinanceRecord[] }> = [];
@@ -260,18 +273,33 @@ export default function FinanceTab() {
     </header>
 
     <section aria-label="Spending summary" className="overflow-hidden rounded-xl border border-white/[.08] bg-[#111114]/70">
-      <div className="flex justify-end px-3 pt-3 sm:px-5 sm:pt-4"><div role="group" className="flex rounded-lg bg-white/[.05] p-1" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button type="button" key={v} aria-pressed={recurringView === v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
-      <div className="mt-2 grid w-full grid-cols-2 divide-x divide-white/[.08]">
+      <div className="flex justify-end px-2 pt-2 sm:px-3"><div role="group" className="flex rounded-lg bg-white/[.05] p-0.5" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button type="button" key={v} aria-pressed={recurringView === v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
+      <div className="grid w-full grid-cols-2 divide-x divide-white/[.08]">
         <Kpi label={recurringView === "monthly" ? "MONTHLY" : "ANNUAL"} value={activeRecurringCount ? `${exactCash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} onClick={() => setFilter(filter === "Recurring" ? "All" : "Recurring")} selected={filter === "Recurring"} accent="pink" />
         <Kpi label="TOTAL" value={cash(totals.total)} onClick={() => setFilter("All")} accent="blue" />
       </div>
-      <div className="border-t border-white/[.08] p-4 sm:p-5"><div role="group" aria-label="Tracked costs by category; select a category to filter the expense tracker" className="grid h-44 grid-cols-3 gap-4 border-b border-white/[.08] px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = category === "Software" ? "#7dd3fc" : category === "Merch" ? "#fcd34d" : "#c4b5fd"; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setFilter(selected ? "All" : category)} className="group flex min-w-0 flex-col items-center justify-end gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]"><div className="flex h-28 w-full max-w-28 flex-col justify-end"><span className="mb-2 text-center text-xs font-semibold tabular-nums transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter,box-shadow] group-hover:brightness-110" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value && selected ? "inset 0 0 1.25rem rgba(255,255,255,.65)" : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="pb-2 text-center text-xs font-semibold transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{category}</span></button>; })}</div></div>
+      <div className="border-t border-white/[.08] px-3 pb-2 pt-3 sm:px-5">{chartCategory ? <>
+        <div className="-mt-1.5 mb-1 flex items-center gap-1">
+          <button type="button" autoFocus aria-label="Back to all categories" title="Back to all categories" onClick={() => setFilter("All")} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-white/75 transition hover:bg-white/[.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]"><ArrowLeft aria-hidden="true" className="h-5 w-5"/></button>
+          <h3 className="text-sm font-bold uppercase tracking-[.1em]" style={{ color: categoryColors[chartCategory] }}>{chartCategory} <span className="tabular-nums text-white">{cash(breakdown.find(item => item.category === chartCategory)?.value || 0)}</span></h3>
+        </div>
+        {subcategories.length ? <div className="overflow-x-auto"><div role="group" aria-label={`${chartCategory} costs by subcategory; select one to filter the expense tracker`} className="flex min-w-full gap-2 sm:gap-4">{subcategories.map(({ name, value, color }) => {
+          const selected = subcategory === name;
+          return <button key={name} type="button" aria-pressed={selected} aria-label={`${name}: ${cash(value)}`} title={`${name}: ${cash(value)}`} onClick={() => setSubcategory(selected ? null : name)} className={`flex min-w-[4.5rem] flex-1 flex-col items-center rounded-lg px-1 py-1 transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FD52AF] sm:min-w-[5.5rem] ${selected ? "brightness-[1.35]" : subcategory ? "opacity-50 hover:opacity-100" : "hover:brightness-110"}`}>
+            <span className="flex h-28 w-full flex-col items-center justify-end border-b border-white/15">
+              <span className="mb-1 text-xs font-semibold tabular-nums sm:text-sm" style={{ color }}>{cash(value)}</span>
+              <span className="w-full max-w-[5rem] rounded-t-lg" style={{ height: value && maxSubcategory ? `max(.2rem, ${value / maxSubcategory * 76}%)` : 0, backgroundColor: color }}/>
+            </span>
+            <span className="mt-2 w-full break-words text-center text-[.65rem] font-semibold leading-tight sm:text-xs" style={{ color }}>{name}</span>
+          </button>;
+        })}</div></div> : <p className="grid h-36 place-items-center text-sm text-white/45">No {chartCategory.toLowerCase()} expenses yet.</p>}
+      </> : <div role="group" aria-label="Tracked costs by category; select a category to filter the expense tracker" className="grid h-36 grid-cols-3 gap-4 px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = categoryColors[category]; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setFilter(selected ? "All" : category)} className="group flex min-w-0 flex-col items-center justify-end gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]"><div className="flex h-24 w-full max-w-28 flex-col justify-end"><span className="mb-1 text-center text-xs font-semibold tabular-nums transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter,box-shadow] group-hover:brightness-110" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value && selected ? "inset 0 0 1.25rem rgba(255,255,255,.65)" : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="text-center text-xs font-semibold transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{category}</span></button>; })}</div>}</div>
     </section>
 
     {upcomingRenewals.length > 0 && <details className="rounded-xl border border-white/[.08] bg-[#111114]/70 px-4 py-3"><summary className="cursor-pointer text-xs font-semibold text-white/75">Upcoming renewals <span className="ml-1 font-normal text-white/40">{upcomingRenewals.length}</span></summary><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{upcomingRenewals.map(r => <button key={r.id} onClick={() => openEdit(r)} className="flex items-center justify-between gap-3 rounded-lg bg-white/[.03] px-3 py-2 text-left text-xs hover:bg-white/[.06]"><span className="truncate">{r.vendor || r.name}</span><span className="shrink-0 text-white/50">{dateLabel(r.renewal_date)}</span></button>)}</div></details>}
 
     <section aria-label="Expense tracker">
-      {filter !== "All" && <div className="mb-3 flex min-h-8 items-center justify-between gap-3"><h3 className="text-sm font-semibold">{filter === "Recurring" ? `${recurringView === "monthly" ? "Monthly" : "Annual"} breakdown` : chartCategory}</h3><button type="button" onClick={() => setFilter("All")} className="rounded-md px-2 py-1.5 text-xs font-semibold text-[#ff9dcd] hover:bg-white/[.08] hover:text-white">Show all</button></div>}
+      {filter !== "All" && <div className="mb-3 flex min-h-8 items-center justify-between gap-3"><h3 className="text-sm font-semibold">{filter === "Recurring" ? `${recurringView === "monthly" ? "Monthly" : "Annual"} breakdown` : subcategory ? `${chartCategory} · ${subcategory}` : chartCategory}</h3><button type="button" onClick={() => setFilter("All")} className="rounded-md px-2 py-1.5 text-xs font-semibold text-[#ff9dcd] hover:bg-white/[.08] hover:text-white">Show all</button></div>}
       <div className="mb-3">
         <label className="sr-only" htmlFor="finance-search">Search expenses</label><input id="finance-search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search item or vendor" className="w-full rounded-lg border border-white/10 bg-[#111114] px-3 py-2.5 text-sm outline-none placeholder:text-white/35 focus:border-[#FD52AF]/60" />
       </div>
@@ -317,7 +345,7 @@ function statusOptions(category: Category): [string, string][] {
 }
 function Kpi({ label, value, accent, onClick, selected = false }: { label: string; value: string; accent: "pink" | "blue"; onClick: () => void; selected?: boolean }) {
   const tone = accent === "pink" ? "text-pink-300" : "text-sky-200";
-  return <button type="button" aria-pressed={selected} onClick={onClick} className={`min-w-0 px-4 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-5 ${tone} ${selected ? "bg-white/[.07]" : "hover:bg-white/[.04]"}`}><p className="truncate text-[11px] font-semibold sm:text-xs">{label}</p><p className="mt-1.5 truncate text-lg font-semibold tracking-tight tabular-nums sm:text-xl">{value}</p></button>;
+  return <button type="button" aria-pressed={selected} onClick={onClick} className={`min-w-0 px-4 pb-2 pt-1 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-5 ${tone} ${selected ? "bg-white/[.07]" : "hover:bg-white/[.04]"}`}><p className="truncate text-[11px] font-semibold sm:text-xs">{label}</p><p className="truncate text-lg font-semibold leading-tight tracking-tight tabular-nums sm:text-xl sm:leading-tight">{value}</p></button>;
 }
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   const style = "mt-1 w-full rounded-lg border border-white/10 bg-[#0c0c0f] px-3 py-2 text-sm text-white outline-none focus:border-[#FD52AF]/60";
