@@ -5,6 +5,7 @@ import { useLogOnChange } from "@/lib/useLogOnChange";
 import GlowingHamburgerMenu from "./GlowingHamburgerMenu";
 import CodeButton from "./CodeButton";
 import ChxndlerButton from "./ChxndlerButton";
+import { openMusicLibrary } from "@/lib/musicLibraryRequest";
 import CodeModal from "./CodeModal";
 import JourneyModal from "./JourneyModal";
 import BinderModal from "./BinderModal";
@@ -67,7 +68,9 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
   // Listen for modal trigger events from chat panel buttons
   useEffect(() => {
     const handleOpenBinderModal = () => {
-      try { onBeamColorChange?.('pink-modal'); } catch {}
+      // The store can be open when a purchase sends you here; the Binder replaces it.
+      setHeartCoinOpen(false);
+      try { window.dispatchEvent(new CustomEvent('closeHeartCoinModal')); } catch {}
       setBinderOpen(true);
     };
 
@@ -219,7 +222,7 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
           setJourneyOpen(true);
           break;
         case "BINDER":
-          try { onBeamColorChange?.('pink-modal'); } catch {}
+          // The Binder covers the cockpit, so leave the displays behind it as they are.
           setBinderOpen(true);
           break;
         case "JOURNAL":
@@ -327,10 +330,7 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
       {binderOpen && (
         <BinderModal
           open={binderOpen}
-          onClose={() => {
-            setBinderOpen(false);
-            try { onBeamColorChange?.('off'); } catch {}
-          }}
+          onClose={() => setBinderOpen(false)}
         />
       )}
       {/* Badges popout */}
@@ -454,6 +454,12 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
           }
         }}
         onOpenWelcomeHome={() => setWelcomeHomeOpen(true)}
+        onExploreSongs={(element) => {
+          setChxndlerOpen(false);
+          // Switch the beam straight to blue, which opens the music display
+          try { onBeamColorChange?.('blue'); } catch {}
+          openMusicLibrary(element);
+        }}
       />
       {/* Hidden HeartCoinButton to handle the store modal functionality */}
       <HeartCoinButton

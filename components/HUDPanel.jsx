@@ -65,6 +65,7 @@ const FlatWorldMap = dynamic(() => import("@/components/FlatWorldMap"), {
 });
 import { DEBUG_MEDIA, dlog, dwarn } from "@/lib/debug";
 import { ElementIcon as OptimizedElementIcon } from "@/lib/elementIcons";
+import { OPEN_MUSIC_LIBRARY_EVENT } from "@/lib/musicLibraryRequest";
 import { sfx } from "@/lib/sfx";
 import { usePlanetRewardsContext } from "@/components/PlanetRewardsProvider";
 import { useFocusElementOfDay } from "@/hooks/useFocusElementOfDay";
@@ -213,6 +214,12 @@ const HUDPanel = React.memo(function HUDPanel({
   // Toggle visibility of the 3D planets layer
   // Default off; lazy-load planets when user clicks the button
   const [showPlanets, setShowPlanets] = useState(false);
+  // The song list is hidden behind the planets view, so leave it when the library is requested.
+  useEffect(() => {
+    const showControls = () => setShowPlanets(false);
+    window.addEventListener(OPEN_MUSIC_LIBRARY_EVENT, showControls);
+    return () => window.removeEventListener(OPEN_MUSIC_LIBRARY_EVENT, showControls);
+  }, []);
   // Remove problematic component state that causes React CurrentOwner issues
   const [threeFailed, setThreeFailed] = useState(null);
   const [mounted, setMounted] = useState(false);

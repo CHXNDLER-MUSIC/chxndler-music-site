@@ -413,7 +413,6 @@ export default function ProfileBar({
     const handleOpenDigitalBinder = () => {
       setActivePanel('binder');
       setPreselectedCard(null);
-      try { onCloseBlueDisplay?.(); } catch {}
     };
 
     window.addEventListener('openDigitalBinder', handleOpenDigitalBinder);
@@ -544,7 +543,6 @@ export default function ProfileBar({
           onClose={() => {
             setActivePanel(null);
             setPreselectedCard(null); // Reset preselected card when closing
-            try { onOpenBlueDisplay?.(); } catch {}
           }} 
           preselectedCard={preselectedCard}
           onOpenHeartCoin={onOpenHeartCoin}

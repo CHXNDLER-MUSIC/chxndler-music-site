@@ -9,6 +9,7 @@ import { playerStore } from "@/store/usePlayerStore";
 import { useCycleList } from "@/lib/useCycleList";
 import { ElementIcon as OptimizedElementIcon } from "@/lib/elementIcons";
 import { useNextDrop } from "@/hooks/useNextDrop";
+import { OPEN_MUSIC_LIBRARY_EVENT } from "@/lib/musicLibraryRequest";
 import { useProfile } from "@/contexts/ProfileContext";
 import { useAuth } from "@/app/providers/AuthProvider";
 import { isAdminEmail } from "@/lib/adminAccess";
@@ -193,6 +194,35 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
       setTriggerRect(rect);
     }
   }, [open]);
+
+  // Open filtered by an Element when asked from elsewhere (the About modal). The display
+  // around this list is still fading in, so wait until the button is visible and has settled.
+  useEffect(() => {
+    let timer;
+    const onOpenLibrary = (event) => {
+      const element = event.detail?.element;
+      clearInterval(timer);
+      const startedAt = Date.now();
+      let lastTop = null;
+      timer = setInterval(() => {
+        const trigger = rootRef.current?.querySelector('button');
+        const rect = trigger?.getBoundingClientRect();
+        const visible = rect && rect.width > 0 && getComputedStyle(trigger).visibility === 'visible';
+        if (visible && rect.top === lastTop) {
+          clearInterval(timer);
+          setActiveElement(element);
+          setOpen(true);
+          // Arrow keys are handled by the list, so hand it the focus once it has rendered.
+          setTimeout(() => listRef.current?.focus({ preventScroll: true }), 50);
+          return;
+        }
+        lastTop = visible ? rect.top : null;
+        if (Date.now() - startedAt > 5000) clearInterval(timer);
+      }, 100);
+    };
+    window.addEventListener(OPEN_MUSIC_LIBRARY_EVENT, onOpenLibrary);
+    return () => { clearInterval(timer); window.removeEventListener(OPEN_MUSIC_LIBRARY_EVENT, onOpenLibrary); };
+  }, []);
 
   // Close on outside click
   useEffect(() => {

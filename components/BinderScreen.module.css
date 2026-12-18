@@ -1,0 +1,361 @@
+/* Full-screen Digital Card Binder. Everything below the main nav is opaque. */
+
+.screen {
+  --nav: var(--profile-bar-boundary, 64px);
+  --pink: #fc54af;
+  --ink: #05060f;
+  --gap: 0.75rem;
+  --cols: 2;
+  --rows: 3;
+  /* Header + page indicator + padding: whatever height the cards cannot use. */
+  --chrome: 14.25rem;
+  --side: 2rem;
+  --min-card: 8rem;
+  --max-card: 14rem;
+  --fit-width: calc((100vw - var(--side) - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  --fit-height: calc(
+    (100vh - var(--nav) - var(--chrome) - (var(--rows) - 1) * var(--gap)) / var(--rows) * 63 / 88
+  );
+  --card: min(var(--fit-width), clamp(var(--min-card), var(--fit-height), var(--max-card)));
+
+  position: fixed;
+  top: var(--nav);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  /* Above every cockpit layer, below celebrations (100000+) and the store. */
+  z-index: 99990;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  color: #fff;
+  background:
+    radial-gradient(0.06rem 0.06rem at 12% 18%, rgba(255, 255, 255, 0.28), transparent),
+    radial-gradient(0.06rem 0.06rem at 83% 27%, rgba(255, 255, 255, 0.22), transparent),
+    radial-gradient(0.06rem 0.06rem at 7% 71%, rgba(255, 255, 255, 0.2), transparent),
+    radial-gradient(0.06rem 0.06rem at 92% 78%, rgba(255, 255, 255, 0.26), transparent),
+    radial-gradient(0.06rem 0.06rem at 28% 91%, rgba(255, 255, 255, 0.18), transparent),
+    radial-gradient(0.06rem 0.06rem at 68% 8%, rgba(255, 255, 255, 0.18), transparent),
+    radial-gradient(ellipse 70% 60% at 50% 45%, #0e1130 0%, transparent 75%),
+    var(--ink);
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+@supports (height: 100dvh) {
+  .screen {
+    --fit-height: calc(
+      (100dvh - var(--nav) - var(--chrome) - (var(--rows) - 1) * var(--gap)) / var(--rows) * 63 / 88
+    );
+  }
+}
+
+/* Solid strip behind the translucent nav so the cockpit can't show through it. */
+.navBacking {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--profile-bar-boundary, 64px);
+  z-index: 304;
+  background: #05060f;
+}
+
+.scroll,
+.detail,
+.close {
+  grid-area: 1 / 1;
+}
+
+.scroll {
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0.75rem max(0.5rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+}
+
+.hidden {
+  visibility: hidden;
+}
+
+/* Auto margins centre the content when it fits and let it scroll when it doesn't. */
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  margin: auto;
+}
+
+.close {
+  justify-self: end;
+  align-self: start;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0.75rem max(0.75rem, env(safe-area-inset-right)) 0 0;
+  border: 1px solid rgba(252, 84, 175, 0.6);
+  border-radius: 50%;
+  color: #ff8fcb;
+  background: #0b0d1f;
+  transition: color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+.title {
+  margin: 0.125rem 0 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--pink);
+  text-shadow: 0 0 0.75rem rgba(252, 84, 175, 0.35);
+}
+
+.subtitle,
+.hint {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: rgba(226, 229, 255, 0.68);
+}
+
+.count {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.book {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+}
+
+/* Phones: the grid gets the full width, arrows sit right under it. */
+.grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--card));
+  gap: var(--gap);
+}
+
+.prev {
+  order: 1;
+  justify-self: end;
+}
+
+.next {
+  order: 2;
+  justify-self: start;
+}
+
+.turnNext {
+  animation: turnNext 240ms ease-out;
+}
+
+.turnPrev {
+  animation: turnPrev 240ms ease-out;
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgba(252, 84, 175, 0.55);
+  border-radius: 50%;
+  color: #ff8fcb;
+  background: rgba(252, 84, 175, 0.08);
+  transition: color 160ms ease, background 160ms ease, opacity 160ms ease;
+}
+
+.arrow:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+.slot {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  padding: 0;
+  border-radius: 4.76% / 3.41%;
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.collected {
+  background: #0b0d1f;
+  box-shadow:
+    0 0 0 1px rgba(252, 84, 175, 0.5),
+    0 0.6rem 1.5rem rgba(0, 0, 0, 0.6),
+    0 0 1.25rem rgba(252, 84, 175, 0.28);
+}
+
+.undiscovered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid rgba(252, 84, 175, 0.24);
+  background: linear-gradient(160deg, #0d1024 0%, #080a18 100%);
+  color: rgba(255, 170, 214, 0.62);
+  font-size: clamp(0.625rem, calc(var(--card) * 0.065), 0.875rem);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.lock {
+  width: 1.75em;
+  height: 1.75em;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.page {
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--pink);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  padding: 1rem;
+  background: var(--ink);
+  background-image: radial-gradient(ellipse 60% 60% at 50% 50%, #121539 0%, transparent 75%);
+  overflow: hidden;
+}
+
+.collection {
+  width: min(100%, 40rem);
+}
+
+.close:focus-visible,
+.arrow:focus-visible,
+.slot:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .close:hover {
+    color: #fff;
+    border-color: var(--pink);
+    box-shadow: 0 0 1rem rgba(252, 84, 175, 0.4);
+  }
+
+  .arrow:not(:disabled):hover {
+    color: #fff;
+    background: rgba(252, 84, 175, 0.22);
+  }
+
+  .collected:hover {
+    transform: translateY(-0.25rem) scale(1.02);
+    box-shadow:
+      0 0 0 1px rgba(252, 84, 175, 0.8),
+      0 1rem 2rem rgba(0, 0, 0, 0.6),
+      0 0 1.75rem rgba(252, 84, 175, 0.42);
+  }
+
+  .undiscovered:hover {
+    border-color: rgba(252, 84, 175, 0.5);
+  }
+}
+
+/* Tablet, desktop and sideways phones: 3 x 2 with arrows beside the grid. */
+@media (min-width: 40rem) {
+  .screen {
+    --gap: clamp(0.75rem, 1.4vw, 1.25rem);
+    --cols: 3;
+    --rows: 2;
+    --chrome: 14.5rem;
+    /* Two arrows, their gaps, and the edge padding. */
+    --side: 10rem;
+    --max-card: 22rem;
+  }
+
+  .book {
+    grid-template-columns: auto auto auto;
+    gap: clamp(0.75rem, 2vw, 2rem);
+  }
+
+  .grid {
+    grid-column: auto;
+  }
+
+  .prev,
+  .next {
+    order: 0;
+  }
+
+  .title {
+    font-size: 1.625rem;
+  }
+
+  .subtitle,
+  .count,
+  .hint {
+    font-size: 0.875rem;
+  }
+
+  .close {
+    margin: 1rem max(1.25rem, env(safe-area-inset-right)) 0 0;
+  }
+
+  .detail {
+    padding: 1.5rem 4rem;
+  }
+}
+
+@keyframes turnNext {
+  from { opacity: 0; transform: translateX(1.5rem); }
+}
+
+@keyframes turnPrev {
+  from { opacity: 0; transform: translateX(-1.5rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turnNext,
+  .turnPrev {
+    animation: none;
+  }
+
+  .slot {
+    transition: none;
+  }
+}

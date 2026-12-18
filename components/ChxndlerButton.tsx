@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { sfx } from "@/lib/sfx";
 import { useProfile } from "@/contexts/ProfileContext";
+import AboutElements from "@/components/AboutElements";
+import type { LibraryElement } from "@/lib/musicLibraryRequest";
 
 type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   // External control for the chxndler popout
@@ -10,26 +12,17 @@ type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   onOpenChange?: (open: boolean) => void;
   // Function to open welcome home modal
   onOpenWelcomeHome?: () => void;
+  // Close the modal and open the music library filtered by an Element
+  onExploreSongs?: (element: LibraryElement) => void;
 };
 
-export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpenWelcomeHome, ...restProps }: Props) {
+export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpenWelcomeHome, onExploreSongs, ...restProps }: Props) {
   const { user, profile } = useProfile();
   const [internalOpen, setInternalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"WE BELIEVE" | "CHXNDLER" | "ELEMENTS">("WE BELIEVE");
-  const [flippedElements, setFlippedElements] = useState<Record<string, boolean>>({});
   
   // Use external open state if provided, otherwise use internal state
   const open = externalOpen !== undefined ? externalOpen : internalOpen;
-
-  const handleElementClick = (elementKey: string) => {
-    try { 
-      sfx.play('flip', 0.8); 
-    } catch {}
-    setFlippedElements(prev => ({
-      ...prev,
-      [elementKey]: !prev[elementKey]
-    }));
-  };
 
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
     if (!e.defaultPrevented) {
@@ -319,148 +312,7 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
               </>
             )}
 
-            {activeTab === "ELEMENTS" && (
-              <>
-                {/* Elements Content */}
-                <div
-                  className="text-center mt-0"
-                  style={{
-                    fontSize: '16px',
-                    color: '#FFFFFF !important',
-                    textShadow: 'none',
-                    background: 'transparent',
-                    lineHeight: '1.4'
-                  }}
-                >
-                  The Elements shape the Heartverse. Each one carries its own energy, guiding souls on their journey.
-                </div>
-                <div
-                  className="text-center mt-1"
-                  style={{
-                    fontSize: '16px',
-                    color: '#FFFFFF !important',
-                    textShadow: 'none',
-                    background: 'transparent',
-                    lineHeight: '1.4'
-                  }}
-                >
-                  Together, they create the emotional ecosystem of the Heartverse — the foundation of every story and song.
-                </div>
-                <div
-                  className="flex justify-center mt-0.5"
-                  style={{ 
-                    fontSize: '16px', 
-                    color: '#FFFFFF !important', 
-                    textShadow: 'none',
-                    background: 'transparent',
-                    lineHeight: '1.6'
-                  }}
-                >
-                  <div className="grid grid-cols-2 gap-0">
-                    <button 
-                      onClick={() => handleElementClick('lightning')}
-                      onMouseEnter={() => {
-                        try { sfx.play('hover', 0.3); } catch {}
-                      }}
-                      className="border-2 transition-all duration-200 hover:scale-105 flex items-center justify-center" 
-                      style={{
-                        borderColor: '#FFFF00',
-                        backgroundColor: 'rgba(255, 255, 0, 0.1)',
-                        boxShadow: '0 0 15px rgba(255, 255, 0, 0.3)',
-                        borderRadius: '8px 0 0 0',
-                        width: '120px',
-                        height: '60px',
-                        padding: '8px',
-                        fontSize: '14px'
-                      }}
-                    >
-                      {flippedElements.lightning ? (
-                        <span style={{ color: '#FFFF00 !important', fontWeight: 'bold !important', textShadow: '0 0 10px #FFFF00, 0 0 20px #FFFF00', textAlign: 'center', lineHeight: '1.2' }}>
-                          LIGHTNING awakens.
-                        </span>
-                      ) : (
-                        <img src="/elements/lightning.webp" alt="Lightning" className="w-10 h-10" />
-                      )}
-                    </button>
-                    <button 
-                      onClick={() => handleElementClick('heart')}
-                      onMouseEnter={() => {
-                        try { sfx.play('hover', 0.3); } catch {}
-                      }}
-                      className="border-2 transition-all duration-200 hover:scale-105 flex items-center justify-center" 
-                      style={{
-                        borderColor: '#FF1493',
-                        backgroundColor: 'rgba(255, 20, 147, 0.1)',
-                        boxShadow: '0 0 15px rgba(255, 20, 147, 0.3)',
-                        borderRadius: '0 8px 0 0',
-                        width: '120px',
-                        height: '60px',
-                        padding: '8px',
-                        fontSize: '14px'
-                      }}
-                    >
-                      {flippedElements.heart ? (
-                        <span style={{ color: '#FF1493 !important', fontWeight: 'bold !important', textShadow: '0 0 10px #FF1493, 0 0 20px #FF1493', textAlign: 'center', lineHeight: '1.2' }}>
-                          HEART connects.
-                        </span>
-                      ) : (
-                        <img src="/elements/heart.webp" alt="Heart" className="w-10 h-10" />
-                      )}
-                    </button>
-                    <button 
-                      onClick={() => handleElementClick('darkness')}
-                      onMouseEnter={() => {
-                        try { sfx.play('hover', 0.3); } catch {}
-                      }}
-                      className="border-2 transition-all duration-200 hover:scale-105 flex items-center justify-center" 
-                      style={{
-                        borderColor: '#9A00FF',
-                        backgroundColor: 'rgba(154, 0, 255, 0.1)',
-                        boxShadow: '0 0 15px rgba(154, 0, 255, 0.3)',
-                        borderRadius: '0 0 0 8px',
-                        width: '120px',
-                        height: '60px',
-                        padding: '8px',
-                        fontSize: '14px'
-                      }}
-                    >
-                      {flippedElements.darkness ? (
-                        <span style={{ color: '#9A00FF !important', fontWeight: 'bold !important', textShadow: '0 0 10px #9A00FF, 0 0 20px #9A00FF', textAlign: 'center', lineHeight: '1.2' }}>
-                          DARKNESS transforms.
-                        </span>
-                      ) : (
-                        <img src="/elements/darkness.webp" alt="Darkness" className="w-10 h-10" />
-                      )}
-                    </button>
-                    <button 
-                      onClick={() => handleElementClick('water')}
-                      onMouseEnter={() => {
-                        try { sfx.play('hover', 0.3); } catch {}
-                      }}
-                      className="border-2 transition-all duration-200 hover:scale-105 flex items-center justify-center" 
-                      style={{
-                        borderColor: '#00E5FF',
-                        backgroundColor: 'rgba(0, 229, 255, 0.1)',
-                        boxShadow: '0 0 15px rgba(0, 229, 255, 0.3)',
-                        borderRadius: '0 0 8px 0',
-                        width: '120px',
-                        height: '60px',
-                        padding: '8px',
-                        fontSize: '14px'
-                      }}
-                    >
-                      {flippedElements.water ? (
-                        <span style={{ color: '#00E5FF !important', fontWeight: 'bold !important', textShadow: '0 0 10px #00E5FF, 0 0 20px #00E5FF', textAlign: 'center', lineHeight: '1.2' }}>
-                          WATER heals.
-                        </span>
-                      ) : (
-                        <img src="/elements/water.webp" alt="Water" className="w-10 h-10" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
+            {activeTab === "ELEMENTS" && <AboutElements onExploreSongs={element => onExploreSongs?.(element)} />}
             </div>
           </div>
         </div>

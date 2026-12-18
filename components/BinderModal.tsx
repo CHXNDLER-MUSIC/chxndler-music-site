@@ -6,7 +6,7 @@ import { sfx } from "@/lib/sfx";
 import { useProfile } from "@/contexts/ProfileContext";
 import { Card, CardTier, ProfileTier, isCardLocked, getCardGateState, getTierDisplayName } from "@/types/card";
 import type { CardGateState } from "@/utils/cardGating";
-import PopoutShell from "@/components/PopoutShell";
+import BinderScreen, { BinderCollection, BinderPages } from "@/components/BinderScreen";
 import { triggerCardCelebration } from "@/utils/cardCelebration";
 import { suppressBadgeCelebrations } from "@/utils/celebrationQueue";
 import { supabaseBrowser } from "@/lib/supabase-browser";
@@ -180,9 +180,6 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
   const [cardRotation, setCardRotation] = useState(0);
   const [isAnimatingFlip, setIsAnimatingFlip] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
-  const [hoveredLockedSlot, setHoveredLockedSlot] = useState<number | null>(null);
-  const [newlyUnlockedSlots, setNewlyUnlockedSlots] = useState<Set<number>>(new Set());
-  const [prevUnlockedCount, setPrevUnlockedCount] = useState<number>(displayUnlockedSlots);
   const [starterCardId, setStarterCardId] = useState<string | null>(null);
 
   // Fetch the canonical starter card ID on mount
@@ -1041,29 +1038,6 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
     }
   }, [profile]);
 
-  // Detect when slots are unlocked and trigger animation
-  useEffect(() => {
-    if (displayUnlockedSlots > prevUnlockedCount) {
-      // New slots have been unlocked - add them to the animation set
-      const newSlots = new Set<number>();
-      for (let i = prevUnlockedCount; i < displayUnlockedSlots; i++) {
-        newSlots.add(i);
-      }
-      setNewlyUnlockedSlots(newSlots);
-
-      // Play unlock sound
-      try { sfx.play('card-ding', 0.7); } catch {}
-
-      // Clear the animation after it completes (1.2s)
-      const timer = setTimeout(() => {
-        setNewlyUnlockedSlots(new Set());
-      }, 1200);
-
-      return () => clearTimeout(timer);
-    }
-    setPrevUnlockedCount(displayUnlockedSlots);
-  }, [displayUnlockedSlots, prevUnlockedCount]);
-
   // Inject keyframes when component mounts and pulsingCards is true
   useEffect(() => {
     if (pulsingCards && typeof document !== 'undefined') {
@@ -1191,57 +1165,16 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
       {/* Inject pulsing animation styles */}
       <style dangerouslySetInnerHTML={{ __html: pulseKeyframes }} />
       
-      <PopoutShell
-        title="DIGITAL CARD BINDER"
-        subtitle={`CARDS COLLECTED: ${profile?.id ? Math.max(1, totalOwnedCards) : 1}`}
-        minWidth={'min(96vw, 440px)'}
-        maxHeight={'calc(100vh - var(--profile-bar-boundary, 64px))'}
-        topPadding="var(--profile-bar-boundary, 64px)"
-        onClose={() => {
-          try { sfx.play('close', 0.8); } catch {}
-          onClose();
+      <BinderScreen
+        collectedCount={profile?.id ? Math.max(1, totalOwnedCards) : 1}
+        onClose={onClose}
+        onCloseDetail={() => {
+          setCardOpen(false);
+          setIsCardFlipped(false);
+          setCardRotation(0);
+          setIsAnimatingFlip(false);
         }}
-        pageIndicator={!showFullCollection ? `${pageIndex + 1} / ${totalPages}` : undefined}
-        compact
-        fullOverlay={cardOpen && selectedCard ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 backdrop-blur-md" style={{ padding: '16px 40px', overflow: 'hidden' }}>
-            {/* Large card display - fills entire container */}
-            <div
-              className="relative flex items-center justify-center w-full h-full"
-              style={{
-                maxHeight: '100%',
-                maxWidth: '100%',
-                overflow: 'hidden'
-              }}
-            >
-              {/* Back arrow - positioned at top left */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  try { sfx.play('close', 0.8); } catch {}
-                  setCardOpen(false);
-                  setIsCardFlipped(false);
-                  setCardRotation(0);
-                  setIsAnimatingFlip(false);
-                }}
-                onMouseEnter={() => {
-                  try { sfx.play('hover', 0.3); } catch {}
-                }}
-                className="absolute top-2 left-2 w-8 h-8 rounded-full flex items-center justify-center text-pink-400 hover:text-pink-200 transition-all duration-200 z-20"
-                style={{
-                  background: 'rgba(255,105,180,0.1)',
-                  border: '2px solid #FF69B4',
-                  boxShadow: 'none',
-                  textShadow: '0 0 10px rgba(255,105,180,0.8)',
-                  backdropFilter: 'blur(10px)',
-                }}
-              >
-                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                  <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-
-              {/* TiltSpinCard wrapper for drag-to-spin interaction */}
+        detail={cardOpen && selectedCard ? (
               <div
                 className="relative flex items-center justify-center"
                 style={{
@@ -1305,267 +1238,39 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
                   </div>
                 </TiltSpinCard>
               </div>
-            </div>
-          </div>
         ) : undefined}
       >
-          {/* Normal content - hidden but maintains size when card is open */}
-          <div style={{ visibility: cardOpen ? 'hidden' : 'visible' }}>
-
-
-          {/* Dynamic Content - Binder Cards or Full Collection */}
-          <div className="relative flex-shrink-0" style={{ maxHeight: '100%' }}>
             {!showFullCollection ? (
-              // Unified Binder Slot Rendering - All Pages
-              <div className="relative">
-                {/* Left navigation arrow */}
-                {pageIndex > 0 && (
-                  <div
-                    className="absolute left-4 top-1/2 transform -translate-y-1/2 z-10"
-                    style={{ pointerEvents: 'auto' }}
-                  >
-                    <div
-                      className="w-8 h-8 rounded-full bg-pink-500/20 border border-pink-400/80 flex items-center justify-center text-pink-200 hover:text-white hover:bg-pink-500/30 transition-all duration-200 cursor-pointer"
-                      onClick={() => {
-                        try { sfx.play('click', 0.7); } catch {}
-                        setPageIndex(prev => Math.max(0, prev - 1));
-                      }}
-                      onMouseEnter={(e) => {
-                        try { sfx.play('hover', 0.3); } catch {}
-                        e.currentTarget.style.transform = 'scale(1.1)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                      }}
-                      style={{
-                        boxShadow: '0 0 15px rgba(255,105,180,0.3)',
-                        backdropFilter: 'blur(10px)',
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                        <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
-                      </svg>
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-3 place-items-center pl-6 pr-10 mt-1 pb-5 gap-x-3 gap-y-1">
-                  {/* Render slots from the view - 6 per page */}
-                  {(profile?.id ? visibleSlots : previewSlots).map((slot, idx) => {
-                    const isLocked = !slot.is_unlocked;
-                    const hasCard = !!slot.card_id;
-                    const isEmpty = slot.is_unlocked && !slot.card_id;
-                    const isNewlyUnlocked = newlyUnlockedSlots.has(slot.slot_index);
-                    const isHovered = hoveredLockedSlot === slot.slot_index;
-
-                    return (
-                      <div
-                        key={`slot-${slot.slot_index}`}
-                        className={`relative rounded-lg border transition-all duration-300 w-[5.75rem] aspect-[5/7] bg-black/30 ${
-                          isLocked
-                            ? 'border-white/5 cursor-default'
-                            : hasCard
-                            ? 'border-white/10 cursor-pointer hover:scale-105'
-                            : 'border-white/10 cursor-pointer hover:scale-105'
-                        }`}
-                        onMouseEnter={() => {
-                          if (isLocked) {
-                            setHoveredLockedSlot(slot.slot_index);
-                          } else {
-                            try { sfx.play('hover', 0.3); } catch {}
-                          }
-                        }}
-                        onMouseLeave={() => {
-                          if (isLocked) {
-                            setHoveredLockedSlot(null);
-                          }
-                        }}
-                        onClick={() => {
-                          if (isLocked) {
-                            // Do nothing for locked slots
-                            return;
-                          }
-                          if (hasCard && slot.card_name) {
-                            // Open expanded card view
-                            try { sfx.play('card-ding', 0.8); } catch {}
-                            setSelectedCard({
-                              name: slot.card_name,
-                              image: getCardImageUrl(slot.card_name),
-                              rarity: slot.rarity || 'Common',
-                              element: slot.element || 'ALL'
-                            });
-                            setCardRotation(0);
-                            setCardOpen(true);
-                          } else if (isEmpty) {
-                            // Empty slot: open HeartCoin modal with CARDS tab
-                            try { sfx.play('click', 0.4); } catch {}
-                            try {
-                              window.dispatchEvent(new CustomEvent('openHeartCoinCards', {
-                                detail: { source: 'binder_empty_slot' }
-                              }));
-                            } catch {}
-                          }
-                        }}
-                        style={{
-                          boxShadow: hasCard
-                            ? '0 0 15px rgba(255,105,180,0.8), 0 0 30px rgba(255,105,180,0.6), 0 0 45px rgba(255,105,180,0.4)'
-                            : isEmpty
-                            ? '0 0 8px rgba(255,105,180,0.3), 0 0 14px rgba(255,105,180,0.15)'
-                            : '0 0 3px rgba(255,105,180,0.1)',
-                          border: hasCard ? '2px solid rgba(255,105,180,0.6)' : isEmpty ? '2px dotted rgba(255,105,180,0.5)' : undefined,
-                          animation: isNewlyUnlocked
-                            ? 'slotUnlock 1.2s ease-out forwards'
-                            : (isEmpty && !profile?.id)
-                              ? 'guestEmptySlotGlow 2s ease-in-out infinite'
-                              : undefined
-                        }}
-                      >
-                        <div className="relative w-full h-full overflow-hidden rounded-lg">
-                          {hasCard && slot.card_name ? (
-                            /* Card with artwork */
-                            <div className="relative w-full h-full">
-                              <img
-                                src={getCardImageUrl(slot.card_name)}
-                                alt={slot.card_name}
-                                className="transition-all duration-300"
-                                style={CARD_THUMB_IMG_STYLE}
-                                draggable={false}
-                                onError={(e) => {
-                                  const objectKey = slot.card_name;
-                                  if (process.env.NODE_ENV !== "production") console.warn('[CardImage] Failed to load card image', { objectKey, attemptedUrl: e.currentTarget.src });
-                                  const fallback = getCardImageUrl('CHXNDLER');
-                                  if (e.currentTarget.src !== fallback) {
-                                    e.currentTarget.src = fallback;
-                                  }
-                                }}
-                              />
-                              <div className="absolute top-0.5 right-0.5 w-4 h-4 bg-green-500/80 rounded-full flex items-center justify-center">
-                                <svg viewBox="0 0 24 24" width="10" height="10" fill="white">
-                                  <path d="M20 6L9 17l-5-5"/>
-                                </svg>
-                              </div>
-                            </div>
-                          ) : isLocked ? (
-                            /* Locked slot */
-                            <div className="w-full h-full bg-gradient-to-br from-pink-500/5 to-purple-500/5 flex items-center justify-center">
-                              <div
-                                className="text-xs font-bold text-center"
-                                style={{
-                                  color: 'rgba(255,105,180,0.4)',
-                                  textShadow: '0 0 4px rgba(255,105,180,0.3)',
-                                  fontSize: '10px',
-                                  letterSpacing: '0.5px'
-                                }}
-                              >
-                                <svg
-                                  viewBox="0 0 24 24"
-                                  width="16"
-                                  height="16"
-                                  fill="currentColor"
-                                  style={{ margin: '0 auto 2px' }}
-                                >
-                                  <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
-                                </svg>
-                                LOCKED
-                              </div>
-
-                              {/* Tooltip on hover */}
-                              {isHovered && (
-                                <div
-                                  className="absolute z-50 pointer-events-none"
-                                  style={{
-                                    bottom: '100%',
-                                    left: '50%',
-                                    transform: 'translateX(-50%)',
-                                    marginBottom: '8px',
-                                    whiteSpace: 'nowrap'
-                                  }}
-                                >
-                                  <div
-                                    className="px-3 py-2 rounded-lg text-xs font-medium"
-                                    style={{
-                                      background: 'linear-gradient(135deg, rgba(147,51,234,0.95) 0%, rgba(236,72,153,0.95) 100%)',
-                                      color: 'white',
-                                      boxShadow: '0 4px 20px rgba(147,51,234,0.4), 0 0 30px rgba(236,72,153,0.3)',
-                                      border: '1px solid rgba(255,255,255,0.2)',
-                                      textShadow: '0 1px 2px rgba(0,0,0,0.3)',
-                                      animation: 'fadeIn 0.2s ease-out'
-                                    }}
-                                  >
-                                    Claim Element of the Day to unlock
-                                  </div>
-                                  {/* Tooltip arrow */}
-                                  <div
-                                    style={{
-                                      position: 'absolute',
-                                      bottom: '-6px',
-                                      left: '50%',
-                                      transform: 'translateX(-50%)',
-                                      width: 0,
-                                      height: 0,
-                                      borderLeft: '6px solid transparent',
-                                      borderRight: '6px solid transparent',
-                                      borderTop: '6px solid rgba(192,62,143,0.95)'
-                                    }}
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            /* Empty unlocked slot */
-                            <div className="absolute inset-0 bg-gradient-to-br from-pink-500/10 to-purple-500/10 flex items-center justify-center">
-                              <div
-                                className="text-xs font-bold"
-                                style={{
-                                  color: '#FFB6C1',
-                                  textShadow: '0 0 4px rgba(255,182,193,0.6)',
-                                  fontSize: '8px'
-                                }}
-                              >
-                                EMPTY
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Right navigation arrow */}
-                {pageIndex < totalPages - 1 && (
-                  <div
-                    className="absolute right-4 top-1/2 transform -translate-y-1/2 z-10"
-                    style={{ pointerEvents: 'auto' }}
-                  >
-                    <div
-                      className="w-8 h-8 rounded-full bg-pink-500/20 border border-pink-400/80 flex items-center justify-center text-pink-200 hover:text-white hover:bg-pink-500/30 transition-all duration-200 cursor-pointer"
-                      onClick={() => {
-                        try { sfx.play('click', 0.7); } catch {}
-                        setPageIndex(prev => Math.min(totalPages - 1, prev + 1));
-                      }}
-                      onMouseEnter={(e) => {
-                        try { sfx.play('hover', 0.3); } catch {}
-                        e.currentTarget.style.transform = 'scale(1.1)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                      }}
-                      style={{
-                        boxShadow: '0 0 15px rgba(255,105,180,0.3)',
-                        backdropFilter: 'blur(10px)',
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                        <path d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12z"/>
-                      </svg>
-                    </div>
-                  </div>
-                )}
-              </div>
+              <BinderPages
+                slots={profile?.id ? visibleSlots : previewSlots}
+                pageIndex={pageIndex}
+                totalPages={totalPages}
+                onPageChange={setPageIndex}
+                active={!cardOpen}
+                onOpenCard={(slot) => {
+                  try { sfx.play('card-ding', 0.8); } catch {}
+                  setSelectedCard({
+                    name: slot.card_name!,
+                    image: getCardImageUrl(slot.card_name!),
+                    rarity: slot.rarity || 'Common',
+                    element: slot.element || 'ALL'
+                  });
+                  setCardRotation(0);
+                  setCardOpen(true);
+                }}
+                onOpenEmptySlot={() => {
+                  // Empty slot: open HeartCoin modal with CARDS tab
+                  try { sfx.play('click', 0.4); } catch {}
+                  try {
+                    window.dispatchEvent(new CustomEvent('openHeartCoinCards', {
+                      detail: { source: 'binder_empty_slot' }
+                    }));
+                  } catch {}
+                }}
+              />
             ) : (
               // Full Collection View
-              <>
+              <BinderCollection>
                 {!selectedElement ? (
                   // Element Selection
                   <>
@@ -1763,10 +1468,9 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
                   </div>
                   </>
                 )}
-              </>
+              </BinderCollection>
             )}
-          </div>
-          
+
           {/* Purchase Flow - positioned at bottom of popup */}
           {selectedElement && getFilteredCards()[currentCardIndex] && (
             <div>
@@ -2034,9 +1738,7 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
               )}
             </div>
           )}
-          </div>
-
-      </PopoutShell>
+      </BinderScreen>
 
       {/* Element Name Display - positioned on right side */}
       {showFullCollection && selectedElement && getFilteredCards().length > 0 && getFilteredCards()[currentCardIndex] && (

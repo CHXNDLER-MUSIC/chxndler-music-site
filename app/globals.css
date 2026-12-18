@@ -3074,3 +3074,153 @@ button:hover > .heart-coin-glow,
     transform: scale(.38) !important;
   }
 }
+
+/* ── About modal: Elements tab ─────────────────────────── */
+/* Glow layers and content share one grid cell, so nothing needs absolute positioning. */
+.about-elements {
+  display: grid;
+  min-height: 100%;
+  overflow: hidden;
+  color: #fff;
+  text-align: center;
+}
+.about-elements > * { grid-area: 1 / 1; min-width: 0; }
+.about-elements-ambient {
+  background: radial-gradient(ellipse 60% 75% at 50% 55%, var(--element), transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 700ms ease;
+}
+.about-elements-ambient[data-active="true"] { opacity: 0.14; }
+.about-elements-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: clamp(0.4rem, 1.4vh, 1.5rem);
+  padding: clamp(0.5rem, 1.4vh, 1.5rem) 0.5rem 0.25rem;
+}
+.about-elements-intro h2 {
+  margin: 0;
+  font-size: clamp(1.05rem, 2.6vh, 1.75rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.about-elements-intro p {
+  max-width: 60rem;
+  margin: 0.25rem auto 0;
+  text-wrap: balance;
+  font-size: clamp(0.8rem, 1.8vh, 1.05rem);
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.78);
+}
+.about-elements-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  max-width: 44rem;
+}
+.about-elements-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.35rem 0;
+  border-radius: 0.75rem;
+  background: none;
+  cursor: pointer;
+  transition: opacity 350ms ease;
+}
+.about-elements-button img {
+  width: clamp(3rem, 9vh, 6rem);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 0 0.3rem var(--element)) drop-shadow(0 0 0.7rem var(--element));
+  transition: transform 350ms ease, filter 350ms ease;
+}
+.about-elements-name {
+  font-size: clamp(0.65rem, 1.6vh, 0.9rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  color: var(--element-text);
+}
+.about-elements-indicator {
+  width: 1.75rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--element-text);
+  box-shadow: 0 0 0.5rem var(--element);
+  opacity: 0;
+  transform: scaleX(0.3);
+  transition: opacity 350ms ease, transform 350ms ease;
+}
+.about-elements-row[data-has-selection="true"] .about-elements-button[aria-pressed="false"] { opacity: 0.5; }
+.about-elements-button[aria-pressed="true"] img {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 0.4rem var(--element)) drop-shadow(0 0 1.2rem var(--element));
+}
+.about-elements-button[aria-pressed="true"] .about-elements-indicator { opacity: 1; transform: none; }
+/* Only for real pointers, so a tapped symbol does not stay in its hover state on phones. */
+@media (hover: hover) {
+  .about-elements-row .about-elements-button[aria-pressed]:hover { opacity: 1; }
+  .about-elements-button:hover img {
+    transform: scale(1.08);
+    filter: drop-shadow(0 0 0.4rem var(--element)) drop-shadow(0 0 1rem var(--element));
+  }
+  .about-elements-explore:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+}
+.about-elements-button:focus-visible,
+.about-elements-explore:focus-visible { outline: 2px solid var(--element-text); outline-offset: 2px; }
+.about-elements-details { display: grid; width: 100%; max-width: 60rem; }
+.about-elements-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  /* Leaves quickly, arrives slightly later, so two texts never overlap legibly. */
+  transition: opacity 160ms ease, visibility 0s linear 160ms;
+}
+.about-elements-panel[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 400ms ease 140ms, visibility 0s linear 140ms;
+}
+.about-elements-hint { align-self: center; font-size: clamp(0.85rem, 2vh, 1.1rem); color: rgba(255, 255, 255, 0.78); }
+.about-elements-panel h3 {
+  margin: 0;
+  font-size: clamp(0.9rem, 2.1vh, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.25;
+  color: var(--element-text);
+}
+.about-elements-phrase { margin: 0.1rem 0 0; font-size: clamp(0.9rem, 2.1vh, 1.2rem); font-weight: 600; line-height: 1.3; }
+.about-elements-description { margin: 0.25rem 0 0; text-wrap: balance; font-size: clamp(0.8rem, 1.8vh, 1.05rem); line-height: 1.4; color: rgba(255, 255, 255, 0.85); }
+.about-elements-explore {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 0.5rem;
+  background: none;
+  font-size: clamp(0.75rem, 1.7vh, 0.9rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--element-text);
+  cursor: pointer;
+}
+/* Phones: the panel is short and the text wraps more, so tighten it to keep the link in view. */
+@media (max-width: 640px) {
+  .about-elements-content { gap: 0.25rem; padding: 0.4rem 0 0; }
+  .about-elements-intro h2 { font-size: 1rem; }
+  .about-elements-intro p, .about-elements-description { font-size: 0.75rem; line-height: 1.3; }
+  .about-elements-button { gap: 0.2rem; padding: 0.25rem 0; }
+  .about-elements-button img { width: clamp(2.75rem, 6.5vh, 4rem); }
+  .about-elements-panel h3, .about-elements-phrase { font-size: 0.875rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .about-elements *, .about-elements-panel[data-active="true"] { transition: none; }
+  .about-elements-button img, .about-elements-button:hover img, .about-elements-button[aria-pressed="true"] img { transform: none; }
+}
