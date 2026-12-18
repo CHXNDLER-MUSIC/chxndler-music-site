@@ -8,6 +8,7 @@ import TaskContentSection from "@/components/admin/TaskContentSection";
 import ContentDetailPanel, { type CatalogSong, type ContentItem } from "@/components/admin/ContentDetailPanel";
 import type { ContentFlag, ContentRowItem } from "@/components/admin/ContentRow";
 import { songCoverPath } from "@/lib/songCover";
+import { isExpenseTask } from "@/lib/songTaskLink";
 import TaskCardDialog from "@/components/admin/TaskCardDialog";
 import { taskSubcategoryIcon, taskTypeIcon } from "@/components/admin/TaskTypeIcon";
 
@@ -495,7 +496,7 @@ export default function TasksTab() {
       return <article key={task.id} className={`min-w-0 rounded-xl border px-3 py-2 sm:px-4 ${rowPadding} ${completed ? "border-emerald-400/40 bg-emerald-500/[.12]" : overdue ? "border-red-400/40 bg-red-500/[.12]" : "border-white/10 bg-white/[.025]"}`} style={{ borderLeftColor: completed ? "#34D399" : overdue ? "#F87171" : categoryColors[category], borderLeftWidth: 3 }}>
         <div className={`grid min-w-0 grid-cols-[2.25rem_3.25rem_minmax(0,1fr)_2.5rem] sm:grid-cols-[2.25rem_11.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 ${taskColumns}`}>
           <TaskRowIcon task={task} category={category}/>
-          <div className="col-span-2 min-w-0 lg:col-span-1"><div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><h3 className="min-w-0 break-words text-base font-bold text-white">{task.title}</h3>{renderCardButton(task)}</div>{task.description && !generatedDescriptions.has(task.description) && <p className="mt-1 text-sm text-white/65">{task.description}</p>}{task.content && <Link href={`/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`} className="mt-2 inline-block text-sm text-[#ff76bd]">{task.content.title} · Open content ↗</Link>}</div>
+          <div className="col-span-2 min-w-0 lg:col-span-1"><div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><h3 className="min-w-0 break-words text-base font-bold text-white">{task.title}</h3>{renderCardButton(task)}</div>{task.description && !generatedDescriptions.has(task.description) && <p className="mt-1 text-sm text-white/65">{task.description}</p>}{isExpenseTask(task) && <a href="/admin?view=finance" className="mt-2 inline-block text-sm text-[#ff76bd]">Open Finance ↗</a>}{task.content && <Link href={`/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`} className="mt-2 inline-block text-sm text-[#ff76bd]">{task.content.title} · Open content ↗</Link>}</div>
           <TaskCategoryControl category={category} taskTitle={task.title} onChange={task_category => void updateTask(task, { task_category })}/>
           {renderSubcategory(task)}
           <TaskDate title={task.title} value={task.due_at} overdue={overdue} disabled={isLinkedSongTask(task)} onChange={due_at => void updateTask(task, { due_at })}/>

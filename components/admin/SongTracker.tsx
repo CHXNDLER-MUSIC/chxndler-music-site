@@ -106,21 +106,6 @@ function PostReleaseIcons({ song, onToggle }: { song: SongRow; onToggle: (key: k
   </div>;
 }
 
-function SongIconProgressBar({ song }: { song: SongRow }) {
-  const stages = song.production_stages || {};
-  const statuses = [
-    ...productionMilestones.map(item => ({ label: item.label, color: item.color || "#FD52AF", done: item.key === "instrumental" ? stages.instrumental === true
-      : item.key === "lyrics" ? stages.lyrics === true || stages.write === true
-      : item.key === "vocals" ? stages.recorded === true || stages.record === true
-      : stages.mixed === true || stages.mix === true })),
-    ...postReleaseKpis.map(item => ({ label: item.label, color: item.color, done: song.postRelease?.[item.key] === true })),
-  ];
-  const completed = statuses.filter(item => item.done).length;
-  return <div role="img" aria-label={`${completed} of ${statuses.length} song milestones complete: ${statuses.map(item => `${item.label} ${item.done ? "complete" : "incomplete"}`).join(", ")}`} className="grid w-full grid-cols-11 overflow-hidden rounded-full bg-white/[.08]">
-    {statuses.map(item => <span key={item.label} title={item.label} className="h-1"><span className="block h-full transition-[width,background-color] duration-300" style={{ width: item.done ? "100%" : "0%", backgroundColor: item.color }}/></span>)}
-  </div>;
-}
-
 function hasVideoOpportunity(song: SongRow) {
   return song.collaboration_opportunities.includes("video") || !!song.video_concept?.trim()
     || song.musicVideo?.collaboration_stage === "Seeking"
@@ -279,21 +264,20 @@ export default function SongTracker() {
 
     {scheduleOpen && <ReleaseSchedule songs={songs} today={today} loading={loading} onClose={() => setScheduleOpen(false)} onSaved={(songId, release_date) => setSongs(rows => rows.map(row => row.id === songId ? { ...row, release_date } : row))}/>}
 
-    <section aria-labelledby="songs-production-heading" className="mb-5 rounded-xl border border-white/[.09] bg-[#111116] px-2 py-3.5 sm:px-5">
-      <h2 id="songs-production-heading" className="mb-3 px-1 text-xs font-bold uppercase tracking-[.13em] text-white/80 sm:px-0">Music Production</h2>
-      <div className="grid grid-cols-5 gap-1">
-        {[{ key: "all", label: "All Songs", color: "#E8E8EF", Icon: Music, count: songs.length },
+    {/* Same vertical bars as the Content tab's stage chart. */}
+    <section aria-label="Filter songs by production step" className="mb-5 rounded-xl border border-white/[.08] bg-[#111116] p-3 sm:p-5">
+      <div className="grid grid-cols-5 gap-1 sm:gap-6">
+        {[{ key: "all", label: "All", color: "#E8E8EF", Icon: Music, count: songs.length },
           ...productionMilestones.map(({ key, label, color = "#FD52AF", Icon }) => ({ key, label, color, Icon, count: songs.filter(song => productionStep(song) === key).length }))].map(({ key, label, color, Icon, count }) => {
           const active = key === "all" ? !columnFilter : columnFilter?.key === "production" && columnFilter.value === key;
-          // With a step selected, the others dim like unfinished steps do in the song workspace.
-          const lit = active || columnFilter?.key !== "production";
-          return <button key={key} type="button" aria-pressed={active} onClick={() => filterByProductionStage(active ? "all" : key)} className="flex min-w-0 flex-col items-center rounded-lg pb-1.5 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" style={{ color }}>
-            <span aria-hidden="true" className="h-1 w-full rounded-full transition-colors duration-300" style={{ backgroundColor: lit ? color : "rgba(255,255,255,.08)", boxShadow: lit ? `0 0 7px ${color}55` : "none" }}/>
-            <span className={`flex w-full min-w-0 flex-col items-center pt-3 transition-opacity ${lit ? "" : "opacity-55"}`}>
-              <Icon aria-hidden="true" size={24} strokeWidth={1.8}/>
-              <span className="mt-2 max-w-full text-center text-[.5rem] font-bold uppercase leading-tight sm:text-sm">{label}</span>
-              <span className="mt-1 text-lg font-black tabular-nums sm:text-xl">{loading ? "—" : count}</span>
+          const dimmed = !active && columnFilter?.key === "production";
+          return <button key={key} type="button" aria-pressed={active} aria-label={`${label}: ${loading ? "loading" : count}`} title={`${label}: ${loading ? "…" : count}`} onClick={() => filterByProductionStage(active ? "all" : key)} className={`group flex min-w-0 flex-col items-center rounded-lg px-1 py-2 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${active ? "bg-white/[.06]" : dimmed ? "opacity-50 hover:opacity-100" : ""}`}>
+            <span className="flex h-36 w-full flex-col items-center justify-end border-b border-white/15 sm:h-48">
+              <b className="mb-1.5 text-sm font-black tabular-nums text-white sm:text-xl">{loading ? "—" : count}</b>
+              {/* "All" is the total, so it is always the tallest bar. */}
+              <span className="w-full max-w-[4rem] rounded-t transition-[height] duration-500 group-hover:brightness-125 motion-reduce:transition-none" style={{ height: !loading && count ? `max(.35rem, ${(count / songs.length) * 78}%)` : 0, backgroundColor: color }}/>
             </span>
+            <span className="mt-2 flex min-w-0 max-w-full flex-col items-center gap-1 text-center text-[.5rem] font-bold uppercase text-white/75 sm:text-xs lg:flex-row lg:gap-2 lg:text-sm lg:tracking-[.1em]"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" style={{ color }}/>{label}</span>
           </button>;
         })}
       </div>
@@ -330,7 +314,7 @@ export default function SongTracker() {
             <button type="button" onClick={() => void openSongInfo(song)} aria-label={`Show ${song.title} information`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/[.09] bg-gradient-to-br from-[#271323] to-[#111116] shadow-[0_4px_20px_rgba(0,0,0,.25)] sm:h-16 sm:w-16"><span className="grid h-full w-full place-items-center px-1 text-center text-[.48rem] font-black tracking-[.1em] text-[#FD52AF]/65">CHXNDLER</span><img src={song.brand_cover_path ? getBrandArtUrl(song.brand_cover_path) || songCoverPath(song.slug, song.title) : songCoverPath(song.slug, song.title)} alt="" onError={event => { if (song.brand_cover_path && !event.currentTarget.dataset.fallback) { event.currentTarget.dataset.fallback = "1"; event.currentTarget.src = songCoverPath(song.slug, song.title); } else event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 hover:scale-105"/></button>
             <div className="min-w-0"><button type="button" onClick={() => void openSongInfo(song)} className="block truncate text-left text-lg font-bold text-white transition hover:text-[#ff8bc4] sm:text-xl">{song.title}</button><span className="mt-1 inline-flex rounded-full px-2 py-0.5 text-[.62rem] font-semibold uppercase" style={{ color: tone || "#A1A1AA", backgroundColor: `${tone || "#A1A1AA"}18` }}>{step?.label || "Not Started"}</span></div>
           </div>
-          <div className="col-span-full flex min-w-0 flex-col gap-2"><div className="grid w-full min-w-0 grid-cols-11 items-center"><div className="col-span-4 min-w-0"><SongProductionProgress song={song} onSaved={updated => saveProductionProgress(song, updated)} compact/></div><div className="col-span-7 min-w-0"><PostReleaseIcons song={song} onToggle={(key, value) => void togglePostRelease(song, key, value)}/></div></div><SongIconProgressBar song={song}/></div>
+          <div className="col-span-full flex min-w-0 flex-col gap-2"><div className="grid w-full min-w-0 grid-cols-11 items-center"><div className="col-span-4 min-w-0"><SongProductionProgress song={song} onSaved={updated => saveProductionProgress(song, updated)} compact/></div><div className="col-span-7 min-w-0"><PostReleaseIcons song={song} onToggle={(key, value) => void togglePostRelease(song, key, value)}/></div></div></div>
         </article>;
       })}
     </div>}

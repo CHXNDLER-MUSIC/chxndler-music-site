@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isHiddenAdminSong } from "@/lib/hiddenAdminSongs";
 import { isChxndlerCardTask, isCoverArtSection, isLinkedSongTask, isSkyScheduleTask, isSongTaskDateAnchor, songTaskDueDate, withCoverArtStatus, withoutRetiredSongTasks } from "@/lib/songTaskSchedule";
 import { songTaskTitle, syncCardTaskWithSteps, syncSquareCoverTasks } from "@/lib/chxndlerCardTask";
+import { fileTaskStatusError, syncMissingItemTasks } from "@/lib/missingItemTasks";
 import { inferSongTaskSubcategory, isTaskSubcategory } from "@/lib/taskSubcategories";
 
 export const runtime = "nodejs";
@@ -27,18 +28,19 @@ export async function GET() {
   const denied = await gate();
   if (denied) return denied;
   const db = getSupabaseAdmin();
-  const { data: songs, error: songError } = await db.from("songs").select("id,title,slug,release_date").not("slug", "is", null);
+  const { data: songs, error: songError } = await db.from("songs").select("id,title,slug,is_released,release_date").not("slug", "is", null);
   if (songError) return NextResponse.json({ error: "Unable to load unreleased songs." }, { status: 500 });
   const songRows = songs || [];
   const pageSize = 1000;
   const { data: firstPage, count, error } = await db.from("admin_tasks").select("*", { count: "exact" }).order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).range(0, pageSize - 1);
   if (error) return NextResponse.json({ error: "Unable to load tasks. Apply the task tracker migration first." }, { status: 500 });
-  const tasks = firstPage || [];
+  const savedTasks = firstPage || [];
   for (let offset = pageSize; offset < (count || 0); offset += pageSize) {
     const { data: page, error: pageError } = await db.from("admin_tasks").select("*").order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).range(offset, offset + pageSize - 1);
     if (pageError) return NextResponse.json({ error: "Unable to load all task pages." }, { status: 500 });
-    tasks.push(...(page || []));
+    savedTasks.push(...(page || []));
   }
+  const tasks = await syncMissingItemTasks(db, savedTasks, songRows);
   const songById = new Map(songRows.map(song => [song.id, song]));
   const allSongIds = [...new Set(tasks.map(task => task.song_id).filter(Boolean))];
   const { data: linkedSongs } = allSongIds.length ? await db.from("songs").select("id,title,slug,release_date").in("id", allSongIds) : { data: [] as Array<{id:string;title:string;slug:string;release_date:string|null}> };
@@ -98,6 +100,10 @@ export async function PATCH(request: Request) {
   if (currentTaskError || !currentTask) return NextResponse.json({ error: "Unable to find this task." }, { status: 404 });
   if (body.status !== undefined && isCoverArtSection(currentTask)) {
     return NextResponse.json({ error: "Cover Art completes on its own once its square, vertical, horizontal, Canvas and Sky tasks are done." }, { status: 400 });
+  }
+  if (typeof body.status === "string" && taskStatuses.includes(body.status) && body.status !== currentTask.status) {
+    const fileError = await fileTaskStatusError(db, currentTask, body.status);
+    if (fileError) return NextResponse.json({ error: fileError }, { status: 400 });
   }
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (typeof body.status === "string" && taskStatuses.includes(body.status)) update.status = body.status;

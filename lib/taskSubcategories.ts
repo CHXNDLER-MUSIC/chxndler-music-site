@@ -16,7 +16,7 @@ export function isTaskSubcategory(value: unknown): value is TaskSubcategory {
 }
 
 const workflowSubcategories: Record<string, TaskSubcategory> = {
-  instrumental: "production", lyrics: "production", recorded: "production", mix: "production", mixed: "production",
+  instrumental: "production", lyrics: "production", recorded: "production", mix: "production", mixed: "production", missing_audio: "production",
   cover_art: "cover_art", card: "card", sky: "sky", canvas: "canvas", music_video: "music_video", distribution: "distribution",
 };
 const titleSubcategories: Array<[RegExp, TaskSubcategory]> = [

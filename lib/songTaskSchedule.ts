@@ -149,7 +149,7 @@ export function placeSongArtworkTasks<T extends SchedulableSongTask>(tasks: T[])
   return tasks.flatMap(task => moved.has(task) ? [] : [task, ...(following.get(task) || [])]);
 }
 
-const productionWorkflowKeys = new Set(["instrumental", "lyrics", "recorded", "mixed", "mix"]);
+const productionWorkflowKeys = new Set(["instrumental", "lyrics", "recorded", "mixed", "mix", "missing_audio"]);
 const productionTitle = /^((finish|complete) instrumental|(write|finish|complete) lyrics|record (vocals|lyrics)|(finish|complete) vocals|((finish|complete) )?mix|make song layback)\b/i;
 
 export function isProductionTask(task: SchedulableSongTask) {
@@ -192,6 +192,7 @@ const releaseOffsets: Record<string, number> = {
   recorded: 14,
   mixed: 10,
   mastered: 7,
+  missing_audio: 7,
   cover_art: 28,
   canvas: 14,
   sky: 14,

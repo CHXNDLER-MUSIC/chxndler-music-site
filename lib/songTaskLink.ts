@@ -18,10 +18,16 @@ export function songSectionFrom(value: string | null): SongSection | null {
   return songSections.find(section => section === value) ?? null;
 }
 
+/** Generated for a gap in Finance; see lib/missingItems.ts. */
+export function isExpenseTask(task: { song_workflow_key?: string | null }): boolean {
+  return Boolean(task.song_workflow_key?.startsWith("missing_expense"));
+}
+
 /** Where a task's work happens: the matching section of its song, or the task itself when it has no song. */
 export function taskHref(task: LinkableTask): string {
   if (task.content) return `/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`;
   const songId = task.song_id || task.song?.id;
+  if (isExpenseTask(task)) return "/admin?view=finance";
   if (!songId) return `/admin?view=tasks&task=${task.id}`;
   const workspace = `/admin/songs/${songId}`;
   switch (task.task_subcategory || inferSongTaskSubcategory({ ...task, song_id: songId })) {

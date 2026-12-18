@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import SongTracker from "@/components/admin/SongTracker";
@@ -29,6 +30,8 @@ function TabIcon({ name }: { name: IconName }) {
 }
 
 export default function AdminTabs() {
+  // Links inside the admin change the address without a popstate event, so follow it here too.
+  const searchParams = useSearchParams();
   const [tab, setTab] = useState<Tab>("overview");
   const [outreachSection, setOutreachSection] = useState<"pitches" | "templates" | "sync" | "collabs" | "gigs" | "contacts">("collabs");
   const [outreachSongId, setOutreachSongId] = useState("");
@@ -50,7 +53,7 @@ export default function AdminTabs() {
     };
     readLocation(); window.addEventListener("popstate", readLocation);
     return () => window.removeEventListener("popstate", readLocation);
-  }, []);
+  }, [searchParams]);
   useEffect(() => {
     if (!moreOpen) return;
     const closeOutside = (event: PointerEvent) => { if (!moreRoot.current?.contains(event.target as Node)) setMoreOpen(false); };
