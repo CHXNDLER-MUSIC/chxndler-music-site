@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, CheckCircle2, Clapperboard, Lightbulb, Scissors, Send, type LucideIcon } from "lucide-react";
+import { CalendarClock, CheckCircle2, Clapperboard, Lightbulb, Scissors, Send, Star, type LucideIcon } from "lucide-react";
 import type { ContentItem } from "@/components/admin/ContentDetailPanel";
 
 export type ContentRowItem = Pick<ContentItem, "id" | "title" | "category" | "sub_category" | "media_type" | "media_url" | "song_id" | "song_name" | "canonical_song_title" | "recorded" | "edited" | "published" | "published_at" | "planned_date" | "planned_time" | "is_placeholder_date" | "legacy_date_time" | "workflow_status" | "music_video_project_id">;
@@ -48,11 +48,13 @@ function rowStyle(item: ContentRowItem) {
 }
 
 /** One content item, shown the same way in the Content tab and in a song's Content section in Tasks. */
-export default function ContentRow({ item, cover, inSong = false, busy = false, onOpen, onToggle }: {
+export default function ContentRow({ item, cover, inSong = false, focus = false, busy = false, onOpen, onToggle }: {
   item: ContentRowItem;
   cover: string | null;
   /** Already under its song's heading, so the song isn't repeated. */
   inSong?: boolean;
+  /** Belongs to the focus song chosen on the Overview tab. */
+  focus?: boolean;
   busy?: boolean;
   onOpen: () => void;
   onToggle: (key: ContentFlag) => void;
@@ -64,6 +66,7 @@ export default function ContentRow({ item, cover, inSong = false, busy = false, 
   const status = statusIcons[item.workflow_status];
   return <article className={`group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-l-[3px] px-3 py-2.5 last:border-0 transition-colors ${rowStyle(item)} sm:px-4 ${inSong ? songColumns : `sm:gap-4 ${contentColumns}`}`}>
     <button type="button" onClick={() => item.music_video_project_id ? window.location.assign(`/admin/music-videos/${item.music_video_project_id}`) : onOpen()} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      {focus ? <Star role="img" aria-label="Focus song" className="h-5 w-5 shrink-0 fill-[#F2EF1D] text-[#F2EF1D]"/> : !inSong && <span aria-hidden="true" className="hidden w-5 shrink-0 sm:block"/>}
       {cover && cover !== brokenCover ? <img src={cover} alt="" loading="lazy" onError={() => setBrokenCover(cover)} className="h-10 w-10 shrink-0 rounded-md border border-white/10 object-cover"/> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded-md border border-white/[.08] bg-white/[.025]"/>}
       <span className="min-w-0"><span className="line-clamp-2 break-words text-sm font-semibold text-white sm:line-clamp-1 group-hover:text-[#ff9dcd]">{item.title}</span><span className="mt-1 block truncate text-xs text-white/40">{[item.media_type, item.sub_category].filter(Boolean).join(" · ") || "Uncategorized"}</span>{inSong ? category && <span className="mt-1 block truncate text-xs uppercase lg:hidden" style={{ color: categoryColor }}>{category}</span>
         : <span className="mt-1 block truncate text-xs lg:hidden" style={{ color: song ? songColor(song) : "rgba(255,255,255,.45)" }}>{song || "Unassigned"}{category ? ` · ${category}` : ""}</span>}</span>

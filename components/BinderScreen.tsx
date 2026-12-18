@@ -219,12 +219,11 @@ export function BinderPages({ slots, pageIndex, totalPages, onPageChange, onOpen
         >
           <ChevronRight size={22} aria-hidden />
         </button>
+
+        <p className={styles.page} aria-live="polite">{pageIndex + 1} / {totalPages}</p>
       </div>
 
-      <footer className={styles.footer}>
-        <p className={styles.page} aria-live="polite">{pageIndex + 1} / {totalPages}</p>
-        <p className={styles.hint}>Discover and collect cards throughout the Heartverse.</p>
-      </footer>
+      <p className={styles.hint}>Discover and collect cards throughout the Heartverse.</p>
     </>
   );
 }

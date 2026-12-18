@@ -9,7 +9,9 @@ import OutreachWorkspace from "@/components/admin/OutreachWorkspace";
 import SongWorkspaceOverview from "@/components/admin/SongWorkspaceOverview";
 import MusicVideoWorkspace from "@/components/admin/MusicVideoWorkspace";
 import type { CardCopyTask, ChxndlerCard } from "@/lib/chxndlerCard";
+import SongCoverArt from "@/components/admin/SongCoverArt";
 import SongDetailsEditor from "@/components/admin/SongDetailsEditor";
+import { songSectionFrom, type SongSection } from "@/lib/songTaskLink";
 import { type PostReleaseKey, type PostReleaseState } from "@/components/admin/PostReleaseIconRow";
 
 type SongProfile = {
@@ -67,6 +69,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
   const [lyrics, setLyrics] = useState("");
   const [performanceSource, setPerformanceSource] = useState({ oneLiner: "", intro: "" });
   const [tab, setTab] = useState<Tab>("Overview");
+  const [focusSection, setFocusSection] = useState<SongSection | null>(null);
   const [showMusicVideoProject, setShowMusicVideoProject] = useState(false);
   const [musicVideoExpanded, setMusicVideoExpanded] = useState(true);
   const [error, setError] = useState("");
@@ -100,7 +103,9 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
   useEffect(() => {
     void load().then(data => {
       if (!data) return;
-      const requested = (new URLSearchParams(window.location.search).get("tab") || "").replaceAll("-", " ").toLowerCase();
+      const params = new URLSearchParams(window.location.search);
+      setFocusSection(songSectionFrom(params.get("section")));
+      const requested = (params.get("tab") || "").replaceAll("-", " ").toLowerCase();
       const legacyMusicVideoTab = requested === "music video";
       setTab(legacyMusicVideoTab ? "Content" : requested === "details" ? "Practice" : baseTabs.find(item => item.toLowerCase() === requested) || "Overview");
       setShowMusicVideoProject(legacyMusicVideoTab && !!data.musicVideo);
@@ -109,12 +114,28 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // Scroll to the part of the workspace a task linked to, and outline it briefly.
+  useEffect(() => {
+    if (loading || !focusSection) return;
+    let timer = 0;
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-song-section="${focusSection}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      target.dataset.linked = "true";
+      timer = window.setTimeout(() => { delete target.dataset.linked; }, 2400);
+    });
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [loading, focusSection, tab]);
+
   function selectTab(next: Tab) {
     setTab(next);
+    setFocusSection(null);
     if (next !== "Content") setShowMusicVideoProject(false);
     if (!embedded) {
       const params = new URLSearchParams(window.location.search);
       params.set("tab", next.toLowerCase().replace(" ", "-"));
+      params.delete("section");
       window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
     }
   }
@@ -190,7 +211,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
       {embedded && onBack ? <button type="button" onClick={onBack} className="mb-4 inline-flex min-h-10 items-center rounded-lg border border-white/10 px-3.5 text-sm font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">← Back to Songs</button> : !embedded && <Link href="/admin?view=songs" className="mb-4 inline-flex min-h-10 items-center rounded-lg border border-white/10 px-3.5 text-sm font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">← Back to Songs</Link>}
 
       <header className="mb-5 grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-5">
-        <img src={profile.coverUrl} alt={`${song.title} artwork`} className="h-20 w-20 shrink-0 rounded-xl border border-white/10 object-cover shadow-[0_10px_32px_rgba(0,0,0,.3)] sm:h-24 sm:w-24" />
+        <SongCoverArt songId={song.id} title={song.title} coverUrl={profile.coverUrl} onChanged={coverUrl => setProfile(current => current ? { ...current, coverUrl } : current)}/>
         <div className="min-w-0"><p className="text-[.62rem] font-bold uppercase tracking-[.18em] text-[#EF43A3]">Song workspace</p><h1 className="mt-1 break-words text-2xl font-black tracking-tight sm:text-3xl">{song.title}</h1><div className="mt-3 flex flex-wrap gap-2.5"><span className="inline-flex flex-col rounded-lg border border-[#FACC15]/30 bg-[#FACC15]/[.08] px-3 py-2"><span className="text-[.58rem] font-extrabold uppercase tracking-[.14em] text-[#FDE047]">Release date</span><strong className="mt-0.5 text-sm font-extrabold text-[#FACC15]">{song.release_date || "Not set"}</strong></span></div></div>
       </header>
 
@@ -211,7 +232,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
         </details>
       </div>}
 
-      {tab === "Practice" && <SongPractice card={profile.card} copyTask={profile.copyTask} element={profile.element} onCardSaved={(card, copyTask) => setProfile(current => current ? { ...current, card, copyTask, element: card.element } : current)} songId={song.id} title={song.title} slug={song.slug} bpm={song.bpm} musicalKey={song.musical_key || ""} capoFret={song.capo_fret} chordShape={song.chord_shape || ""} initialLyrics={song.lyrics || lyrics} initialNotes={song.practice_notes || ""} initialOneLiner={performanceSource.oneLiner} initialIntro={performanceSource.intro} onSaveSetup={savePracticeSetup} onSaveLyrics={savePracticeLyrics} onSaveNotes={savePracticeNotes} />}
+      {tab === "Practice" && <SongPractice openLyrics={focusSection === "lyrics"} card={profile.card} copyTask={profile.copyTask} element={profile.element} onCardSaved={(card, copyTask) => setProfile(current => current ? { ...current, card, copyTask, element: card.element } : current)} songId={song.id} title={song.title} slug={song.slug} bpm={song.bpm} musicalKey={song.musical_key || ""} capoFret={song.capo_fret} chordShape={song.chord_shape || ""} initialLyrics={song.lyrics || lyrics} initialNotes={song.practice_notes || ""} initialOneLiner={performanceSource.oneLiner} initialIntro={performanceSource.intro} onSaveSetup={savePracticeSetup} onSaveLyrics={savePracticeLyrics} onSaveNotes={savePracticeNotes} />}
       {tab === "Content" && showMusicVideoProject && profile.musicVideo ? <div><button type="button" onClick={() => setShowMusicVideoProject(false)} className="mb-3 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">← Back to Content</button><MusicVideoWorkspace id={profile.musicVideo.id} embedded /></div> : tab === "Content" && <SongContent songId={song.id} songTitle={song.title} artworkUrl={profile.coverUrl} musicVideo={profile.musicVideo} musicVideoComplete={profile.postRelease.musicVideo} onCreateMusicVideo={() => void createVideo("Content")} onOpenMusicVideo={openMusicVideoProject} />}
       {tab === "Outreach" && <OutreachWorkspace initialSection="pitches" initialSongId={song.id} />}
       {busy && <p role="status" className="mt-3 text-xs text-white/40">Saving…</p>}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { songs as catalog } from "@/lib/songs-consolidated";
 import { supabaseTrackUrl } from "@/lib/supabaseTrackUrl";
+import { laybackUrl } from "@/lib/layback";
 import { releaseAudioSrc } from "@/components/brand-pitch/artistRelease";
 import { songCoverPath } from "@/lib/songCover";
 import RehearsalAudioPlayer from "@/components/admin/RehearsalAudioPlayer";
@@ -83,12 +84,13 @@ function keyColor(key: string) {
   const hue = keyHue(key);
   return hue === null ? "#d4d4dc" : `hsl(${hue} 85% 68%)`;
 }
+// Tight glow that hugs the characters like a neon tube, without lighting the area around them.
 // Neon glow for a key's color; capo and shape keep their own fixed hues.
 const CAPO_HUE = 195;
 const SHAPE_HUE = 42;
 function neonStyle(hue: number | null) {
   if (hue === null) return { color: "rgba(255,255,255,.45)" };
-  return { color: `hsl(${hue} 95% 72%)`, textShadow: `0 0 .35rem hsl(${hue} 95% 62% / .9), 0 0 1rem hsl(${hue} 95% 55% / .55)` };
+  return { color: `hsl(${hue} 95% 72%)`, textShadow: `0 0 .06em hsl(${hue} 100% 85% / .9), 0 0 .28em hsl(${hue} 100% 58% / .75)` };
 }
 function tileStyle(key: string) {
   const hue = keyHue(key);
@@ -97,7 +99,7 @@ function tileStyle(key: string) {
 }
 function PracticeStat({ label, value, hue }: { label: string; value: string; hue: number | null }) {
   return <span className="flex min-w-0 flex-col items-start">
-    <span title={value || undefined} className="max-w-full truncate text-xl font-black leading-none tabular-nums sm:text-2xl" style={neonStyle(value ? hue : null)}>{value || "—"}</span>
+    <span title={value || undefined} className="max-w-full break-words text-xl font-black leading-none tabular-nums sm:text-2xl" style={neonStyle(value ? hue : null)}>{value || "—"}</span>
     <span className="mt-1.5 text-[.6rem] font-bold uppercase tracking-[.18em] text-white/45">{label}</span>
   </span>;
 }
@@ -199,7 +201,7 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
     <GuitarTuner />
     <div className="mb-5 flex flex-wrap gap-2">
       <div className="relative min-w-0 flex-1">
-        <button ref={songPickerButton} type="button" aria-haspopup="listbox" aria-expanded={songPickerOpen} onClick={() => setSongPickerOpen(open => !open)} className="flex h-14 w-full items-center justify-between gap-3 rounded-lg border border-white/15 bg-[#111116] px-4 text-left text-sm focus:border-[#ff66b4] focus:outline-none"><span style={{ color: selected ? keyColor(practiceInfoFor(selected)?.key || "") : undefined }}>{selected || "SONG"}</span><span className="text-[#ff66b4]">⌄</span></button>
+        <button ref={songPickerButton} type="button" aria-haspopup="listbox" aria-expanded={songPickerOpen} onClick={() => setSongPickerOpen(open => !open)} className="flex h-14 w-full items-center justify-between gap-3 rounded-lg border border-[#ff66b4] bg-[#111116] px-4 text-left text-sm shadow-[0_0_.5rem_rgba(255,102,180,.65),0_0_1.1rem_rgba(255,102,180,.3),inset_0_0_.5rem_rgba(255,102,180,.15)] focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff66b4]"><span className="font-bold text-[#ff66b4]">{selected || "SONG"}</span><span className="text-[#ff66b4]">⌄</span></button>
         {songPickerOpen && songPickerPosition && <div style={{ position: "fixed", top: songPickerPosition.top, left: songPickerPosition.left, width: songPickerPosition.width, height: songPickerPosition.height }} className="z-[150] flex flex-col overflow-hidden rounded-xl border border-white/15 bg-[#17171c] shadow-2xl">
           <input autoFocus type="search" value={songSearch} onChange={event => setSongSearch(event.target.value)} placeholder="Search songs…" aria-label="Search songs to practice" className="w-full border-b border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-white/35"/>
           <p className="border-b border-white/[.06] px-4 py-2 text-[.65rem] font-bold uppercase tracking-[.12em] text-white/40">{choices.length} songs available</p>
@@ -208,7 +210,7 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
       </div>
     </div>
     {!entries.length ? <div className="rounded-xl border border-dashed border-white/15 p-10 text-center text-sm text-white/45">No songs added for this date yet. Choose one above and press +.</div> : <div className="space-y-4">{entries.map(entry => {
-      const song = trackFor(entry.title); const slug = song?.slug || slugify(entry.title); const original = song ? releaseAudioSrc(slug) : supabaseTrackUrl(`${slug}.mp3`); const instrumental = supabaseTrackUrl(`${slug}-instrumental.mp3`);
+      const song = trackFor(entry.title); const slug = song?.slug || slugify(entry.title); const original = song ? releaseAudioSrc(slug) : supabaseTrackUrl(`${slug}.mp3`); const layback = laybackUrl(slug);
       const songCollapsed = collapsedSongs.has(entry.id);
       const songContentId = `practice-song-content-${entry.id}`;
       return <article key={entry.id} className="overflow-hidden rounded-xl border border-white/10 bg-white/[.025]" style={tileStyle(entry.key)}>
@@ -217,9 +219,9 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
             {(entry.cover || song?.cover) && <img src={entry.cover || song?.cover} alt={`${entry.title} cover art`} className="h-16 w-16 rounded-lg object-cover" />}
             <span className="min-w-0 flex-1"><span className="block font-bold" style={{ color: keyColor(entry.key) }}>{entry.title}</span><span className="mt-3 grid max-w-sm grid-cols-3 gap-3 sm:gap-6"><PracticeStat label="Key" value={entry.key} hue={keyHue(entry.key)}/><PracticeStat label="Capo" value={entry.capo} hue={CAPO_HUE}/><PracticeStat label="Shape" value={entry.shape} hue={SHAPE_HUE}/></span></span>
           </button>
-          <button type="button" onClick={() => persist(entries.filter(item => item.id !== entry.id))} aria-label={`Remove ${entry.title} from practice`} title="Remove song" className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-[#ff66b4]/35 bg-black/20 text-[#ff66b4] transition hover:border-[#ff66b4] hover:bg-[#ff66b4]/10 hover:text-white"><svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 5 10 10M15 5 5 15" /></svg></button>
+          <button type="button" onClick={() => persist(entries.filter(item => item.id !== entry.id))} aria-label={`Remove ${entry.title} from practice`} title="Remove song" className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center text-[#ff66b4] transition hover:text-white"><svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 5 10 10M15 5 5 15" /></svg></button>
         </div>
-        {!songCollapsed && <div id={songContentId}><div className="border-t border-white/10 p-4"><RehearsalAudioPlayer fullSrc={original} laybackSrc={instrumental}/></div>
+        {!songCollapsed && <div id={songContentId}><div className="border-t border-white/10 p-4"><RehearsalAudioPlayer fullSrc={original} laybackSrc={layback}/></div>
         <div className="border-t border-white/10 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><button type="button" aria-expanded={!collapsedLyrics.has(entry.id)} aria-controls={`practice-lyrics-${entry.id}`} onClick={() => setCollapsedLyrics(current => { const next = new Set(current); if (next.has(entry.id)) next.delete(entry.id); else next.add(entry.id); return next; })} className="inline-flex items-center gap-2 text-left text-[.65rem] font-bold uppercase tracking-[.15em] text-white/50 transition hover:text-white/80"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className={`h-4 w-4 transition-transform ${collapsedLyrics.has(entry.id) ? "-rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m5 7 5 5 5-5"/></svg><span>LYRICS / PRODUCTION NOTES</span></button>{!entry.lyrics.trim() && <span className="text-[.65rem] text-white/35">No lyrics yet</span>}</div>{!collapsedLyrics.has(entry.id) && <div id={`practice-lyrics-${entry.id}`}><PracticeLyricsEditor title={entry.title} value={entry.lyrics} onChange={value => persist(entries.map(item => item.id === entry.id ? { ...item, lyrics: value } : item))}/></div>}</div></div>}
       </article>;
     })}</div>}

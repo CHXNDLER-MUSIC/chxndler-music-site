@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { AudioLines, BookOpen, ChevronDown, Clapperboard, ClipboardList, Cloud, FileText, Images, Mic2, Music2, PencilLine, RectangleHorizontal, RectangleVertical, SlidersHorizontal, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { songCoverPath } from "@/lib/songCover";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
 import { parseYouTubeId } from "@/lib/youtube";
@@ -13,6 +14,8 @@ import PracticeTab, { PRACTICE_STORAGE_KEY } from "@/components/admin/PracticeTa
 import { findSongMilestoneTask, isMilestoneComplete, productionMilestones, releaseAssetMilestones, type SongWorkspaceMilestone } from "@/components/admin/SongWorkspaceOverview";
 import { sfx } from "@/lib/sfx";
 import { getNYDateString } from "@/lib/time";
+import { taskHref } from "@/lib/songTaskLink";
+import type { TaskSubcategory } from "@/lib/taskSubcategories";
 import { isCoverArtSection, isLinkedSongTask, withCoverArtStatus } from "@/lib/songTaskSchedule";
 
 type Song = {
@@ -23,7 +26,7 @@ type Song = {
   postRelease?: { playlistPitched: boolean; syncPlacement: boolean; spotifyCanvas: boolean; sky: boolean; chxndlerCard: boolean; musicVideo: boolean; contentReleased: boolean };
   linkedTask?: Task | null;
 };
-type Task = { id: string; content_item_id?: string | null; title: string; description?: string | null; status: string; priority: string; due_at: string | null; task_category?: "music" | "editing" | "admin"; business_area?: string; song_id?: string | null; song_workflow_key?: string | null; song?: { id: string; title: string } | null; content?: { id: string; song_id: string; title?: string | null } | null };
+type Task = { id: string; content_item_id?: string | null; title: string; description?: string | null; status: string; priority: string; due_at: string | null; task_category?: "music" | "editing" | "admin"; business_area?: string; song_id?: string | null; song_workflow_key?: string | null; task_subcategory?: TaskSubcategory | null; song?: { id: string; title: string } | null; content?: { id: string; song_id: string; title?: string | null } | null };
 type OutreachRecord = { id: string; status?: string | null };
 type SyncRecord = { id: string; status?: string | null };
 type CollaborationRequest = { id: string; song_id?: string | null; artist_name: string; contribution_type: string; status: string; submitted_at: string; songs?: { title?: string } | null };
@@ -46,6 +49,17 @@ function openCollaborationRequest(requestId: string) {
   params.set("request", requestId);
   window.history.pushState(null, "", `${window.location.pathname}?${params.toString()}`);
   window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+/** Layered glow, sized in em so it scales with the number it surrounds. */
+function neonText(rgb: string) {
+  return { color: `rgb(${rgb})`, textShadow: `0 0 .03em rgba(255,255,255,.9), 0 0 .12em rgba(${rgb},.95), 0 0 .35em rgba(${rgb},.7), 0 0 .8em rgba(${rgb},.45)` };
+}
+
+/** Run a row's action unless the click landed on one of its own links or controls. */
+function onRowClick(event: MouseEvent<HTMLElement>, open: (newTab: boolean) => void) {
+  if ((event.target as HTMLElement).closest("a,button,input") || window.getSelection()?.toString()) return;
+  open(event.metaKey || event.ctrlKey);
 }
 
 function TaskCategoryIcon({ category = "admin", title = "" }: { category?: Task["task_category"]; title?: string }) {
@@ -143,6 +157,7 @@ function taskOrder() {
 }
 
 export default function OverviewTab() {
+  const router = useRouter();
   const [songs, setSongs] = useState<Song[]>([]);
   const [taskRows, setTasks] = useState<Task[]>([]);
   const tasks = useMemo(() => withCoverArtStatus(taskRows), [taskRows]);
@@ -526,7 +541,7 @@ export default function OverviewTab() {
       <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-[#38B6FF]/[.07] blur-3xl" />
       {featuredSong?.sky_video_url?.trim() && <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-2xl">
         {parseYouTubeId(featuredSong.sky_video_url) ? <SkyVideoBackground url={featuredSong.sky_video_url} /> : <video src={featuredSong.sky_video_url} poster={songCoverPath(featuredSong.slug, featuredSong.title)} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover" />}
-        <div className="absolute inset-0 bg-black/55" />
+        <div className="absolute inset-0 bg-black/30" />
       </div>}
       <div className="relative flex items-center justify-between gap-3 border-b border-white/[.06] px-4 py-3.5 sm:px-6" onClick={event => { if ((event.target as HTMLElement).closest("button")) return; playSectionClick(); setFocusCollapsed(value => !value); }}><span aria-hidden="true" className="h-10 w-10 shrink-0" /><div className="flex min-w-0 flex-1 justify-center text-[#38B6FF]"><button ref={songTitleButtonRef} type="button" id="currently-working-title" title="Change featured song" aria-haspopup="listbox" aria-expanded={songMenuOpen} disabled={savingSong || loading || !songs.length} onClick={() => setSongMenuOpen(open => !open)} className="min-w-0 whitespace-normal break-words text-center text-2xl font-black leading-tight transition hover:text-white disabled:cursor-default sm:text-3xl lg:text-4xl">{featuredSong?.title || "Your focus"}</button></div><div className="shrink-0">{chooser}</div></div>
       {!focusCollapsed && <div id="focus-section-content">{loading ? <div className="relative grid min-h-48 place-items-center p-8 text-sm text-white/40">Loading your workspace…</div> : featuredSong ? <div className="relative grid gap-5 p-4 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-start sm:gap-7 sm:p-6 lg:grid-cols-[180px_minmax(0,1fr)]">
@@ -563,7 +578,7 @@ export default function OverviewTab() {
       {loading ? <p className="py-5 text-center text-sm text-white/40">Loading tasks…</p> : focusTasks.length || focusCollaborationRequests.length ? <>
         <div className="hidden grid-cols-[minmax(0,3.2fr)_8rem_minmax(7rem,.55fr)_2rem] gap-3 border-b border-white/[.06] pb-2 text-sm font-bold uppercase tracking-[.14em] text-white/45 sm:grid"><span>Task</span><span className="text-center">Due</span><span>Song</span><span/></div>
         <ul className="divide-y divide-white/[.06]">
-        {focusCollaborationRequests.map(request => { const isOverdue = request.submitted_at.slice(0, 10) < today; return <li key={`collab-${request.id}`} className={`-mx-4 grid grid-cols-[minmax(0,1fr)_6rem_2rem] items-center gap-3 border-b px-4 py-4 first:pt-1 sm:-mx-5 sm:grid-cols-[minmax(0,3.2fr)_8rem_minmax(7rem,.55fr)_2rem] sm:px-5 ${isOverdue ? "bg-red-500/25 shadow-[inset_0_0_0_1px_rgba(248,113,113,.75),0_0_24px_rgba(248,113,113,.48),inset_0_0_22px_rgba(248,113,113,.16)]" : "border-[#FD52AF]/15"}`}>
+        {focusCollaborationRequests.map(request => { const isOverdue = request.submitted_at.slice(0, 10) < today; return <li key={`collab-${request.id}`} onClick={event => onRowClick(event, newTab => { if (newTab) window.open(`/admin?view=outreach&section=collabs&request=${encodeURIComponent(request.id)}`, "_blank", "noopener"); else openCollaborationRequest(request.id); })} className={`-mx-4 grid cursor-pointer hover:bg-white/[.04] grid-cols-[minmax(0,1fr)_6rem_2rem] items-center gap-3 border-b px-4 py-4 first:pt-1 sm:-mx-5 sm:grid-cols-[minmax(0,3.2fr)_8rem_minmax(7rem,.55fr)_2rem] sm:px-5 ${isOverdue ? "bg-red-500/25 shadow-[inset_0_0_0_1px_rgba(248,113,113,.75),0_0_24px_rgba(248,113,113,.48),inset_0_0_22px_rgba(248,113,113,.16)]" : "border-[#FD52AF]/15"}`}>
           <div className="order-1 flex min-w-0 items-center gap-2"><span aria-label="Collaboration request" title="Collaboration request" className="grid h-8 w-8 shrink-0 place-items-center"><img src="/elements/alien.webp" alt="" className="h-8 w-8 object-contain" /></span><a href={`/admin?view=outreach&section=collabs&request=${encodeURIComponent(request.id)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openCollaborationRequest(request.id); }} className={`min-w-0 whitespace-normal break-words text-base font-semibold transition ${isOverdue ? "text-red-300 hover:text-red-200" : "text-white/90 hover:text-[#ff9dcd]"}`}>New collaboration request · <span className="text-[#FD52AF]">{request.artist_name}</span> <span className="font-normal text-white/55">· {request.contribution_type}</span></a></div>
           <span className={`order-2 whitespace-nowrap text-center text-sm sm:order-3 ${isOverdue ? "font-bold text-red-400" : "text-white/55"}`} title={request.submitted_at}>{displayDate(request.submitted_at)}</span>
           <a href={`/admin?view=outreach&section=collabs&request=${encodeURIComponent(request.id)}`} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openCollaborationRequest(request.id); }} className="order-4 hidden min-w-0 whitespace-normal break-words text-sm font-semibold sm:block" style={{ color: request.songs?.title ? songColor(request.songs.title) : "rgba(255,255,255,.45)" }} title={request.songs?.title || "No song selected"}>{request.songs?.title || "—"}</a>
@@ -571,10 +586,10 @@ export default function OverviewTab() {
         </li>; })}
         {focusTasks.map(task => {
         const isOverdue = !!task.due_at && task.due_at.slice(0, 10) < today;
-        const taskHref = task.content ? `/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}` : `/admin?view=tasks&task=${task.id}`;
+        const href = taskHref(task);
         const isCompleted = task.status === "done";
-        return <li key={task.id} id={`focus-task-${task.id}`} className={`-mx-4 grid grid-cols-[minmax(0,1fr)_6rem_2rem] items-center gap-3 px-4 py-4 first:pt-1 last:pb-1 transition-all duration-500 sm:-mx-5 sm:grid-cols-[minmax(0,3.2fr)_8rem_minmax(7rem,.55fr)_2rem] sm:px-5 ${isCompleted ? "bg-emerald-500/20 shadow-[inset_0_0_0_1px_rgba(110,231,183,.72),0_0_24px_rgba(52,211,153,.38),inset_0_0_22px_rgba(52,211,153,.14)]" : isOverdue ? "bg-red-500/25 shadow-[inset_0_0_0_1px_rgba(248,113,113,.75),0_0_24px_rgba(248,113,113,.48),inset_0_0_22px_rgba(248,113,113,.16)]" : highlightedTaskId === task.id ? "bg-[#38B6FF]/[.12] ring-1 ring-inset ring-[#38B6FF]/45" : ""}`}>
-          <div className="order-1 flex min-w-0 items-center gap-2"><span className="relative -left-1"><TaskCategoryIcon category={task.task_category} title={task.title}/></span><div className="min-w-0 flex-1"><Link href={taskHref} style={{ color: taskTitleColor(task.task_category, task.title) }} className="block whitespace-normal break-words text-lg font-semibold transition hover:brightness-125">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-sm font-semibold text-amber-100">High priority</span>}</div></div></div>
+        return <li key={task.id} id={`focus-task-${task.id}`} onClick={event => onRowClick(event, newTab => { if (newTab) window.open(href, "_blank", "noopener"); else router.push(href); })} className={`-mx-4 grid cursor-pointer hover:bg-white/[.04] grid-cols-[minmax(0,1fr)_6rem_2rem] items-center gap-3 px-4 py-4 first:pt-1 last:pb-1 transition-all duration-300 sm:-mx-5 sm:grid-cols-[minmax(0,3.2fr)_8rem_minmax(7rem,.55fr)_2rem] sm:px-5 ${isCompleted ? "bg-emerald-500/20 shadow-[inset_0_0_0_1px_rgba(110,231,183,.72),0_0_24px_rgba(52,211,153,.38),inset_0_0_22px_rgba(52,211,153,.14)]" : isOverdue ? "bg-red-500/25 shadow-[inset_0_0_0_1px_rgba(248,113,113,.75),0_0_24px_rgba(248,113,113,.48),inset_0_0_22px_rgba(248,113,113,.16)]" : highlightedTaskId === task.id ? "bg-[#38B6FF]/[.12] ring-1 ring-inset ring-[#38B6FF]/45" : ""}`}>
+          <div className="order-1 flex min-w-0 items-center gap-2"><span className="relative -left-1"><TaskCategoryIcon category={task.task_category} title={task.title}/></span><div className="min-w-0 flex-1"><Link href={href} style={{ color: taskTitleColor(task.task_category, task.title) }} className="block whitespace-normal break-words text-lg font-semibold transition hover:brightness-125">{displayTaskTitle(task.title)}</Link><div className="mt-1">{task.priority === "high" && <span className="rounded-full bg-amber-200/[.08] px-1.5 py-0.5 text-sm font-semibold text-amber-100">High priority</span>}</div></div></div>
           <div className="relative order-2 min-w-0 px-1 py-1 text-center sm:order-3">
             <span className={`text-base tabular-nums ${isOverdue ? "font-bold text-red-400" : "text-white/60"}`}>{displayDate(task.due_at)}</span>
             <input type="date" aria-label={`Set date for ${task.title}`} value={task.due_at || ""} disabled={taskSaving === task.id || isLinkedSongTask(task)} onChange={event => void updateTaskDate(task, event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" />

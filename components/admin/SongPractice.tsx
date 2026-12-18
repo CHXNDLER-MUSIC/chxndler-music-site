@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { practiceInfoFor } from "@/components/admin/PracticeTab";
+import { laybackUrl } from "@/lib/layback";
 import ChxndlerCardSection from "@/components/admin/ChxndlerCardSection";
 import type { CardCopyTask, ChxndlerCard } from "@/lib/chxndlerCard";
 import CoverSongLicense from "@/components/admin/CoverSongLicense";
@@ -101,13 +102,13 @@ function RehearsalAudioPlayer({ fullSrc, laybackSrc }: { fullSrc: string; laybac
   </div>;
 }
 
-export default function SongPractice({card,copyTask,element,onCardSaved,songId,title,slug,bpm,musicalKey,capoFret,chordShape,initialLyrics,initialNotes,initialOneLiner="",initialIntro="",onSaveSetup,onSaveLyrics,onSaveNotes}:{card:ChxndlerCard|null;copyTask:CardCopyTask|null;element:string;onCardSaved:(card:ChxndlerCard,copyTask:CardCopyTask|null)=>void;songId:string;title:string;slug:string;bpm:number|null;musicalKey:string;capoFret:number|null;chordShape:string;initialLyrics:string;initialNotes:string;initialOneLiner?:string;initialIntro?:string;onSaveSetup:(values:{bpm:number|null;musical_key:string;capo_fret:number|null;chord_shape:string})=>Promise<boolean>;onSaveLyrics:(lyrics:string)=>Promise<boolean>;onSaveNotes:(notes:string)=>Promise<boolean>}) {
+export default function SongPractice({openLyrics=false,card,copyTask,element,onCardSaved,songId,title,slug,bpm,musicalKey,capoFret,chordShape,initialLyrics,initialNotes,initialOneLiner="",initialIntro="",onSaveSetup,onSaveLyrics,onSaveNotes}:{openLyrics?:boolean;card:ChxndlerCard|null;copyTask:CardCopyTask|null;element:string;onCardSaved:(card:ChxndlerCard,copyTask:CardCopyTask|null)=>void;songId:string;title:string;slug:string;bpm:number|null;musicalKey:string;capoFret:number|null;chordShape:string;initialLyrics:string;initialNotes:string;initialOneLiner?:string;initialIntro?:string;onSaveSetup:(values:{bpm:number|null;musical_key:string;capo_fret:number|null;chord_shape:string})=>Promise<boolean>;onSaveLyrics:(lyrics:string)=>Promise<boolean>;onSaveNotes:(notes:string)=>Promise<boolean>}) {
   const catalogTrack = practiceInfoFor(title);
   const [oneLiner, setOneLiner] = useState(() => splitPerformanceNotes(initialNotes).oneLiner || initialOneLiner);
   const [intro, setIntro] = useState(() => splitPerformanceNotes(initialNotes).intro || initialIntro);
   const [lyrics, setLyrics] = useState(initialLyrics);
   const savedLyricsRef = useRef(initialLyrics);
-  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(openLyrics);
   const [setupOpen, setSetupOpen] = useState(true);
   const [listenOpen, setListenOpen] = useState(true);
   const [notesOpen, setNotesOpen] = useState(true);
@@ -123,7 +124,7 @@ export default function SongPractice({card,copyTask,element,onCardSaved,songId,t
   const [saved, setSaved] = useState<"setup" | "lyrics" | "notes" | "" >("");
 
   const originalAudio = `/api/audio?path=${encodeURIComponent(`${slug}.mp3`)}`;
-  const instrumentalAudio = `/api/audio?path=${encodeURIComponent(`${slug}-instrumental.mp3`)}`;
+  const laybackAudio = laybackUrl(slug);
 
   useEffect(() => {
     const parsedNotes = splitPerformanceNotes(initialNotes);
@@ -190,12 +191,12 @@ export default function SongPractice({card,copyTask,element,onCardSaved,songId,t
       </div>}
     </section>
 
-    <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-label="Listen and rehearse">
+    <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" data-song-section="listen" aria-label="Listen and rehearse">
       <button type="button" aria-expanded={listenOpen} aria-controls="song-listen-panel" onClick={() => setListenOpen(open => !open)} className="mb-4 flex w-full items-center gap-2 text-left"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 text-[#EF43A3] transition-transform ${listenOpen ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6"/></svg><span className="text-sm font-bold uppercase tracking-[.08em] text-[#EF43A3]">LISTEN</span></button>
-      {listenOpen && <div id="song-listen-panel"><RehearsalAudioPlayer fullSrc={originalAudio} laybackSrc={instrumentalAudio} /></div>}
+      {listenOpen && <div id="song-listen-panel"><RehearsalAudioPlayer fullSrc={originalAudio} laybackSrc={laybackAudio} /></div>}
     </section>
 
-    <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-label="Lyrics">
+    <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" data-song-section="lyrics" aria-label="Lyrics">
       <section aria-labelledby="lyrics-heading">
           <div className="flex flex-wrap items-center gap-3">
           <button type="button" aria-expanded={lyricsOpen} aria-controls="practice-lyrics-panel" onClick={() => setLyricsOpen(value => !value)} className="mr-auto inline-flex items-center gap-2 text-sm font-bold uppercase tracking-[.08em] text-[#EF43A3] transition hover:text-[#ff83c4]"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className={`h-4 w-4 transition-transform ${lyricsOpen ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6"/></svg><span id="lyrics-heading">LYRICS</span></button>

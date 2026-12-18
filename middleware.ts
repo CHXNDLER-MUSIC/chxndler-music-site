@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import type { User } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAdminSiteEmail } from '@/lib/adminAccess';
+import { coverArtKey, coverArtPublicUrl, loadCoverArtManifest } from '@/lib/coverArt';
 
 // Routes that should bypass auth checks completely
 const AUTH_BYPASS_ROUTES = [
@@ -12,6 +13,15 @@ const AUTH_BYPASS_ROUTES = [
 
 export async function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
+
+  // Covers replaced from the admin song workspace are served from Supabase under
+  // their usual /covers address, so every page, email and player shows the new art.
+  if (pathname.startsWith('/covers/')) {
+    let name = pathname;
+    try { name = decodeURIComponent(pathname); } catch {}
+    const replacement = (await loadCoverArtManifest())[coverArtKey(name)];
+    return replacement ? NextResponse.rewrite(coverArtPublicUrl(replacement)) : NextResponse.next();
+  }
 
   // CRITICAL: Catch bad redirects where magic link lands on root with ?code=
   // This happens when Supabase dashboard redirect URL strips the path
@@ -144,5 +154,6 @@ export const config = {
      * - public folder files (images, etc.)
      */
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp3|mp4|wav|ico)$).*)',
+    '/covers/:path*',
   ],
 };

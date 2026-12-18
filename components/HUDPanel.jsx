@@ -240,7 +240,6 @@ const HUDPanel = React.memo(function HUDPanel({
   const trackBarRef = useRef(null);
   const [trackBarBottom, setTrackBarBottom] = useState(null);
   const [consoleDropdownTop, setConsoleDropdownTop] = useState(null);
-  const [consoleCoverTop, setConsoleCoverTop] = useState(null);
   const [responsiveHudBottom, setResponsiveHudBottom] = useState(100);
   const planetRef = useRef(null);
   const playerRef = useRef(null);
@@ -2450,6 +2449,7 @@ const HUDPanel = React.memo(function HUDPanel({
   // Dynamically place planet container directly above the media player
   useLayoutEffect(() => {
     let measureTimeout;
+    let corrections = 0;
     const measure = () => {
       // Throttle measurements to prevent excessive updates
       clearTimeout(measureTimeout);
@@ -2474,14 +2474,15 @@ const HUDPanel = React.memo(function HUDPanel({
               const coverArt = coverRef.current?.querySelector('.cover-art-glow-inline');
               if (coverArt) {
                 const artRect = coverArt.getBoundingClientRect();
-                const layoutRect = innerRef.current?.getBoundingClientRect();
-                const artHeight = artRect.height / (scaleY || 1);
-                const layoutTop = layoutRect ? (layoutRect.top - hudRect.top) / (scaleY || 1) : 0;
-                const artTop = (artRect.top - hudRect.top) / (scaleY || 1);
-                const nextDropdownTop = Math.max(0, Math.round(artTop + artHeight + 4 - layoutTop));
-                setConsoleDropdownTop(prev => prev == null || Math.abs(prev - nextDropdownTop) > 1 ? nextDropdownTop : prev);
-                const nextCoverTop = Math.max(0, Math.round(artTop - layoutTop));
-                setConsoleCoverTop(prev => prev == null || Math.abs(prev - nextCoverTop) > 1 ? nextCoverTop : prev);
+                // The panel is tilted in 3D, so its scale varies from top to bottom and the cover's
+                // bottom can't be derived from one ratio. Close the gap actually seen on screen instead.
+                const pickerRect = dropdownRef.current.getBoundingClientRect();
+                const gapError = artRect.bottom + 6 - pickerRect.top;
+                if (artRect.height > 0 && pickerRect.height > 0 && Math.abs(gapError) > 1) {
+                  setConsoleDropdownTop(Math.max(0, Math.round(dropdownRef.current.offsetTop + gapError / (scaleY || 1))));
+                  // Moving the picker doesn't resize anything, so look again until it settles.
+                  if (corrections++ < 6) measure();
+                }
               }
             }
           } else if (!inConsole && hudEl && controlsRef.current) {
@@ -2497,8 +2498,9 @@ const HUDPanel = React.memo(function HUDPanel({
         } catch {}
       }, 100); // 100ms throttle
     };
+    const remeasure = () => { corrections = 0; measure(); };
     measure();
-    const ro = new ResizeObserver(() => measure());
+    const ro = new ResizeObserver(remeasure);
     if (innerRef.current) ro.observe(innerRef.current);
     if (playerRef.current) ro.observe(playerRef.current);
     if (controlsRef.current) ro.observe(controlsRef.current);
@@ -2507,11 +2509,11 @@ const HUDPanel = React.memo(function HUDPanel({
     if (coverArt) ro.observe(coverArt);
     if (dropdownRef.current) ro.observe(dropdownRef.current);
     if (hudContainerRef.current) ro.observe(hudContainerRef.current);
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', remeasure);
     return () => { 
       clearTimeout(measureTimeout);
       try { ro.disconnect(); } catch {}; 
-      window.removeEventListener('resize', measure); 
+      window.removeEventListener('resize', remeasure); 
     };
   }, [inConsole, responsiveHudBottom, trackBarBottom]);
 
@@ -3224,7 +3226,7 @@ const HUDPanel = React.memo(function HUDPanel({
           <div ref={coverRef} className={`absolute hud-cover-pos ${inConsole ? 'hud-cover-pos-console' : ''}`} style={{
             // Center the cover in the blue display on the full-screen cockpit layout.
             ...(inConsole
-              ? { top: consoleCoverTop ?? 'calc(9% + 40px)', '--console-cover-top': `${consoleCoverTop ?? 0}px`, left: '50%', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
+              ? { top: '1rem', '--console-cover-top': '1rem', left: '50%', right: 'auto', bottom: 'auto', transform: 'translateX(-50%)' }
               : { bottom: (typeof DROPDOWN_BOTTOM === 'number' ? DROPDOWN_BOTTOM - 54 : 46), right: 0 }),
             width: inConsole ? 400 : 'auto',
             display: showPlanets ? 'none' : 'flex',

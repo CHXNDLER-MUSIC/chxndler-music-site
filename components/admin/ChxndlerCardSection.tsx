@@ -63,7 +63,7 @@ export default function ChxndlerCardSection({ songId, title, element, card, copy
 
   const draftComplete = !!draft && isCardCopyComplete({ oneLiner: draft.oneLiner, powers: [{ name: draft.power1Name, description: draft.power1Description }, { name: draft.power2Name, description: draft.power2Description }] });
 
-  return <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="chxndler-card-heading">
+  return <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" data-song-section="card" aria-labelledby="chxndler-card-heading">
     <button type="button" aria-expanded={open} aria-controls="chxndler-card-panel" onClick={() => setOpen(value => !value)} className="flex w-full items-center gap-2 text-left">
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 shrink-0 text-[#EF43A3] transition-transform ${open ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6"/></svg>
       <h2 id="chxndler-card-heading" className="min-w-0 flex-1 text-sm font-bold uppercase tracking-[.08em] text-[#EF43A3]">CHXNDLER Card</h2>

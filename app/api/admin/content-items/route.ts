@@ -17,6 +17,42 @@ async function gate() {
   return null;
 }
 
+type Stage = "planned" | "recorded" | "edited" | "posted";
+const isStage = (value: string | null): value is Stage => value === "planned" || value === "recorded" || value === "edited" || value === "posted";
+const stageOf = (item: { recorded: boolean | null; edited: boolean | null; published: boolean | null }): Stage => item.published ? "posted" : item.edited ? "edited" : item.recorded ? "recorded" : "planned";
+
+/** Counts for the Content tab's chart: each stage, split by category. "MUSIC VIDEO" and "Music Video" are one type. */
+async function stageSummary(db: ReturnType<typeof getSupabaseAdmin>, params: URLSearchParams) {
+  const filters = new URLSearchParams({ q: params.get("q") || "", category: params.get("category") || "" });
+  const grouped: Record<Stage, Map<string, number>> = { planned: new Map(), recorded: new Map(), edited: new Map(), posted: new Map() };
+  const size = 1000;
+  for (let offset = 0; ; offset += size) {
+    const { data, error } = await applyFilters(db.from("content_items_library").select("category,recorded,edited,published"), filters)
+      .eq("is_reportable", true).order("id", { ascending: true }).range(offset, offset + size - 1);
+    if (error) return NextResponse.json({ error: "Unable to load the content chart." }, { status: 503 });
+    for (const item of data || []) {
+      const name = (item.category || "").trim().toLowerCase().replace(/(^|\s)\S/g, (letter: string) => letter.toUpperCase()) || "Other";
+      const types = grouped[stageOf(item)];
+      types.set(name, (types.get(name) || 0) + 1);
+    }
+    if ((data || []).length < size) break;
+  }
+  return NextResponse.json({ stages: Object.fromEntries(Object.entries(grouped).map(([stage, types]) => [stage, {
+    count: [...types.values()].reduce((sum, value) => sum + value, 0),
+    types: [...types].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+  }])) });
+}
+
+/** The song chosen in "Your focus" on the Overview tab. */
+async function focusSong(db: ReturnType<typeof getSupabaseAdmin>): Promise<string | null> {
+  const auth = await getApiUser();
+  if (!auth) return null;
+  const { data } = await db.from("profiles").select("metadata").eq("id", auth.user.id).maybeSingle();
+  let metadata: any = data?.metadata;
+  if (typeof metadata === "string") { try { metadata = JSON.parse(metadata); } catch { metadata = null; } }
+  return validId(metadata?.featured_song_id) ? metadata.featured_song_id : null;
+}
+
 function applyFilters(query: any, params: URLSearchParams) {
   const songId = params.get("songId");
   const category = params.get("category");
@@ -30,6 +66,8 @@ function applyFilters(query: any, params: URLSearchParams) {
   const edited = params.get("edited");
   const published = params.get("published");
   const postReady = params.get("post_ready");
+  const stage = params.get("stage");
+  const typeGroup = params.get("typeGroup");
   const search = sanitizeSearch(params.get("q") || "");
   const id = params.get("id");
   if (id && validId(id)) query = query.eq("id", id);
@@ -47,6 +85,17 @@ function applyFilters(query: any, params: URLSearchParams) {
   if (edited === "true" || edited === "false") query = query.eq("edited", edited === "true");
   if (published === "true" || published === "false") query = query.eq("published", published === "true");
   if (postReady === "true" || postReady === "false") query = query.eq("post_ready", postReady === "true");
+  // A stage is the furthest step reached; blank flags count as not done. Matches the chart's counts.
+  if (isStage(stage)) {
+    query = query.eq("is_reportable", true);
+    const flags = ["recorded", "edited", "published"], reached = ["planned", "recorded", "edited", "posted"].indexOf(stage);
+    if (reached > 0) query = query.eq(flags[reached - 1], true);
+    for (const flag of flags.slice(reached)) query = query.not(flag, "is", true);
+  }
+  if (typeGroup) {
+    const name = sanitizeSearch(typeGroup);
+    query = name === "Other" ? query.or("category.is.null,category.eq.,category.ilike.other") : query.ilike("category", name);
+  }
   if (search) {
     const term = `%${search}%`;
     query = query.or(`title.ilike.${term},song_name.ilike.${term},canonical_song_title.ilike.${term},category.ilike.${term},sub_category.ilike.${term},caption.ilike.${term},hashtags.ilike.${term}`);
@@ -59,6 +108,7 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const db = getSupabaseAdmin();
   const params = new URL(request.url).searchParams;
+  if (params.get("summary") === "stages") return stageSummary(db, params);
   const page = Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1);
   const pageSize = Math.min(100, Math.max(10, Number.parseInt(params.get("pageSize") || "50", 10) || 50));
   const from = (page - 1) * pageSize;
@@ -66,10 +116,25 @@ export async function GET(request: Request) {
   const sortColumn = ["title", "song_name", "canonical_song_title", "category", "media_type", "planned_date", "workflow_status", "workflow_priority", "recorded", "edited", "post_ready", "content_order"].includes(sort) ? sort : "workflow_priority";
   const ascending = params.get("direction") === "asc";
 
-  let pageQuery = applyFilters(db.from("content_items_library").select(fields, { count: "exact" }), params)
-    .order(sortColumn, { ascending, nullsFirst: false }).order("source_row", { ascending: true }).range(from, from + pageSize - 1);
+  const listQuery = () => applyFilters(db.from("content_items_library").select(fields, { count: "exact" }), params)
+    .order(sortColumn, { ascending, nullsFirst: false }).order("source_row", { ascending: true });
+  const focusSongId = params.get("focusFirst") === "1" ? await focusSong(db) : null;
+  // The focus song's content leads the whole list, then everything else follows across the pages.
+  const loadPage = async (): Promise<{ data: any[] | null; error: any; count: number | null }> => {
+    if (!focusSongId) return listQuery().range(from, from + pageSize - 1);
+    const countOf = (query: any) => query.limit(1);
+    const [focusTotal, otherTotal] = await Promise.all([
+      countOf(listQuery().eq("song_id", focusSongId)), countOf(listQuery().or(`song_id.is.null,song_id.neq.${focusSongId}`)),
+    ]);
+    if (focusTotal.error || otherTotal.error) return { data: null, error: focusTotal.error || otherTotal.error, count: null };
+    const focusCount = focusTotal.count || 0, otherCount = otherTotal.count || 0, to = from + pageSize;
+    const focusRows = from < focusCount ? await listQuery().eq("song_id", focusSongId).range(from, Math.min(to, focusCount) - 1) : { data: [], error: null };
+    const otherFrom = Math.max(0, from - focusCount), otherTo = Math.min(to - focusCount, otherCount);
+    const otherRows = otherTo > otherFrom ? await listQuery().or(`song_id.is.null,song_id.neq.${focusSongId}`).range(otherFrom, otherTo - 1) : { data: [], error: null };
+    return { data: [...(focusRows.data || []), ...(otherRows.data || [])], error: focusRows.error || otherRows.error, count: focusCount + otherCount };
+  };
   const [{ data, error, count }, { data: songs, error: songsError }, { data: facets, error: facetsError }] = await Promise.all([
-    pageQuery,
+    loadPage(),
     db.from("songs").select("id,title,slug").order("title", { ascending: true }),
     db.from("content_items").select("title,song_name,category,sub_category,media_type,planned_date").order("source_row", { ascending: true }).range(0, 999),
   ]);
@@ -115,7 +180,7 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json({
-    items: data || [], total: count || 0, page, pageSize,
+    items: data || [], total: count || 0, page, pageSize, focusSongId,
     metrics: { total, recorded: recordedCount, edited: editedCount, toRecord, toEdit, ready, scheduled, posted },
     songs: songs || [], categories: [...new Set((facets || []).map(row => row.category).filter((value): value is string => !!value))].sort(),
     types: [...new Set((facets || []).map(row => row.media_type).filter((value): value is string => !!value))].sort(),
