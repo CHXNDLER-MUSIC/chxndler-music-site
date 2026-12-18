@@ -246,7 +246,7 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
             {inFilter(today) && <div ref={todayRef} className="flex shrink-0 flex-col items-center gap-2 px-1"><span className="rounded-full bg-[#FD52AF] px-3 py-1 text-[.7rem] font-extrabold text-black">TODAY</span><span className="w-0.5 flex-1 rounded-full bg-[#FD52AF]"/></div>}
             <ul aria-label="Upcoming releases" className="flex shrink-0 gap-3 empty:hidden">{upcoming.map(entry => entry.song ? songCard(entry.song) : openCard(entry.date))}</ul>
           </div>
-          {editing && editingSong && <form onSubmit={event => { event.preventDefault(); if (editing.date) void save(editingSong, editing.date); }} className="mx-4 mb-4 space-y-3 rounded-xl border border-[#FD52AF]/30 bg-[#111116] p-4 sm:mx-6">
+          {editing && editingSong && <form onSubmit={event => { event.preventDefault(); if (editing.date) void save(editingSong, editing.date); }} className="mx-4 mb-4 space-y-3 rounded-xl border border-[#FD52AF]/30 bg-[#111116]/70 p-4 sm:mx-6">
             <p className="text-sm font-bold">{editingSong.title}</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Open dates">{suggestedDates.map(value => <button key={value} type="button" disabled={!!busyId} onClick={() => void save(editingSong, value)} className="min-h-11 rounded-lg border border-[#FD52AF]/30 px-3 text-xs font-semibold tabular-nums text-[#ff9dcd] transition hover:bg-[#FD52AF]/10 disabled:opacity-50">{dateLabel(value)}</button>)}</div>
             <div className="flex flex-wrap items-center gap-2">

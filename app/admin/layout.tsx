@@ -27,7 +27,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // Admin pages keep a transparent <main> so this shows through.
   return <>
     {/* A fixed layer rather than background-attachment, which iOS ignores. */}
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[#08080b] bg-cover bg-top bg-no-repeat print:hidden" style={{ backgroundImage: "url('/elements/chxndler-studio-background.png')" }} />
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[#08080b] bg-cover bg-top bg-no-repeat print:hidden" style={{ backgroundImage: "url('/elements/chxndler-studio-background.webp')" }} />
     <div className="relative">{children}</div>
   </>;
 }

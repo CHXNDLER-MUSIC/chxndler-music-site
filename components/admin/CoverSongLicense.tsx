@@ -39,7 +39,7 @@ export default function CoverSongLicense({ songId }: { songId: string }) {
   }
 
   if (!isCover) return null;
-  return <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="cover-license-heading">
+  return <section className="rounded-2xl border border-white/[.08] bg-[#111116]/70 p-4 sm:p-5" aria-labelledby="cover-license-heading">
     <button type="button" aria-expanded={open} aria-controls="cover-license-panel" onClick={() => setOpen(value => !value)} className="flex w-full items-center gap-2 text-left">
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 shrink-0 text-[#EF43A3] transition-transform ${open ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6"/></svg>
       <h2 id="cover-license-heading" className="min-w-0 flex-1 text-sm font-bold uppercase tracking-[.08em] text-[#EF43A3]">Cover Song License</h2>

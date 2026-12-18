@@ -40,14 +40,14 @@ export default function YouTubeTab() {
   }
 
   return <section>
-    <header className="mb-5 rounded-2xl border border-[#FC54AF]/25 bg-[#121217] p-5 sm:p-6">
+    <header className="mb-5 rounded-2xl border border-[#FC54AF]/25 bg-[#121217]/70 p-5 sm:p-6">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-[#FC54AF]">Content publishing</p>
       <h2 className="mt-1 text-2xl font-black">YouTube</h2>
       <p className="mt-2 text-sm text-white/75">Keep video links and searchable tags ready when posting. YouTube tags are limited to 500 characters.</p>
       <p className="mt-3 text-sm font-semibold text-[#83d1ff]">{videos.length} videos <span className="text-white/45">·</span> {videos.filter(video => video.video_link).length} with links</p>
     </header>
     {notice && <p role="status" className="mb-4 rounded-xl border border-[#38B6FF]/25 bg-[#38B6FF]/[.08] px-4 py-3 text-sm text-white/90">{notice}</p>}
-    {loading ? <div className="rounded-xl border border-[#292930] bg-[#121217] p-8 text-center text-sm text-white/75">Loading YouTube content…</div> : <div className="space-y-4">{videos.map(video => <article key={video.id} className="rounded-2xl border border-[#292930] bg-[#121217] p-4 sm:p-5">
+    {loading ? <div className="rounded-xl border border-[#292930] bg-[#121217]/70 p-8 text-center text-sm text-white/75">Loading YouTube content…</div> : <div className="space-y-4">{videos.map(video => <article key={video.id} className="rounded-2xl border border-[#292930] bg-[#121217]/70 p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-extrabold text-white">{video.song_title}</h3><span className="rounded-full bg-[#38B6FF]/10 px-3 py-1 text-xs font-bold text-[#83d1ff]">{video.video_link ? "Link added" : "Needs video link"}</span></div>
       <label className="mb-4 block text-xs font-bold uppercase tracking-[.12em] text-white/75">Video link<input value={video.video_link} onChange={event => edit(video.id, { video_link: event.target.value })} type="url" placeholder="https://www.youtube.com/watch?v=…" className="mt-2 w-full rounded-lg border border-[#383840] bg-[#09090c] p-3 text-sm font-normal text-white placeholder:text-white/45 focus:border-[#38B6FF] focus:outline-none" /></label>
       <label className="mb-4 block text-xs font-bold uppercase tracking-[.12em] text-white/75">YouTube tags <span className="text-[#83d1ff]">· {video.tags.length}/500</span><textarea value={video.tags} maxLength={500} onChange={event => edit(video.id, { tags: event.target.value })} rows={3} placeholder="Comma-separated tags" className="mt-2 w-full resize-y rounded-lg border border-[#383840] bg-[#09090c] p-3 text-sm font-normal leading-6 text-white placeholder:text-white/45 focus:border-[#38B6FF] focus:outline-none" /></label>

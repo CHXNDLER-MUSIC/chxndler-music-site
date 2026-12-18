@@ -111,7 +111,7 @@ export default function SignInPage() {
 
   return (
     <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-[#08080b] px-5 py-10 text-white">
-      <div aria-hidden="true" className="fixed inset-0 z-[-1] bg-cover bg-center" style={{ backgroundImage: "linear-gradient(rgba(5,7,12,.48),rgba(5,7,12,.72)), url('/elements/chxndler-studio-background.png')" }} />
+      <div aria-hidden="true" className="fixed inset-0 z-[-1] bg-cover bg-center" style={{ backgroundImage: "linear-gradient(rgba(5,7,12,.48),rgba(5,7,12,.72)), url('/elements/chxndler-studio-background.webp')" }} />
       <section className="relative z-10 w-full max-w-md rounded-3xl border border-[#ff3ea5]/35 bg-[#101014]/95 p-7 shadow-[0_0_70px_rgba(255,62,165,.12)] sm:p-9">
         <p className="text-center text-[0.68rem] font-black uppercase tracking-[0.35em] text-[#ff3ea5]">CHXNDLER</p>
         {sent && <p className="mt-2 text-center text-sm text-white/55">Enter the six-digit code sent to {email}.</p>}

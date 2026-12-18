@@ -44,6 +44,9 @@ interface TiltSpinCardProps {
   /** Optional: receives { addSpinRotation } once mounted so a parent can
    * add rotation (e.g. a flip) without desyncing the drag baseline. */
   controlsRef?: React.MutableRefObject<TiltSpinCardControls | null>;
+  /** Set when the card holds its own button, so screen readers reach that
+   * instead of treating the whole card as one image. */
+  hasOwnControl?: boolean;
 }
 
 /**
@@ -74,6 +77,7 @@ export const TiltSpinCard = forwardRef<HTMLDivElement, TiltSpinCardProps>(
       onClick,
       tabIndex = 0,
       controlsRef,
+      hasOwnControl = false,
     },
     ref
   ) => {
@@ -129,9 +133,9 @@ export const TiltSpinCard = forwardRef<HTMLDivElement, TiltSpinCardProps>(
         ref={ref}
         className={`tilt-spin-card ${className}`}
         style={combinedStyle}
-        tabIndex={disabled ? -1 : tabIndex}
-        role="img"
-        aria-label="Interactive card - drag to rotate, arrow keys to nudge, Escape to reset"
+        tabIndex={hasOwnControl ? undefined : disabled ? -1 : tabIndex}
+        role={hasOwnControl ? undefined : "img"}
+        aria-label={hasOwnControl ? undefined : "Interactive card - drag to rotate, arrow keys to nudge, Escape to reset"}
         onClick={handleClick}
         {...handlers}
       >

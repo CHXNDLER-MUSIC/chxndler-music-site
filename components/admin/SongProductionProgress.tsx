@@ -121,7 +121,7 @@ export default function SongProductionProgress({ song, onSaved, compact = false 
     {error && <p role="alert" className="mt-1 max-w-52 text-[.62rem] leading-tight text-rose-200">{error}</p>}
   </div>;
 
-  return <section className="relative rounded-xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="music-production-heading">
+  return <section className="relative rounded-xl border border-white/[.08] bg-[#111116]/70 p-4 sm:p-5" aria-labelledby="music-production-heading">
     <div className="flex flex-wrap items-center gap-3"><div className="mr-auto"><h2 id="music-production-heading" className="text-sm font-bold uppercase tracking-[.08em]">MUSIC PRODUCTION</h2></div></div>
     <div className="mt-5 flex justify-center">
       <div className="relative h-64 w-64 max-w-full rounded-full border border-white/10 bg-[#09090d] p-2 shadow-[0_0_40px_rgba(239,67,163,.08)]" aria-label="Music production progress flow">

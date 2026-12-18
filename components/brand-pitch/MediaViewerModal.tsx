@@ -34,6 +34,7 @@ export default function MediaViewerModal({
   hideHeader = false,
   maxWidthClassName,
   mobileFullScreen = false,
+  fullHeight = false,
   background,
   children,
 }: {
@@ -65,6 +66,9 @@ export default function MediaViewerModal({
   maxWidthClassName?: string;
   /** Uses the full viewport below the caller's responsive breakpoint. */
   mobileFullScreen?: boolean;
+  /** Fills the screen top to bottom at every size. The content sizes itself
+   * and leaves the top 4.5rem clear on the right for the close button. */
+  fullHeight?: boolean;
   /** Optional layer that fills the whole dialog behind its content and stays
    * put while the content scrolls — e.g. a song's sky video. */
   background?: React.ReactNode;
@@ -142,7 +146,7 @@ export default function MediaViewerModal({
     <AnimatePresence>
       {open && (
         <motion.div
-          className={`fixed inset-0 z-[9999] flex items-center justify-center ${mobileFullScreen ? "p-0 min-[901px]:p-[2.5rem]" : "p-[1.25rem] sm:p-[2.5rem]"}`}
+          className={`fixed inset-0 z-[9999] flex items-center justify-center ${fullHeight ? "p-0" : mobileFullScreen ? "p-0 min-[901px]:p-[2.5rem]" : "p-[1.25rem] sm:p-[2.5rem]"}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -156,7 +160,7 @@ export default function MediaViewerModal({
             aria-modal="true"
             aria-label={`${label} — ${kind}`}
             tabIndex={mobileFullScreen ? -1 : undefined}
-            className={`relative grid grid-cols-1 w-full ${maxWidthClassName || "max-w-[40rem]"} max-h-[90vh] overflow-hidden rounded-[1.5rem] ${mobileFullScreen ? "max-[900px]:h-[100dvh] max-[900px]:max-h-[100dvh] max-[900px]:rounded-none" : ""}`}
+            className={`relative grid grid-cols-1 w-full ${maxWidthClassName || "max-w-[40rem]"} overflow-hidden ${fullHeight ? "h-[100dvh]" : "max-h-[90vh] rounded-[1.5rem]"} ${mobileFullScreen ? "max-[900px]:h-[100dvh] max-[900px]:max-h-[100dvh] max-[900px]:rounded-none" : ""}`}
             style={{
               backgroundColor: "rgba(16,16,20,0.94)",
               boxShadow: `0 0 0 0.0625rem ${accent}33, 0 2rem 4rem -1rem rgba(0,0,0,0.6)`,
@@ -171,7 +175,7 @@ export default function MediaViewerModal({
                 fills the dialog while only the content layer scrolls. */}
             {background && <div className="[grid-area:1/1] min-h-0">{background}</div>}
 
-            <div data-modal-scroll="" className={`[grid-area:1/1] relative min-h-0 max-h-[90vh] overflow-y-auto ${mobileFullScreen ? "p-0 min-[901px]:p-[2rem] max-[900px]:h-[100dvh] max-[900px]:max-h-[100dvh]" : "p-[1.5rem] sm:p-[2rem]"}`}>
+            <div data-modal-scroll="" className={`[grid-area:1/1] relative min-h-0 overflow-y-auto ${fullHeight ? "h-[100dvh]" : "max-h-[90vh]"} ${fullHeight ? "p-0" : mobileFullScreen ? "p-0 min-[901px]:p-[2rem] max-[900px]:h-[100dvh] max-[900px]:max-h-[100dvh]" : "p-[1.5rem] sm:p-[2rem]"}`}>
               <button
                 ref={closeRef}
                 type="button"
@@ -180,7 +184,7 @@ export default function MediaViewerModal({
                   onClose();
                 }}
                 aria-label="Close"
-                className={`absolute top-[1rem] right-[1rem] inline-flex items-center justify-center w-[2.5rem] h-[2.5rem] rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[0.15rem] ${mobileFullScreen ? "max-[900px]:hidden" : ""}`}
+                className={`absolute z-30 top-[1rem] right-[1rem] inline-flex items-center justify-center w-[2.5rem] h-[2.5rem] rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[0.15rem] ${mobileFullScreen ? "max-[900px]:hidden" : ""}`}
                 style={{ outlineColor: accent }}
               >
                 <span aria-hidden="true" className="text-[1.25rem] leading-none">

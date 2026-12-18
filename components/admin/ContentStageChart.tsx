@@ -26,7 +26,7 @@ export default function ContentStageChart({ summary, stage, type, onStage, onTyp
   const types = stage ? summary?.[stage].types || [] : [];
   const highestType = Math.max(1, ...types.map(item => item.count));
 
-  if (selected) return <div className="rounded-xl border border-white/[.08] bg-[#111116] p-3 sm:p-5">
+  if (selected) return <div className="rounded-xl border border-white/[.08] bg-[#111116]/70 p-3 sm:p-5">
     <div className="mb-3 flex items-center gap-2">
       <button type="button" autoFocus aria-label="Back to all stages" title="Back to all stages" onClick={() => onStage(null)} className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg text-white/75 transition hover:bg-white/[.06] hover:text-white ${focusRing}`}><ArrowLeft aria-hidden="true" className="h-5 w-5"/></button>
       <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold uppercase tracking-[.1em] text-white/75"><selected.Icon aria-hidden="true" className="h-5 w-5 shrink-0" style={{ color: selected.color }}/>{selected.label}<span className="font-black tabular-nums text-white">{summary?.[selected.key].count.toLocaleString() ?? "—"}</span></h2>
@@ -43,7 +43,7 @@ export default function ContentStageChart({ summary, stage, type, onStage, onTyp
     })}</div></div> : <p className="grid h-36 place-items-center text-sm text-white/40 sm:h-48">{summary ? "Nothing in this stage." : "Loading…"}</p>}
   </div>;
 
-  return <div className="rounded-xl border border-white/[.08] bg-[#111116] p-3 sm:p-5">
+  return <div className="rounded-xl border border-white/[.08] bg-[#111116]/70 p-3 sm:p-5">
     <div role="group" aria-label="Content by stage" className="grid grid-cols-4 gap-2 sm:gap-6">{stages.map(({ key, label, color, Icon }) => {
       const value = summary?.[key].count;
       return <button key={key} type="button" aria-label={`${label}: ${value ?? "loading"}`} title={`${label}: ${value?.toLocaleString() ?? "…"}`} onClick={() => onStage(key)} className={`group flex min-w-0 flex-col items-center rounded-lg px-1 py-2 transition hover:bg-white/[.04] ${focusRing}`}>

@@ -23,6 +23,16 @@ const contributionOptions = [
 
 const fieldClass = "mt-2 block h-12 w-full rounded-xl border border-white/[.12] bg-black/30 px-4 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-[#FD52AF]/65 focus:ring-2 focus:ring-[#FD52AF]/15";
 
+/** One choice in a radio group, drawn as a tappable card. */
+function RadioCard({ name, value, label, note, selected, disabled = false, required = false, onSelect }: { name: string; value: string; label: string; note?: string; selected: boolean; disabled?: boolean; required?: boolean; onSelect: () => void }) {
+  return <label className={`relative flex ${note ? "min-h-[4.25rem]" : "min-h-12"} cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 transition focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#FD52AF] ${disabled ? "cursor-not-allowed opacity-35" : selected ? "border-[#FD52AF]/60 bg-[#FD52AF]/[.08]" : "border-white/[.1] bg-white/[.02] hover:border-white/20 hover:bg-white/[.04]"}`}>
+    <input className="sr-only" type="radio" name={name} value={value} checked={selected} disabled={disabled} required={required} onChange={onSelect}/>
+    <span aria-hidden="true" className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${selected ? "border-[#FD52AF]" : "border-white/30"}`}>{selected && <span className="h-2 w-2 rounded-full bg-[#FD52AF]"/>}</span>
+    <span className="min-w-0"><span className={`block text-sm font-bold ${selected ? "text-white" : "text-white/80"}`}>{label}</span>{note && <span className="mt-0.5 block text-xs text-white/45">{note}</span>}</span>
+  </label>;
+}
+
+
 export default function CollabRequestForm({ songId, title, artwork, invitedName, invitedEmail = "", initialContributionType = "", initialMessage = "", videoProjectId = "", close }: { songId: string; title: string; artwork: string; invitedName: string; invitedEmail?: string; initialContributionType?: string; initialMessage?: string; videoProjectId?: string; close: () => void }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -156,8 +166,8 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
     }
   }
 
-  return <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeRef.current(); }}>
-    <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="collab-form-title" className="relative max-h-[100dvh] w-full max-w-[48rem] overflow-y-auto overscroll-contain rounded-t-3xl border border-white/[.12] bg-[#101014] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 text-white shadow-[0_0_0_1px_rgba(253,82,175,.06),0_2rem_5rem_rgba(0,0,0,.6)] sm:max-h-[92dvh] sm:rounded-3xl sm:px-9 sm:pb-6 sm:pt-6">
+  return <div className="fixed inset-0 z-[10010] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeRef.current(); }}>
+    <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="collab-form-title" className="relative max-h-[100dvh] w-full max-w-[48rem] overflow-y-auto overscroll-contain scroll-pb-28 rounded-t-3xl border border-white/[.12] bg-[#101014] px-5 pt-5 text-white shadow-[0_0_0_1px_rgba(253,82,175,.06),0_2rem_5rem_rgba(0,0,0,.6)] sm:max-h-[92dvh] sm:rounded-3xl sm:px-9 sm:pt-6">
       {!done && <button type="button" onClick={close} aria-label="Close collaboration request" className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full text-lg text-white/45 transition hover:bg-white/[.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]">×</button>}
       {done ? <div className="flex min-h-[24rem] flex-col items-center justify-center px-2 py-10 text-center">
         <img src="/elements/alien.webp" alt="CHXNDLER alien logo" className="mb-5 h-24 w-24 object-contain" />
@@ -195,7 +205,10 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
 
           <fieldset className="rounded-xl border border-white/[.1] bg-white/[.02] p-4">
             <legend className="px-1 text-xs font-semibold text-white/80">Do you already have artist profiles on streaming services?</legend>
-            <div className="mt-2 flex gap-5 text-sm text-white/75"><label className="inline-flex items-center gap-2"><input type="radio" name="streamingProfiles" value="yes" checked={hasStreamingProfiles === "yes"} onChange={() => setHasStreamingProfiles("yes")} className="accent-[#FD52AF]"/>Yes</label><label className="inline-flex items-center gap-2"><input type="radio" name="streamingProfiles" value="no" checked={hasStreamingProfiles === "no"} onChange={() => setHasStreamingProfiles("no")} className="accent-[#FD52AF]"/>No</label></div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <RadioCard name="streamingProfiles" value="yes" label="Yes" selected={hasStreamingProfiles === "yes"} onSelect={() => setHasStreamingProfiles("yes")}/>
+              <RadioCard name="streamingProfiles" value="no" label="No" selected={hasStreamingProfiles === "no"} onSelect={() => setHasStreamingProfiles("no")}/>
+            </div>
             {hasStreamingProfiles === "yes" && <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <label className="text-xs font-semibold text-white/70"><span className="inline-flex items-center gap-1"><Music2 className="h-4 w-4 text-[#1ED760]"/>Spotify <details className="group relative"><summary aria-label="How to find Spotify artist URI" className="cursor-pointer list-none text-[#FD52AF]">ⓘ</summary><span className="absolute left-0 top-5 z-20 hidden w-56 rounded-lg border border-white/10 bg-[#202025] p-3 text-[11px] font-normal leading-5 text-white/75 group-open:block">Open your Spotify artist profile, choose Share, then Copy link. Artist links and Spotify artist URIs are accepted.</span></details></span><input value={streamingProfiles.spotify} onChange={event => setStreamingProfiles(current => ({ ...current, spotify: event.target.value }))} placeholder="Artist URL or spotify:artist:…" className={fieldClass}/></label>
               <label className="text-xs font-semibold text-white/70"><span className="inline-flex items-center gap-1"><Music2 className="h-4 w-4 text-white"/>Apple Music <details className="group relative"><summary aria-label="How to find Apple Music artist URL" className="cursor-pointer list-none text-[#FD52AF]">ⓘ</summary><span className="absolute left-0 top-5 z-20 hidden w-56 rounded-lg border border-white/10 bg-[#202025] p-3 text-[11px] font-normal leading-5 text-white/75 group-open:block">Open your artist page in Apple Music and copy its link.</span></details></span><input value={streamingProfiles.appleMusic} onChange={event => setStreamingProfiles(current => ({ ...current, appleMusic: event.target.value }))} placeholder="Apple Music artist URL" className={fieldClass}/></label>
@@ -209,11 +222,7 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
               {visibleContributionOptions.map(option => {
                 const selected = contributionType === option.value;
                 const disabled = isPublicVideoApplication && option.value !== "Music Video";
-                return <label key={option.value} className={`relative flex min-h-[4.25rem] cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 transition focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#FD52AF] ${disabled ? "cursor-not-allowed opacity-35" : selected ? "border-[#FD52AF]/60 bg-[#FD52AF]/[.08]" : "border-white/[.1] bg-white/[.02] hover:border-white/20 hover:bg-white/[.04]"}`}>
-                  <input className="sr-only" type="radio" name="contributionType" value={option.value} checked={selected} disabled={disabled} required onChange={() => setContributionType(option.value)}/>
-                  <span aria-hidden="true" className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${selected ? "border-[#FD52AF]" : "border-white/30"}`}>{selected && <span className="h-2 w-2 rounded-full bg-[#FD52AF]"/>}</span>
-                  <span className="min-w-0"><span className={`block text-sm font-bold ${selected ? "text-white" : "text-white/80"}`}>{option.label}</span><span className="mt-0.5 block text-xs text-white/45">{option.note}</span></span>
-                </label>;
+                return <RadioCard key={option.value} name="contributionType" value={option.value} label={option.label} note={option.note} required selected={selected} disabled={disabled} onSelect={() => setContributionType(option.value)}/>;
               })}
             </div>
             {isPublicVideoApplication && <p className="mt-2 text-[.68rem] text-white/40">This public project is accepting music video ideas.</p>}
@@ -226,7 +235,10 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
 
           <fieldset>
             <legend className="mb-2 text-xs font-semibold text-white/75">MUSIC VIDEO PARTICIPATION <span className="text-[#FD52AF]">*</span></legend>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/75"><label className="inline-flex items-center gap-2"><input type="radio" name="musicVideoParticipation" value="interested" required checked={musicVideoParticipation === "interested"} onChange={() => setMusicVideoParticipation("interested")} className="accent-[#FD52AF]"/>Interested</label><label className="inline-flex items-center gap-2"><input type="radio" name="musicVideoParticipation" value="not_interested" required checked={musicVideoParticipation === "not_interested"} onChange={() => setMusicVideoParticipation("not_interested")} className="accent-[#FD52AF]"/>Not interested</label></div>
+            <div className="grid grid-cols-2 gap-2">
+              <RadioCard name="musicVideoParticipation" value="interested" label="Interested" required selected={musicVideoParticipation === "interested"} onSelect={() => setMusicVideoParticipation("interested")}/>
+              <RadioCard name="musicVideoParticipation" value="not_interested" label="Not interested" required selected={musicVideoParticipation === "not_interested"} onSelect={() => setMusicVideoParticipation("not_interested")}/>
+            </div>
           </fieldset>
 
           <label htmlFor="collab-message" className="block text-sm font-semibold uppercase text-white/85">YOUR IDEA <span className="text-xs font-normal text-white/40">OPTIONAL</span>
@@ -241,8 +253,11 @@ export default function CollabRequestForm({ songId, title, artwork, invitedName,
             </ul>
           </section>
 
+          {/* Stays pinned to the bottom of the dialog while the form scrolls. */}
+          <div className="sticky bottom-0 z-20 -mx-5 space-y-3 border-t border-[#FD52AF]/30 bg-[#101014] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-1rem_1.5rem_rgba(0,0,0,.45)] sm:-mx-9 sm:px-9">
           {error && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[.06] px-4 py-3 text-sm leading-5 text-rose-100">{error}</p>}
-          <button type="submit" disabled={!canSubmit} className="min-h-12 w-full rounded-full bg-[#FD52AF] px-6 py-3 text-sm font-extrabold uppercase text-[#170d14] shadow-[0_8px_24px_rgba(253,82,175,.14)] transition hover:shadow-[0_0_28px_rgba(253,82,175,.3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none">{busy ? "Sending your request…" : "Send Collaboration Request →"}</button>
+          <button type="submit" disabled={!canSubmit} className="min-h-12 w-full rounded-full border border-[#FD52AF] bg-[#FD52AF] px-4 py-3 text-sm font-extrabold uppercase text-[#170d14] shadow-[0_0_20px_rgba(253,82,175,.35)] transition hover:shadow-[0_0_28px_rgba(253,82,175,.3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:bg-[#FD52AF]/15 disabled:text-[#ff9dcd] disabled:shadow-none">{busy ? "Sending your request…" : "Send Collaboration Request →"}</button>
+          </div>
         </form>
       </>}
     </section>

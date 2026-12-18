@@ -171,7 +171,7 @@ export default function SongPractice({openLyrics=false,card,copyTask,element,onC
   return <section className="space-y-5">
     {error && <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/[.06] px-3 py-2.5 text-sm text-red-200">{error}</p>}
 
-    <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-labelledby="song-setup-heading">
+    <section className="rounded-2xl border border-white/[.08] bg-[#111116]/70 p-4 sm:p-5" aria-labelledby="song-setup-heading">
       <button type="button" aria-expanded={setupOpen} aria-controls="song-setup-panel" onClick={() => setSetupOpen(open => !open)} className="flex w-full items-center gap-2 text-left"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 text-[#EF43A3] transition-transform ${setupOpen ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6"/></svg><h2 id="song-setup-heading" className="text-sm font-bold uppercase tracking-[.08em] text-[#EF43A3]">Song Setup</h2></button>
       {setupOpen && <div id="song-setup-panel">
       {editingSetup ? <div className="mt-4">
@@ -191,12 +191,12 @@ export default function SongPractice({openLyrics=false,card,copyTask,element,onC
       </div>}
     </section>
 
-    <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" data-song-section="listen" aria-label="Listen and rehearse">
+    <section className="rounded-2xl border border-white/[.08] bg-[#111116]/70 p-4 sm:p-5" data-song-section="listen" aria-label="Listen and rehearse">
       <button type="button" aria-expanded={listenOpen} aria-controls="song-listen-panel" onClick={() => setListenOpen(open => !open)} className="mb-4 flex w-full items-center gap-2 text-left"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 text-[#EF43A3] transition-transform ${listenOpen ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6"/></svg><span className="text-sm font-bold uppercase tracking-[.08em] text-[#EF43A3]">LISTEN</span></button>
       {listenOpen && <div id="song-listen-panel"><RehearsalAudioPlayer fullSrc={originalAudio} laybackSrc={laybackAudio} /></div>}
     </section>
 
-    <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" data-song-section="lyrics" aria-label="Lyrics">
+    <section className="rounded-2xl border border-white/[.08] bg-[#111116]/70 p-4 sm:p-5" data-song-section="lyrics" aria-label="Lyrics">
       <section aria-labelledby="lyrics-heading">
           <div className="flex flex-wrap items-center gap-3">
           <button type="button" aria-expanded={lyricsOpen} aria-controls="practice-lyrics-panel" onClick={() => setLyricsOpen(value => !value)} className="mr-auto inline-flex items-center gap-2 text-sm font-bold uppercase tracking-[.08em] text-[#EF43A3] transition hover:text-[#ff83c4]"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" className={`h-4 w-4 transition-transform ${lyricsOpen ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6"/></svg><span id="lyrics-heading">LYRICS</span></button>
@@ -208,7 +208,7 @@ export default function SongPractice({openLyrics=false,card,copyTask,element,onC
       </section>
     </section>
 
-    <section className="rounded-2xl border border-white/[.08] bg-[#111116] p-4 sm:p-5" aria-label="Performance notes">
+    <section className="rounded-2xl border border-white/[.08] bg-[#111116]/70 p-4 sm:p-5" aria-label="Performance notes">
       <button type="button" aria-expanded={notesOpen} aria-controls="performance-notes-panel" onClick={() => setNotesOpen(open => !open)} className="flex w-full items-center gap-2 text-left"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className={`h-4 w-4 text-[#EF43A3] transition-transform ${notesOpen ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m7 4 6 6-6 6"/></svg><span className="text-sm font-bold uppercase tracking-[.08em] text-[#EF43A3]">PERFORMANCE NOTES</span></button>
       {notesOpen && <div id="performance-notes-panel" className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="text-xs font-semibold uppercase tracking-wide text-white/45">1 Liner<textarea value={oneLiner} onChange={event => { setOneLiner(event.target.value); setSaved(""); }} rows={4} maxLength={4000} placeholder="One-line performance reminder…" className="mt-2 min-h-28 w-full rounded-xl border border-white/[.08] bg-black/20 p-3 text-sm leading-6 normal-case tracking-normal text-white outline-none placeholder:text-white/30 focus:border-[#EF43A3]/45" /></label>

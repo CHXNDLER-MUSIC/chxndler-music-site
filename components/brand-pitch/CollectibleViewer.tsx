@@ -109,15 +109,21 @@ export default function CollectibleViewer({
         kind="Collectible Card"
         hideHeader
         accent={accent}
-        maxWidthClassName="max-w-[34rem]"
+        maxWidthClassName="max-w-[max(24rem,calc((100dvh-5.5rem)*63/88+2rem))]"
+        fullHeight
       >
-        {variants.length > 1 && <nav className="relative z-20 mx-auto mb-2 flex w-fit max-w-full flex-wrap gap-1 rounded-full border border-white/15 bg-black/70 p-1 backdrop-blur-md" aria-label="Collectible card version">
+        {/* Version tabs sit left of the close button; the card takes the rest of the screen. */}
+        <div className="flex h-[100dvh] flex-col px-4 pb-4">
+        <div className="flex h-[4.5rem] shrink-0 items-center pr-12">
+        {variants.length > 1 && <nav className="relative z-20 flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/15 bg-black/70 p-1 backdrop-blur-md" aria-label="Collectible card version">
           {variants.map(variant => {
             const variantAccent = variant.key === "acoustic" ? "#38B6FF" : variant.key === "electric" || variant.key.startsWith("remix-") ? "#F2EF1D" : accent;
-            return <button key={variant.key} type="button" aria-pressed={modalVariantKey === variant.key} onClick={() => { setModalVariantKey(variant.key); setCardRotation(0); setIsAnimatingFlip(false); playClick(); }} onMouseEnter={playHover} className="rounded-full px-3 py-2 text-[0.65rem] font-extrabold uppercase tracking-wide transition-colors" style={modalVariantKey === variant.key ? { color: variantAccent, backgroundColor: `${variantAccent}24`, boxShadow: `inset 0 0 0 1px ${variantAccent}88` } : { color: "rgba(255,255,255,.72)" }}>{variant.label}</button>;
+            return <button key={variant.key} type="button" aria-pressed={modalVariantKey === variant.key} onClick={() => { setModalVariantKey(variant.key); setCardRotation(0); setIsAnimatingFlip(false); playClick(); }} onMouseEnter={playHover} className="shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-[0.65rem] font-extrabold uppercase tracking-wide transition-colors" style={modalVariantKey === variant.key ? { color: variantAccent, backgroundColor: `${variantAccent}24`, boxShadow: `inset 0 0 0 1px ${variantAccent}88` } : { color: "rgba(255,255,255,.72)" }}>{variant.label}</button>;
           })}
         </nav>}
-        <div className="relative mx-auto w-full max-w-[28rem] collectible-float" style={{ aspectRatio: CARD_ASPECT_RATIO }}>
+        </div>
+        <div className="grid min-h-0 flex-1 place-items-center">
+        <div className="relative collectible-float" style={{ aspectRatio: CARD_ASPECT_RATIO, width: "min(100%, calc((100dvh - 5.5rem) * 63 / 88))" }}>
           <TiltSpinCard
             className="relative w-full h-full"
             style={{ backgroundColor: "transparent" }}
@@ -143,6 +149,8 @@ export default function CollectibleViewer({
               animating={isAnimatingFlip}
             />
           </TiltSpinCard>
+        </div>
+        </div>
         </div>
         <style jsx>{`
           .collectible-float {

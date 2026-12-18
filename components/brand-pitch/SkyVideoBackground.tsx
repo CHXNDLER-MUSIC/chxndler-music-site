@@ -5,6 +5,7 @@ import { useReducedMotion } from "framer-motion";
 import { parseYouTubeId, toAutoplayingYouTubeEmbed } from "@/lib/youtube";
 
 // YouTube player states.
+const UNSTARTED = -1;
 const PLAYING = 1;
 const BUFFERING = 3;
 
@@ -43,6 +44,8 @@ function SkyVideo({ url, posterUrl }: { url: string; posterUrl?: string }) {
     if (reduceMotion || !embedUrl || failed) return;
     let connected = false;
     let playerState: number | null = null;
+    let duration = 0;
+    let rewindTimer = 0;
     const send = (message: object) => frameRef.current?.contentWindow?.postMessage(JSON.stringify(message), "https://www.youtube.com");
     const keepPlaying = () => {
       if (document.hidden) return;
@@ -53,15 +56,27 @@ function SkyVideo({ url, posterUrl }: { url: string; posterUrl?: string }) {
     };
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow || event.origin !== "https://www.youtube.com") return;
-      let message: { event?: string; info?: number | { playerState?: number } | null };
+      let message: { event?: string; info?: number | { playerState?: number; currentTime?: number; duration?: number } | null };
       try { message = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return; }
       if (!message?.event) return;
       connected = true;
       if (message.event === "onError") { setFailed(true); setReady(false); return; }
-      const state = message.event === "onStateChange" ? message.info : typeof message.info === "object" ? message.info?.playerState : undefined;
+      const info = typeof message.info === "object" ? message.info : null;
+      if (info?.duration) duration = info.duration;
+      // Rewind just before the end: letting YouTube loop reloads the player,
+      // which flashes black with a spinner every few seconds on short clips.
+      // Timed from the last known position, because position updates are uneven.
+      if (typeof info?.currentTime === "number" && duration > 2) {
+        window.clearTimeout(rewindTimer);
+        rewindTimer = window.setTimeout(() => {
+          if (playerState === PLAYING) send({ event: "command", func: "seekTo", args: [0, true] });
+        }, Math.max(0, duration - info.currentTime - 0.5) * 1000);
+      }
+      const state = message.event === "onStateChange" ? message.info : info?.playerState;
       if (typeof state !== "number") return;
       playerState = state;
       if (state === PLAYING) setReady(true);
+      else if (state === UNSTARTED) setReady(false); // Reloading: cover it with the poster.
     };
     window.addEventListener("message", onMessage);
     document.addEventListener("visibilitychange", keepPlaying);
@@ -70,6 +85,7 @@ function SkyVideo({ url, posterUrl }: { url: string; posterUrl?: string }) {
       window.removeEventListener("message", onMessage);
       document.removeEventListener("visibilitychange", keepPlaying);
       window.clearInterval(timer);
+      window.clearTimeout(rewindTimer);
     };
   }, [embedUrl, failed, reduceMotion]);
 

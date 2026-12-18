@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useTiltSpinCardTilt } from "@/components/TiltSpinCard";
+import HoloShine from "@/components/HoloShine";
 import { CARD_ASPECT_RATIO, CARD_CORNER_RADIUS } from "@/lib/cardStyle";
 
 const FLIP_TRANSITION = "transform 500ms cubic-bezier(0.4, 0, 0.2, 1)";
@@ -38,18 +38,6 @@ export default function TradingCardFace({
   shine?: boolean;
   onError?: React.ReactEventHandler<HTMLImageElement>;
 }) {
-  const tilt = useTiltSpinCardTilt();
-
-  // How far the card is turned away from flat, each axis in -1..1
-  const tiltY = tilt
-    ? tilt.enableSpin
-      ? Math.sin((rotation * Math.PI) / 180)
-      : tilt.rotateY / (tilt.maxRotateY || 1)
-    : 0;
-  const tiltX = tilt ? tilt.rotateX / (tilt.maxRotateX || 1) : 0;
-  const shineStrength = shine ? Math.min(1, Math.hypot(tiltX, tiltY)) : 0;
-  const settle = tilt?.isInteracting ? "none" : "opacity 400ms ease, background-position 400ms ease";
-
   return (
     <div
       className="pointer-events-none"
@@ -84,20 +72,7 @@ export default function TradingCardFace({
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
         />
         {/* Holo shine */}
-        <div
-          aria-hidden
-          style={{
-            position: "absolute",
-            inset: 0,
-            background:
-              "linear-gradient(115deg, transparent 28%, rgba(255,255,255,0.55) 46%, rgba(255,255,255,0.18) 53%, transparent 68%)",
-            backgroundSize: "250% 250%",
-            backgroundPosition: `${50 + tiltY * 50}% ${50 + tiltX * 50}%`,
-            mixBlendMode: "screen",
-            opacity: shineStrength * 0.6,
-            transition: settle,
-          }}
-        />
+        {shine && <HoloShine rotation={rotation} style={{ position: "absolute", inset: 0 }} />}
         {/* Edge highlight */}
         <div
           aria-hidden

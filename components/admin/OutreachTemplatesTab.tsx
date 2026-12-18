@@ -125,7 +125,7 @@ export default function OutreachTemplatesTab() {
         {testNotice && <p role="status" className="mt-2 text-xs text-white/70">{testNotice}</p>}
       </div>
     </div>
-    <div className="min-w-0 rounded-xl border border-white/[.08] bg-[#101014] p-4 sm:p-5">
+    <div className="min-w-0 rounded-xl border border-white/[.08] bg-[#101014]/70 p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><p className="text-[.62rem] font-bold uppercase tracking-[.15em] text-[#ff78ba]">Preview · {template.channel}</p><h3 className="mt-1 text-base font-bold">{template.name}</h3></div><button type="button" onClick={() => void copyDraft()} className="rounded-lg bg-[#FD52AF] px-3 py-2 text-xs font-bold text-black">{copied ? "Copied" : "Copy draft"}</button></div>
       {subject && <div className="mb-3 rounded-lg bg-white/[.04] px-3 py-2"><p className="text-[.62rem] uppercase tracking-wide text-white/35">Subject</p><p className="mt-1 text-sm font-semibold text-white/85">{subject}</p></div>}
       <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap break-words font-sans text-sm leading-6 text-white/75">{body}</pre>

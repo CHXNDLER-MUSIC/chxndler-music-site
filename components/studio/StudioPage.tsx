@@ -25,7 +25,7 @@ export default function StudioPage({ projects }: { projects: StudioWorkItem[] })
             to the screen — sized to the full page instead, "cover" would
             scale it up to match the page's scroll height and turn it blurry. */}
         <div className="fixed inset-0 -z-10" aria-hidden="true">
-          <img src="/elements/chxndler-studio-background.png" alt="" className="h-full w-full object-cover" data-no-lazy="" />
+          <img src="/elements/chxndler-studio-background.webp" alt="" className="h-full w-full object-cover" data-no-lazy="" />
         </div>
 
         <StudioNav />

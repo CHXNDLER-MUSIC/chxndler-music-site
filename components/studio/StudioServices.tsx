@@ -45,7 +45,7 @@ export default function StudioServices() {
       id="services"
       className="scroll-mt-[4.5rem] !pt-[5.5rem] sm:!pt-[7.5rem] !pb-[5.5rem] sm:!pb-[7.5rem]"
       style={{ backgroundColor: STUDIO_BG_ALT, color: "#ffffff" }}
-      backgroundImage="/elements/chxndler-studio-background.png"
+      backgroundImage="/elements/chxndler-studio-background.webp"
     >
       <Eyebrow color={STUDIO_PINK} style={{ fontSize: "1.125rem" }}>
         What We Do

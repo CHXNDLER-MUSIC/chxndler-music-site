@@ -27,7 +27,7 @@ export default function StudioFinalCTA() {
     >
       <div className="absolute inset-0 -z-10" aria-hidden="true">
         <img
-          src="/elements/chxndler-studio-background.png"
+          src="/elements/chxndler-studio-background.webp"
           alt=""
           className="absolute inset-0 w-full h-full object-cover"
           data-no-lazy=""

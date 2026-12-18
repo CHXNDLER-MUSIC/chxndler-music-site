@@ -203,7 +203,7 @@ export default function StudioSelectedWork({ projects }: { projects: StudioWorkI
       id="work"
       className="scroll-mt-[4.5rem] !pt-[4rem] sm:!pt-[5.5rem] !pb-[2rem] sm:!pb-[2.75rem]"
       style={{ backgroundColor: STUDIO_BG, color: "#ffffff" }}
-      backgroundImage="/elements/chxndler-studio-background.png"
+      backgroundImage="/elements/chxndler-studio-background.webp"
     >
       <div className="flex flex-wrap items-end justify-between gap-[1.5rem]">
         <div>

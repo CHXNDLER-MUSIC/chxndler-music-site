@@ -6,6 +6,8 @@ import { useInteractionSound } from "./useInteractionSound";
 import { releaseAudioId, releaseAudioSrc, releaseNowPlaying, type ArtistRelease } from "./artistRelease";
 import CollectibleViewer from "./CollectibleViewer";
 import MediaViewerModal from "./MediaViewerModal";
+import TiltSpinCard from "@/components/TiltSpinCard";
+import HoloShine from "@/components/HoloShine";
 import CollabRequestForm from "@/components/collab/CollabRequestForm";
 import { playCollabClickSound } from "@/components/collab/playCollabClickSound";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
@@ -301,6 +303,8 @@ export default function ArtistReleaseDetail({
     return () => { cancelled = true; };
   }, [meaningUrlOverride]);
 
+  const openCoverViewer = () => { playClick(); setCoverViewerOpen(true); };
+
   return (
     <div ref={rootRef} className={`${onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : ""} ${listeningRoom ? "listening-room" : ""}`}>
       {listeningRoom&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mx-auto mb-3 grid w-full gap-1 rounded-full border border-white/10 bg-transparent p-1 listening-tabs" style={{gridTemplateColumns:`repeat(${detailTabs.length + (onBack ? 1 : 0)}, minmax(0,1fr))`}}>
@@ -313,31 +317,29 @@ export default function ArtistReleaseDetail({
       {/* Cover + title / player / streaming links */}
       <div id={listeningRoom && detailTab === "about" ? `invitation-panel-${release.slug}` : undefined} role={listeningRoom && detailTab === "about" ? "tabpanel" : undefined} className={`grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center ${listeningRoom ? "listening-hero" : ""} ${listeningRoom && detailTab && detailTab !== "about" ? "listening-tab-content-hidden" : ""}`}>
         {/* Invitation and listening-room covers open a larger artwork view. */}
-        {onlyAvailableTabs || listeningRoom ? (listeningRoom && detailTab && detailTab !== "about" ? null : <div className="mx-auto w-full max-w-[20.5rem]">
+        {onlyAvailableTabs || listeningRoom ? (listeningRoom && detailTab && detailTab !== "about" ? null : <div className={`mx-auto w-full max-w-[20.5rem] ${listeningRoom ? "listening-art-cell min-[901px]:max-w-[min(38rem,66dvh)]" : ""}`}>
+          {/* In the listening room the tilt card handles taps, so a drag never opens the viewer. The button still covers the keyboard. */}
+          <TiltSpinCard className="w-full" disabled={!listeningRoom} hasOwnControl onClick={listeningRoom ? openCoverViewer : undefined} maxRotateX={10} maxRotateY={18} style={listeningRoom ? { touchAction: "pan-y" } : { transform: "none", cursor: "inherit", userSelect: "auto" }}>
           <button
           type="button"
-          onClick={() => { playClick(); setCoverViewerOpen(true); }}
+          onClick={listeningRoom ? event => { if (event.detail === 0) { event.stopPropagation(); openCoverViewer(); } } : openCoverViewer}
           onMouseEnter={playHover}
           aria-haspopup="dialog"
           aria-label={`Enlarge ${release.title} cover artwork`}
           className={`group relative mx-auto block w-full max-w-[20.5rem] overflow-hidden rounded-xl border border-white/10 bg-black/40 transition-transform duration-300 hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff3ea5] ${listeningRoom ? "listening-cover listening-artwork" : ""}`}
           style={{ aspectRatio: "1 / 1", boxShadow: listeningRoom ? "0 1.5rem 3rem rgba(0,0,0,.35)" : `0 0 2.5rem -1rem ${PINK}88` }}
         >
-          <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" />
-          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
+          <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" draggable={false} />
+          {listeningRoom && <HoloShine travel={15} className="relative aspect-square w-full" />}
+          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100 group-active:!opacity-0"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
           </button>
+          </TiltSpinCard>
           {listeningRoom && availableAudioVersions.length > 1 && <div className="listening-audio-versions mx-auto mt-1 flex w-full min-w-0 flex-wrap justify-center gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = version.variant ? activeRemixKey === version.variant.key : version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !activeRemixKey && !isAcoustic && !isInstrumental;
-              const activeStyle = version.variant
-                ? "bg-violet-400/20 text-violet-200 shadow-[inset_0_0_0_1px_rgba(196,181,253,.55)]"
-                : version.key === "acoustic"
-                ? "bg-[#38B6FF]/20 text-[#38B6FF] shadow-[inset_0_0_0_1px_#38B6FF88]"
-                : version.key === "instrumental"
-                  ? "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]"
-                : "bg-[#F2EF1D]/15 text-[#F2EF1D] shadow-[inset_0_0_0_1px_#F2EF1D88]";
+              const tone = version.variant ? "#C4A7FF" : version.key === "acoustic" ? "#38B6FF" : version.key === "instrumental" ? "#FF66B8" : "#F2EF1D";
               const instrumentalDisabled = version.key === "instrumental" && !instrumentalSrcOverride;
-              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playCollabClickSound(); }} className={`min-h-9 min-w-0 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 disabled:cursor-not-allowed disabled:opacity-40 ${isActive ? activeStyle : "text-white/60 hover:text-white"}`}>{version.label}</button>;
+              return <button key={version.key} type="button" aria-pressed={isActive} disabled={instrumentalDisabled} onClick={() => { if (version.variant) selectRemixVersion(version.variant); else if (version.key === "instrumental") selectInstrumental(); else selectAudioVersion(version.key === "acoustic"); playCollabClickSound(); }} style={{ "--tone": tone } as React.CSSProperties} className={`listening-version ${isActive ? isPlaying ? "is-playing" : "is-selected" : ""} min-h-9 min-w-0 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[clamp(.58rem,2.6vw,.75rem)] font-extrabold uppercase leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-3 disabled:cursor-not-allowed disabled:opacity-40`}>{version.label}</button>;
             })}
           </div>}
         </div>) : <button
@@ -411,10 +413,10 @@ export default function ArtistReleaseDetail({
         )}
 
         <div className={`min-w-0 w-full mx-auto ${onlyAvailableTabs ? "max-w-[40rem] text-center" : "max-w-[42rem]"} ${listeningRoom ? "listening-info" : ""}`}>
-          <h3 className="font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words" style={{ color: isAcoustic ? "#38B6FF" : "#ff3ea5", textShadow: isAcoustic ? "0 0 22px rgba(56,182,255,.22)" : "0 0 22px rgba(255,62,165,.22)" }}>
+          <h3 className="font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words" style={{ color: isAcoustic ? "#38B6FF" : "#ff3ea5", textShadow: listeningRoom ? neonGlow(isAcoustic ? "#38B6FF" : "#ff3ea5") : isAcoustic ? "0 0 22px rgba(56,182,255,.22)" : "0 0 22px rgba(255,62,165,.22)" }}>
             {displayTitle}
           </h3>
-          {(artistLine !== undefined || !listeningRoom) && <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white" style={{ color: "#fff" }}>
+          {(artistLine !== undefined || !listeningRoom) && <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white" style={{ color: "#fff", textShadow: listeningRoom ? neonGlow(isAcoustic ? "#38B6FF" : "#ff3ea5") : undefined }}>
             {artistLine !== undefined ? artistLine : privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>}
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
@@ -507,9 +509,16 @@ export default function ArtistReleaseDetail({
         kind="Cover Art"
         accent={PINK}
         hideHeader
-        maxWidthClassName="max-w-[44rem] sm:max-w-[50rem]"
+        maxWidthClassName={listeningRoom ? "max-w-none" : "max-w-[44rem] sm:max-w-[50rem]"}
+        fullHeight={listeningRoom}
       >
-        <img src={displayCover} alt={`${release.title} cover artwork`} className="mx-auto max-h-[75vh] w-full rounded-lg object-contain" />
+        {listeningRoom ? <div className="grid h-[100dvh] w-full place-items-center overflow-hidden">
+          {/* Drag to tilt like the collectible cards, without the spin. */}
+          <TiltSpinCard className="grid aspect-square w-[min(100%,100dvh)]" maxRotateX={10} maxRotateY={18}>
+            <img src={displayCover} alt={`${release.title} cover artwork`} draggable={false} className="[grid-area:1/1] block aspect-square w-full object-contain" />
+            <HoloShine travel={15} className="relative [grid-area:1/1] aspect-square w-full" />
+          </TiltSpinCard>
+        </div> : <img src={displayCover} alt={`${release.title} cover artwork`} className="mx-auto max-h-[75vh] w-full rounded-lg object-contain" />}
       </MediaViewerModal>
 
       {collabChoicesOpen && <div className={`fixed inset-0 z-[110] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-5 ${listeningRoom ? "listening-sheet" : ""}`} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCollabChoicesOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="collab-options-title" className="listening-sheet-panel w-full max-w-2xl rounded-t-3xl border border-white/10 bg-[#101014] p-5 text-white shadow-2xl sm:rounded-2xl sm:p-7"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-black uppercase tracking-[.2em] text-[#ff3ea5]">{release.title}{isAcoustic ? " · ACOUSTIC" : " · ELECTRIC"}</p><h2 id="collab-options-title" className="mt-2 text-2xl font-black">How would you like to collaborate?</h2>{release.videoConcept && release.collaborationOpportunities?.includes("video") && <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">Video vision: {release.videoConcept}</p>}</div><button type="button" aria-label="Close collaboration options" onClick={() => setCollabChoicesOpen(false)} className="grid shrink-0 h-10 w-10 place-items-center rounded-full border border-white/10 text-xl leading-none text-white/70 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">×</button></div><div className="mt-5 grid gap-2 sm:grid-cols-2">{([["feature", "SING / FEATURE", "Sing or rap a verse, or add a vocal feature.", "Vocals / Feature"], ["remix", "REMIX", "Shape the production, arrangement, or a remix.", "Production / Remix"], ["video", "CREATE MUSIC VIDEO", "Pitch a visual treatment or video collaboration.", "Music Video"]] as const).filter(([key]) => key === "remix" || (!release.isReleased && ((key === "feature" && (release.collaborationOpportunities?.includes("feature") || release.readyForCollab)) || (key === "video" && release.collaborationOpportunities?.includes("video"))))).map(([key, label, description, contribution]) => <button key={label} type="button" onClick={() => { playCollabClickSound(); setContributionType(contribution); setCollabChoiceNotice(""); }} aria-pressed={contributionType === contribution} className={`rounded-xl border p-4 text-left transition ${contributionType === contribution ? "border-[#ff3ea5] bg-[#ff3ea5]/10" : "border-white/10 bg-white/[.03] hover:border-white/25"}`}><span className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff", backgroundColor: key === "feature" ? "rgba(255,117,186,.12)" : key === "remix" ? "rgba(125,211,252,.12)" : "rgba(196,161,255,.12)" }}><ContributionIcon type={key} /></span><span className="font-bold" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff" }}>{label}</span></span><span className="mt-1 block text-xs leading-5 text-white/60">{description}</span></button>)}</div>{collabChoiceNotice && <p role="status" className="mt-4 rounded-lg border border-[#38B6FF]/25 bg-[#38B6FF]/[.08] p-3 text-sm text-white/80">{collabChoiceNotice}</p>}<div className="mt-5 flex flex-wrap justify-end gap-3"><button type="button" onClick={() => setCollabChoicesOpen(false)} className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/75">Cancel</button><button type="button" disabled={!contributionType} onClick={() => { playCollabClickSound(); if (!release.databaseId) { setCollabChoiceNotice("This opportunity is not connected to a song request workspace yet. Your choice has not been sent."); return; } setCollabChoicesOpen(false); setCollabOpen(true); }} className="rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button></div></section></div>}
@@ -609,14 +618,23 @@ export default function ArtistReleaseDetail({
         .listening-room{padding-bottom:env(safe-area-inset-bottom)}
         .listening-room [role="tabpanel"]{min-height:min(70svh,42rem)}
         .listening-hero{grid-template-areas:"art info" "art collab" "art note" "art instr";grid-template-columns:minmax(15rem,.95fr) minmax(0,1.05fr);gap:.7rem clamp(1.5rem,4vw,4rem);align-items:center}
+        @media(min-width:901px){.listening-hero{min-height:calc(100dvh - 8rem);grid-template-areas:"art ." "art info" "art collab" "art note" "art instr" "art .";grid-template-rows:1fr auto auto auto auto 1fr}.listening-info>p{margin-left:0;padding-left:0}.listening-info>nav{max-width:27rem;margin-left:0}}
+        .listening-art-cell{grid-area:art}
         .listening-tab-content-hidden{display:none}
-        .listening-artwork{grid-area:art;width:100%;max-width:min(100%,34rem);border-radius:1rem}
+        .listening-artwork{grid-area:art;width:100%;max-width:100%;border-radius:1rem}
         .listening-artwork img{animation:collab-cover-float 5.8s ease-in-out infinite;transform-origin:center;will-change:transform}
         .listening-collab{animation:listening-collab-pulse 2.4s ease-in-out infinite}
         .listening-audio-versions{max-width:20.5rem}
+        .listening-version{color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 55%,transparent);animation:listening-version-pulse 2.4s ease-in-out infinite}
+        .listening-version:hover{filter:brightness(1.2)}
+        .listening-version.is-selected{background:color-mix(in srgb,var(--tone) 28%,transparent);box-shadow:inset 0 0 0 1.5px var(--tone)}
+        .listening-version.is-playing{color:#fff;background:color-mix(in srgb,var(--tone) 38%,transparent);text-shadow:0 0 4px var(--tone),0 0 12px var(--tone);animation-name:listening-version-neon}
+        .listening-version:disabled{animation:none}
+        @keyframes listening-version-pulse{0%,100%{scale:1;opacity:.88}50%{scale:1.025;opacity:1}}
+        @keyframes listening-version-neon{0%,100%{scale:1;box-shadow:inset 0 0 0 1.5px var(--tone),0 0 8px var(--tone),0 0 18px color-mix(in srgb,var(--tone) 60%,transparent)}50%{scale:1.03;box-shadow:inset 0 0 0 1.5px var(--tone),0 0 14px var(--tone),0 0 32px color-mix(in srgb,var(--tone) 80%,transparent)}}
         .listening-info{grid-area:info;max-width:none;text-align:left}
         .listening-player{max-width:27rem}
-        .listening-collab{grid-area:collab;width:94%;max-width:38rem;min-height:3.25rem;margin:.25rem auto 0}
+        .listening-collab{grid-area:collab;width:94%;max-width:27rem;min-height:3.25rem;margin:.25rem 0 0}
         .listening-note{grid-area:note;margin:.35rem 0 0;text-align:left}
         .listening-instrumental{grid-area:instr}
         .listening-tabs{margin-top:.5rem}
@@ -643,7 +661,7 @@ export default function ArtistReleaseDetail({
           .listening-sheet{z-index:10002;bottom:calc(4rem + env(safe-area-inset-bottom));padding:0;align-items:stretch}
           .listening-sheet-panel{max-width:none;height:100%;overflow-y:auto;overscroll-behavior:contain;border-radius:0;border-width:0;padding-top:calc(1.25rem + env(safe-area-inset-top))}
         }
-        @media(prefers-reduced-motion:reduce){.listening-artwork img,.listening-collab{animation:none;will-change:auto}}
+        @media(prefers-reduced-motion:reduce){.listening-artwork img,.listening-collab,.listening-version{animation:none;will-change:auto}.listening-version.is-playing{box-shadow:inset 0 0 0 1.5px var(--tone),0 0 12px var(--tone),0 0 26px var(--tone)}}
         @media(max-width:420px){.listening-artwork{width:min(62vw,14rem);max-width:14rem}.listening-audio-versions{max-width:14rem}.listening-collab{width:min(62vw,14rem);max-width:14rem}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
         .lyrics-scroll {
           scrollbar-width: thin;
@@ -701,6 +719,11 @@ export default function ArtistReleaseDetail({
       `}</style>
     </div>
   );
+}
+
+/** Neon sign glow, with a dark edge so it stays readable over a bright sky video. */
+function neonGlow(color: string) {
+  return `0 0 4px ${color}, 0 0 14px ${color}cc, 0 0 32px ${color}99, 0 2px 8px rgba(0,0,0,.85)`;
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {

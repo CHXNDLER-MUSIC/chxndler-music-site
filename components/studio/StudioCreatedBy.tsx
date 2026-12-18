@@ -50,7 +50,7 @@ export default function StudioCreatedBy() {
       id="about"
       className="scroll-mt-[4.5rem] !pt-[7rem] !pb-[2.25rem] sm:!pt-[9.5rem] sm:!pb-[3rem]"
       style={{ backgroundColor: STUDIO_BG, color: STUDIO_BODY }}
-      backgroundImage="/elements/chxndler-studio-background.png"
+      backgroundImage="/elements/chxndler-studio-background.webp"
     >
       <div className="relative w-full grid grid-cols-1 lg:grid-cols-[3fr_4fr] items-center gap-[1.5rem] sm:gap-[2rem]">
         <motion.div
