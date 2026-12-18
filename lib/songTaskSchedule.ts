@@ -157,7 +157,7 @@ export function isProductionTask(task: SchedulableSongTask) {
   return task.song_workflow_key ? productionWorkflowKeys.has(task.song_workflow_key) : productionTitle.test(task.title);
 }
 
-function isMusicVideoTask(task: SchedulableSongTask) {
+export function isMusicVideoTask(task: SchedulableSongTask) {
   if (!isCatalogSongTask(task)) return false;
   return task.song_workflow_key ? task.song_workflow_key === "music_video" : /^((create|edit( full)?) music video|edit video after recording)\b/i.test(task.title);
 }
@@ -229,8 +229,13 @@ export function isSkyScheduleTask(task: SchedulableSongTask) {
   return task.song_workflow_key === "sky" || /^(animate horizontal cover art for sky|create sky)(\s|$)/i.test(task.title);
 }
 
-/** Compute a release-relative task date unless a user explicitly set or cleared it. */
+/**
+ * Compute a release-relative task date unless a user explicitly set or cleared it.
+ * Music video steps are never scheduled for you: only a date set by hand counts,
+ * even though the database still fills one in from the release date.
+ */
 export function songTaskDueDate(task: SchedulableSongTask, releaseDate: string | null | undefined) {
+  if (isMusicVideoTask(task) && !task.due_at_is_manual) return null;
   if (task.due_at_is_manual || isChxndlerCardTask(task) || isLinkedSongTask(task) || isSongTaskDateAnchor(task)) return task.due_at || null;
   if (!releaseDate) return task.due_at || null;
   const date = new Date(`${releaseDate.slice(0, 10)}T00:00:00Z`);
