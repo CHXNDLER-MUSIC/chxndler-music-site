@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AudioLines, Image, Palette, PencilLine, Printer, Send, Tag, type LucideIcon } from "lucide-react";
-import { ProductionStageIcon } from "@/components/admin/SongProductionProgress";
+import { InstrumentalIcon, ProductionStageIcon } from "@/components/admin/SongProductionProgress";
 import { OpportunityIcon, postReleaseKpis } from "@/components/admin/SongTracker";
 import type { ProductionStage } from "@/lib/songWorkflow";
 import type { TaskSubcategory } from "@/lib/taskSubcategories";
@@ -42,7 +42,7 @@ export function taskTypeIcon(task: IconTask, className = "h-5 w-5"): ReactNode |
   if (CardStepIcon) return <CardStepIcon aria-hidden="true" className={`${className} shrink-0`} strokeWidth={1.8} style={{ color: "#A78BFA" }}/>;
   const type = taskType(task);
   if (!type) return undefined;
-  if (type === "instrumental") return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0`}><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>;
+  if (type === "instrumental") return <InstrumentalIcon className={className}/>;
   const stage = stages[type];
   if (stage) return <ProductionStageIcon stage={stage} className={className}/>;
   const item = postReleaseKpis.find(kpi => kpi.kind === type);

@@ -10,7 +10,10 @@ async function gate() {
   return null;
 }
 
-/** Each song's standard content plan for the Tasks tab. Music video pieces are in its Music Video section; older library posts have no template. */
+// What a content row shows. The view adds the workflow status and the catalog song title.
+const rowFields = "id,title,category,sub_category,media_type,media_url,song_id,song_name,canonical_song_title,recorded,edited,published,published_at,planned_date,planned_time,is_placeholder_date,legacy_date_time,workflow_status,music_video_project_id,content_order";
+
+/** Every content item linked to a song, in the Content tab's order, for the Tasks tab. */
 export async function GET() {
   const denied = await gate();
   if (denied) return denied;
@@ -18,9 +21,8 @@ export async function GET() {
   const items: unknown[] = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await db.from("content_items").select("id,title,category,song_id,planned_date,recorded,edited,published,content_order")
-      .not("song_id", "is", null).not("content_template_key", "is", null).not("category", "ilike", "music video")
-      .order("content_order", { ascending: true }).order("id", { ascending: true }).range(offset, offset + pageSize - 1);
+    const { data, error } = await db.from("content_items_library").select(rowFields).not("song_id", "is", null)
+      .order("source_row", { ascending: true }).order("content_order", { ascending: true }).order("id", { ascending: true }).range(offset, offset + pageSize - 1);
     if (error) return NextResponse.json({ error: "Unable to load song content." }, { status: 500 });
     items.push(...(data || []));
     if ((data || []).length < pageSize) break;
@@ -55,9 +57,11 @@ export async function PATCH(request: Request) {
   }
   if (Object.keys(update).length === 1) return NextResponse.json({ error: "No changes provided." }, { status: 400 });
   const db = getSupabaseAdmin();
-  const { data, error } = await db.from("content_items").update(update).eq("id", body.id).select("id,song_id,recorded,edited,published,content_order").maybeSingle();
+  const { data, error } = await db.from("content_items").update(update).eq("id", body.id).select("id").maybeSingle();
   if (error || !data) return NextResponse.json({ error: "Unable to update this checklist item." }, { status: 500 });
-  return NextResponse.json({ item: data });
+  // The change is saved by now, so a failed re-read must not look like a failed save.
+  const { data: item } = await db.from("content_items_library").select(rowFields).eq("id", body.id).maybeSingle();
+  return NextResponse.json({ item: item || { id: body.id } });
 }
 
 export async function DELETE(request: Request) {

@@ -104,7 +104,7 @@ function MilestoneRibbon({ title, items, song, tasks, busyTask, onToggle }: { ti
     </div>
     <div className="mt-1.5 grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((item, index) => { const task = findSongMilestoneTask(tasks, item); return <button key={item.key} type="button" disabled={!task || busyTask === task.id} onClick={() => task && onToggle(task)} aria-pressed={complete[index]} aria-label={`${item.label}, ${complete[index] ? "complete" : "incomplete"}${task ? ". Click to toggle task." : ""}`} title={`${item.label} · ${complete[index] ? "Complete" : "Incomplete"}${task ? " · Click to toggle task" : ""}`} className="flex min-w-0 flex-col items-center gap-1 rounded-md px-0.5 py-1 text-center transition hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:cursor-default">
-        <span className="grid h-7 w-7 place-items-center" style={{ color: item.color ? `${item.color}${complete[index] ? "" : "99"}` : complete[index] ? "#FD52AF" : "rgba(255,255,255,.5)" }}><item.Icon size={19} strokeWidth={1.8}/></span>
+        <span className={`grid h-7 w-7 place-items-center ${complete[index] ? "" : "[&>img]:opacity-60"}`} style={{ color: item.color ? `${item.color}${complete[index] ? "" : "99"}` : complete[index] ? "#FD52AF" : "rgba(255,255,255,.5)" }}><item.Icon size={19} strokeWidth={1.8}/></span>
         <span className="max-w-full break-words text-[.5rem] font-bold uppercase leading-tight sm:text-[.62rem]" style={{ color: item.color ? `${item.color}${complete[index] ? "" : "99"}` : complete[index] ? "rgba(255,255,255,.85)" : "rgba(255,255,255,.5)" }}>{item.label}</span>
       </button>; })}
     </div>

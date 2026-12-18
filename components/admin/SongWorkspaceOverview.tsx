@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { AudioLines, CheckCircle2, Circle, Cloud, CreditCard, FileText, Image, Mic2, Music2, Rocket, Send, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { getCardImageUrl } from "@/lib/supabaseCardUrl";
+import { AudioLines, CheckCircle2, Circle, Cloud, FileText, Image, Mic2, Music2, Rocket, Send, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { inferSongTaskSubcategory, type TaskSubcategory } from "@/lib/taskSubcategories";
 import { compareCoverArtSteps, compareSongWorkflowTasks, isCoverArtSection, songTaskDueDate, splitSongTaskRows } from "@/lib/songTaskSchedule";
 
@@ -9,9 +10,14 @@ type Song = { id: string; title: string; release_date: string | null; production
 type Task = { id: string; content_item_id?: string | null; song_id: string | null; parent_task_id: string | null; title: string; description: string; status: string; priority: string; due_at: string | null; due_at_is_manual?: boolean; task_category?: string; task_subcategory?: TaskSubcategory | null; workflow_order?: number | null; song_workflow_key?: string | null; content?: { id: string; song_id: string; title: string } | null };
 type OtherReleaseStatus = { contentReleased: boolean; playlistPitched: boolean; syncPlacement: boolean };
 export type MilestoneSong = Partial<Pick<Song, "production_stages" | "sky_video_url" | "youtube_music_video_url">>;
-type Milestone = { key: string; label: string; Icon: LucideIcon; color?: string; patterns: RegExp[]; preferred: RegExp; fallback?: (song: MilestoneSong) => boolean; openTab?: "Content" | "Music Video" };
+type Milestone = { key: string; label: string; Icon: LucideIcon | ComponentType<{ size?: number; strokeWidth?: number }>; color?: string; patterns: RegExp[]; preferred: RegExp; fallback?: (song: MilestoneSong) => boolean; openTab?: "Content" | "Music Video" };
 
 export type SongWorkspaceMilestone = Milestone;
+
+/** The back of a CHXNDLER card, sized like the line icons beside it. */
+function CardBackIcon({ size = 24 }: { size?: number }) {
+  return <img src={getCardImageUrl("BACK")} alt="" aria-hidden="true" className="w-auto object-contain" style={{ height: `${size / 16}rem` }}/>;
+}
 
 export const productionMilestones: Milestone[] = [
   { key: "instrumental", label: "Instrumental", Icon: AudioLines, color: "#38BDF8", patterns: [/^(?:finish|complete) instrumental(?:\s|$)/i, /instrumental/i], preferred: /^(?:finish|complete) instrumental/i, fallback: song => song.production_stages?.instrumental === true },
@@ -23,7 +29,7 @@ export const releaseAssetMilestones: Milestone[] = [
   { key: "cover", label: "Cover Art", Icon: Image, color: "#F472B6", patterns: [/^(create|make) cover art(?:\s|$)/i], preferred: /^make cover art/i, fallback: song => song.production_stages?.cover_art === true, openTab: "Content" },
   { key: "canvas", label: "Canvas", Icon: Music2, color: "#FB923C", patterns: [/^animate vertical cover art/i, /spotify canvas/i], preferred: /^(create )?spotify canvas/i, fallback: song => song.production_stages?.spotify_canvas === true, openTab: "Content" },
   { key: "sky", label: "Sky", Icon: Cloud, color: "#22D3EE", patterns: [/^animate horizontal cover art.*sky/i, /^(create )?sky\b/i], preferred: /^(create )?sky\b/i, fallback: song => song.production_stages?.sky === true || Boolean(song.sky_video_url), openTab: "Content" },
-  { key: "card", label: "Card", Icon: CreditCard, color: "#A78BFA", patterns: [/^create chxndler card(?:\s|$)/i], preferred: /^create chxndler card/i, fallback: song => song.production_stages?.chxndler_card === true, openTab: "Content" },
+  { key: "card", label: "Card", Icon: CardBackIcon, color: "#A78BFA", patterns: [/^create chxndler card(?:\s|$)/i], preferred: /^create chxndler card/i, fallback: song => song.production_stages?.chxndler_card === true, openTab: "Content" },
   { key: "video", label: "Music Video", Icon: Rocket, color: "#FACC15", patterns: [/^edit full music video(?:\s|$)/i, /^create music video(?:\s|$)/i], preferred: /^edit full music video/i, fallback: song => song.production_stages?.music_video_released === true || song.production_stages?.music_video === true || Boolean(song.youtube_music_video_url), openTab: "Music Video" },
   { key: "distribution", label: "Distribution", Icon: Send, color: "#34D399", patterns: [/^submit to distrokid(?:\s|$)/i], preferred: /^submit to distrokid/i, fallback: song => song.production_stages?.distribution === true || song.production_stages?.distrokid === true, openTab: "Content" },
 ];
@@ -77,7 +83,7 @@ function Tracker({ title, items, song, tasks, busyTask, onToggle, onMissingToggl
     <div className="grid h-1 gap-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} role="progressbar" aria-label={`${title} progress`} aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={completedCount}>{states.map(({ item, complete }) => { const color = item.color || "#FD52AF"; return <span key={item.key} className="rounded-full transition-colors duration-300" style={{ backgroundColor: complete ? color : "rgba(255,255,255,.08)", boxShadow: complete ? `0 0 7px ${color}55` : "none" }} />; })}</div>
     <div className="mt-3 grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {states.map(({ item, task, complete }) => <button key={item.key} type="button" disabled={Boolean(task && busyTask === task.id)} onClick={() => task ? onToggle(task) : item.fallback ? onMissingToggle(item, !complete) : item.openTab && onOpen(item.openTab)} aria-pressed={complete} aria-label={`${item.label}, ${complete ? "complete" : "incomplete"}${task ? ". Click to toggle task." : item.fallback ? ". Click to update this milestone." : item.openTab ? ". Open workspace." : ""}`} title={task ? `${item.label} · ${complete ? "Complete" : "Incomplete"} · Click to update task` : `${item.label} · ${complete ? "Complete" : "Incomplete"}`} className="group flex min-w-0 flex-col items-center gap-1.5 rounded-lg px-1 py-2 text-center transition hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] disabled:cursor-wait disabled:opacity-50">
-        <span className="grid h-10 w-10 place-items-center rounded-lg transition-colors" style={{ color: item.color ? `${item.color}${complete ? "" : "88"}` : complete ? "#FD52AF" : "rgba(255,255,255,.35)" }}><item.Icon size={24} strokeWidth={1.8}/></span>
+        <span className={`grid h-10 w-10 place-items-center rounded-lg transition-colors ${complete ? "" : "[&>img]:opacity-50"}`} style={{ color: item.color ? `${item.color}${complete ? "" : "88"}` : complete ? "#FD52AF" : "rgba(255,255,255,.35)" }}><item.Icon size={24} strokeWidth={1.8}/></span>
         <span className="max-w-full text-xs font-bold uppercase leading-tight sm:text-sm" style={{ color: item.color ? `${item.color}${complete ? "" : "99"}` : complete ? "rgba(255,255,255,.85)" : "rgba(255,255,255,.5)" }}>{item.label}</span>
       </button>)}
     </div>

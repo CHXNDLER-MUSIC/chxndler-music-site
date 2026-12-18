@@ -156,9 +156,9 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
         <div
           className="journey-container"
           style={{
-            width: 'min(94vw, 740px)',
+            width: '100%',
             height: '100%',
-            padding: '15px',
+            padding: '1rem clamp(0.75rem, 3vw, 4rem)',
             overflow: 'auto',
             borderRadius: 15,
             background: 'rgba(0,0,0,0.7)',
@@ -267,7 +267,7 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
         </div>
         
         {/* Three Tier Buttons */}
-        <div className="flex justify-center gap-4 h-3/4">
+        <div className="flex justify-center h-3/4" style={{ gap: 'clamp(0.5rem, 2vw, 2.5rem)' }}>
           {(Object.keys(tierData) as TierType[]).map((tier) => {
             const data = tierData[tier];
             const isFlipped = flippedTier === tier;
@@ -281,7 +281,8 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
                 sensitivity={0.4}
                 className="tier-card"
                 style={{
-                  width: '175px',
+                  flex: '1 1 0%',
+                  minWidth: 0,
                   height: '100%',
                   cursor: 'pointer'
                 }}

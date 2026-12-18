@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Clapperboard, FileStack, Link2, ListMusic, Cloud } from "lucide-react";
+import { Clapperboard, FileStack, Link2, ListMusic, Cloud, Music } from "lucide-react";
 import Link from "next/link";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
 import { songCoverPath } from "@/lib/songCover";
 import { getBrandArtUrl } from "@/lib/brandPitchStorage";
 import { songPipelineKey, type SongPipelineKey } from "@/lib/songWorkflow";
+import { productionMilestones } from "@/components/admin/SongWorkspaceOverview";
 import SongProductionProgress, { ProductionStageIcon } from "@/components/admin/SongProductionProgress";
 import SongWorkspace from "@/components/admin/SongWorkspace";
 import ReleaseSchedule from "@/components/admin/ReleaseSchedule";
@@ -41,31 +42,16 @@ function productionCategory(song: SongRow): PipelineKey {
   return "unset";
 }
 
-function matchesProductionFilter(song: SongRow, value: string) {
-  const milestones = song.production_stages || {};
-  const wrote = milestones.lyrics === true || milestones.write === true;
-  const recorded = milestones.recorded === true || milestones.record === true;
-  const mixed = song.is_released || milestones.mixed === true || milestones.mix === true;
-  if (value === "wrote") return wrote && !recorded && !mixed;
-  if (value === "recorded") return recorded && !mixed;
-  if (value === "mixed") return mixed;
-  return productionCategory(song) === value;
-}
-
-function productionTone(song: SongRow) {
-  if (matchesProductionFilter(song, "wrote") || productionCategory(song) === "writing") return "#A78BFA";
-  if (matchesProductionFilter(song, "recorded") || productionCategory(song) === "recording") return "#F2B84B";
-  if (matchesProductionFilter(song, "mixed") || productionCategory(song) === "mixing" || productionCategory(song) === "complete") return "#55D6A4";
-  return null;
-}
-
-function productionStatusLabel(song: SongRow) {
-  if (matchesProductionFilter(song, "mixed") || productionCategory(song) === "complete" || productionCategory(song) === "mastering") return "MIXED";
+// Each song counts once, under the furthest production step it has finished.
+type ProductionStep = "instrumental" | "lyrics" | "vocals" | "mix";
+function productionStep(song: SongRow): ProductionStep | "unset" {
   const stages = song.production_stages || {};
-  if (stages.recorded === true || stages.record === true || productionCategory(song) === "mixing") return "RECORDED";
-  if (stages.lyrics === true || stages.write === true || productionCategory(song) === "writing" || productionCategory(song) === "recording") return "WROTE";
-  return "IDEA";
+  if (song.is_released || stages.mixed === true || stages.mix === true) return "mix";
+  if (stages.recorded === true || stages.record === true) return "vocals";
+  if (stages.lyrics === true || stages.write === true) return "lyrics";
+  return stages.instrumental === true ? "instrumental" : "unset";
 }
+const productionStepStyle = (step: ProductionStep | "unset") => productionMilestones.find(item => item.key === step);
 
 function completedTrackerMilestones(song: SongRow) {
   const stages = song.production_stages || {};
@@ -123,10 +109,10 @@ function PostReleaseIcons({ song, onToggle }: { song: SongRow; onToggle: (key: k
 function SongIconProgressBar({ song }: { song: SongRow }) {
   const stages = song.production_stages || {};
   const statuses = [
-    { label: "Instrumental", color: "#60A5FA", done: stages.instrumental === true },
-    { label: "Lyrics", color: "#A78BFA", done: stages.lyrics === true || stages.write === true },
-    { label: "Recorded", color: "#F2B84B", done: stages.recorded === true || stages.record === true },
-    { label: "Mixed", color: "#55D6A4", done: stages.mixed === true || stages.mix === true },
+    ...productionMilestones.map(item => ({ label: item.label, color: item.color || "#FD52AF", done: item.key === "instrumental" ? stages.instrumental === true
+      : item.key === "lyrics" ? stages.lyrics === true || stages.write === true
+      : item.key === "vocals" ? stages.recorded === true || stages.record === true
+      : stages.mixed === true || stages.mix === true })),
     ...postReleaseKpis.map(item => ({ label: item.label, color: item.color, done: song.postRelease?.[item.key] === true })),
   ];
   const completed = statuses.filter(item => item.done).length;
@@ -220,7 +206,7 @@ export default function SongTracker() {
       const verified = song.production_progress_verified === true;
       if (columnFilter.key === "song" && !song.title.toLowerCase().includes(columnFilter.value.toLowerCase())) return false;
       if (columnFilter.key === "status" && columnFilter.value !== "all" && String(song.is_released) !== columnFilter.value) return false;
-      if (columnFilter.key === "production" && columnFilter.value !== "all" && !matchesProductionFilter(song, columnFilter.value)) return false;
+      if (columnFilter.key === "production" && columnFilter.value !== "all" && productionStep(song) !== columnFilter.value) return false;
       if (columnFilter.key === "postRelease" && columnFilter.value !== "all") {
         const missing = columnFilter.value.startsWith("missing:");
         const key = (missing ? columnFilter.value.slice("missing:".length) : columnFilter.value) as keyof NonNullable<SongRow["postRelease"]>;
@@ -293,20 +279,24 @@ export default function SongTracker() {
 
     {scheduleOpen && <ReleaseSchedule songs={songs} today={today} loading={loading} onClose={() => setScheduleOpen(false)} onSaved={(songId, release_date) => setSongs(rows => rows.map(row => row.id === songId ? { ...row, release_date } : row))}/>}
 
-    <section aria-label="Songs by production stage" className="mb-5 grid min-w-0 grid-cols-5 gap-1.5">
-      {[{ key: "all", label: "ALL SONGS", color: "#E8E8EF", count: songs.length },
-        { key: "unset", label: "IDEA", color: "#EF43A3", count: songs.filter(song => productionCategory(song) === "unset").length },
-        { key: "wrote", label: "WROTE", color: "#A78BFA", count: songs.filter(song => matchesProductionFilter(song, "wrote")).length },
-        { key: "recorded", label: "RECORDED", color: "#F2B84B", count: songs.filter(song => matchesProductionFilter(song, "recorded")).length },
-        { key: "mixed", label: "MIXED", color: "#55D6A4", count: songs.filter(song => matchesProductionFilter(song, "mixed")).length }].map(item => {
-        const active = item.key === "all" ? !columnFilter : columnFilter?.key === "production" && columnFilter.value === item.key;
-        const stage: "Idea" | "Writing" | "Recording" | "Mixing" | null = item.key === "unset" ? "Idea" : item.key === "wrote" ? "Writing" : item.key === "recorded" ? "Recording" : item.key === "mixed" ? "Mixing" : null;
-        return <button key={item.key} type="button" aria-pressed={active} onClick={() => filterByProductionStage(item.key)} className={`group relative min-w-0 overflow-hidden rounded-xl border px-2 py-2.5 text-left transition hover:-translate-y-px hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white sm:px-2.5 sm:py-3 ${active ? "border-white/20 bg-white/[.055]" : "border-white/[.08] bg-[#101014]"}`}>
-          <span className="absolute inset-x-0 top-0 h-0.5 opacity-80" style={{ backgroundColor: item.color }}/>
-          <span className="flex min-w-0 flex-col items-start gap-1 sm:gap-1.5">{item.key === "all" ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke={item.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> : item.key === "complete" ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke={item.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg> : <ProductionStageIcon stage={stage} className="h-5 w-5 sm:h-6 sm:w-6"/>}<span className="truncate text-[.58rem] font-semibold sm:text-[.65rem]" style={{ color: item.color }}>{item.label}</span></span>
-          <span className="mt-1 block text-lg font-black tabular-nums sm:text-xl" style={{ color: item.color }}>{loading ? "—" : item.count}</span>
-        </button>;
-      })}
+    <section aria-labelledby="songs-production-heading" className="mb-5 rounded-xl border border-white/[.09] bg-[#111116] px-2 py-3.5 sm:px-5">
+      <h2 id="songs-production-heading" className="mb-3 px-1 text-xs font-bold uppercase tracking-[.13em] text-white/80 sm:px-0">Music Production</h2>
+      <div className="grid grid-cols-5 gap-1">
+        {[{ key: "all", label: "All Songs", color: "#E8E8EF", Icon: Music, count: songs.length },
+          ...productionMilestones.map(({ key, label, color = "#FD52AF", Icon }) => ({ key, label, color, Icon, count: songs.filter(song => productionStep(song) === key).length }))].map(({ key, label, color, Icon, count }) => {
+          const active = key === "all" ? !columnFilter : columnFilter?.key === "production" && columnFilter.value === key;
+          // With a step selected, the others dim like unfinished steps do in the song workspace.
+          const lit = active || columnFilter?.key !== "production";
+          return <button key={key} type="button" aria-pressed={active} onClick={() => filterByProductionStage(active ? "all" : key)} className="flex min-w-0 flex-col items-center rounded-lg pb-1.5 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" style={{ color }}>
+            <span aria-hidden="true" className="h-1 w-full rounded-full transition-colors duration-300" style={{ backgroundColor: lit ? color : "rgba(255,255,255,.08)", boxShadow: lit ? `0 0 7px ${color}55` : "none" }}/>
+            <span className={`flex w-full min-w-0 flex-col items-center pt-3 transition-opacity ${lit ? "" : "opacity-55"}`}>
+              <Icon aria-hidden="true" size={24} strokeWidth={1.8}/>
+              <span className="mt-2 max-w-full text-center text-[.5rem] font-bold uppercase leading-tight sm:text-sm">{label}</span>
+              <span className="mt-1 text-lg font-black tabular-nums sm:text-xl">{loading ? "—" : count}</span>
+            </span>
+          </button>;
+        })}
+      </div>
     </section>
 
     <section aria-label="Songs by post release activity" className="mb-5">
@@ -330,15 +320,15 @@ export default function SongTracker() {
 
     {error && <p role="alert" className="mb-4 rounded-xl border border-red-400/20 bg-red-400/[.05] p-3 text-sm text-red-200">{error}</p>}
     {loading ? <div className="rounded-2xl border border-white/[.08] bg-[#101014] p-8 text-center text-sm text-white/45">Loading your songs…</div> : !sorted.length ? <div className="rounded-2xl border border-dashed border-white/[.14] bg-[#101014]/60 p-10 text-center"><p className="font-semibold text-white/75">{songs.length ? "No songs match these filters." : "Your music universe is ready."}</p><p className="mt-1 text-sm text-white/40">{songs.length ? "Try a different search or clear the filters." : "Add your first song to create a workspace."}</p>{songs.length > 0 && <button type="button" onClick={clearFilters} className="mt-4 text-sm font-semibold text-[#FD52AF]">Clear filters</button>}</div> : <div className="overflow-visible rounded-2xl border border-white/[.08] bg-[#101014]">
-      <div className="hidden border-b border-white/[.07] px-5 py-3 text-base font-bold uppercase tracking-[.12em] text-white lg:grid lg:grid-cols-[minmax(15rem,1.2fr)_minmax(9rem,.7fr)_minmax(18rem,1.3fr)] lg:gap-5">{filterHeader("song", "Song", [])}{filterHeader("production", "Production", [{value:"wrote",label:"Wrote",color:"#A78BFA",icon:<ProductionStageIcon stage="Writing" className="h-5 w-5"/>},{value:"recorded",label:"Recorded",color:"#F2B84B",icon:<ProductionStageIcon stage="Recording" className="h-5 w-5"/>},{value:"mixed",label:"Mixed",color:"#F2B84B",icon:<ProductionStageIcon stage="Mixing" className="h-5 w-5"/>},{value:"unset",label:"Not Set",color:"#777783",icon:<ProductionStageIcon stage={null} className="h-5 w-5"/>}])}<div className="relative" data-song-filter-menu><button type="button" aria-expanded={postReleaseMenuOpen} onClick={() => setPostReleaseMenuOpen(open => !open)} className="text-left hover:text-white">Post Release⌄</button>{postReleaseMenuOpen && <div className="absolute right-0 top-full z-40 mt-2 max-h-[min(70vh,28rem)] w-72 overflow-y-auto rounded-xl border border-white/10 bg-[#17171c] p-2 normal-case tracking-normal shadow-2xl"><p className="px-2 pb-2 pt-1 text-[.62rem] font-bold uppercase tracking-[.14em] text-white/35">Show songs missing</p>{postReleaseKpis.map(item => <button key={item.key} type="button" onClick={() => { setStatusFilter("all"); setColumnFilter({ key: "postRelease", value: `missing:${item.key}` }); setSongFilterText(""); setPostReleaseMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-xs font-semibold text-white/75 hover:bg-white/[.07]"><OpportunityIcon kind={item.kind} className="h-5 w-5" color={item.color}/><span className="flex-1">{item.label}</span><span className="text-[.62rem] font-medium text-white/35">Missing</span></button>)}{columnFilter?.key === "postRelease" && <button type="button" onClick={() => { setColumnFilter(null); setPostReleaseMenuOpen(false); }} className="mt-1 w-full rounded-lg border-t border-white/[.08] px-2 py-2.5 text-left text-xs font-semibold text-[#ff8bc4]">Clear post release filter</button>}</div>}</div></div>
+      <div className="hidden border-b border-white/[.07] px-5 py-3 text-base font-bold uppercase tracking-[.12em] text-white lg:grid lg:grid-cols-[minmax(15rem,1.2fr)_minmax(9rem,.7fr)_minmax(18rem,1.3fr)] lg:gap-5">{filterHeader("song", "Song", [])}{filterHeader("production", "Production", [...productionMilestones.map(({ key, label, color, Icon }) => ({ value: key, label, color, icon: <Icon aria-hidden="true" size={20} strokeWidth={1.8} style={{ color }}/> })), {value:"unset",label:"Not Started",color:"#777783",icon:<ProductionStageIcon stage={null} className="h-5 w-5"/>}])}<div className="relative" data-song-filter-menu><button type="button" aria-expanded={postReleaseMenuOpen} onClick={() => setPostReleaseMenuOpen(open => !open)} className="text-left hover:text-white">Post Release⌄</button>{postReleaseMenuOpen && <div className="absolute right-0 top-full z-40 mt-2 max-h-[min(70vh,28rem)] w-72 overflow-y-auto rounded-xl border border-white/10 bg-[#17171c] p-2 normal-case tracking-normal shadow-2xl"><p className="px-2 pb-2 pt-1 text-[.62rem] font-bold uppercase tracking-[.14em] text-white/35">Show songs missing</p>{postReleaseKpis.map(item => <button key={item.key} type="button" onClick={() => { setStatusFilter("all"); setColumnFilter({ key: "postRelease", value: `missing:${item.key}` }); setSongFilterText(""); setPostReleaseMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-xs font-semibold text-white/75 hover:bg-white/[.07]"><OpportunityIcon kind={item.kind} className="h-5 w-5" color={item.color}/><span className="flex-1">{item.label}</span><span className="text-[.62rem] font-medium text-white/35">Missing</span></button>)}{columnFilter?.key === "postRelease" && <button type="button" onClick={() => { setColumnFilter(null); setPostReleaseMenuOpen(false); }} className="mt-1 w-full rounded-lg border-t border-white/[.08] px-2 py-2.5 text-left text-xs font-semibold text-[#ff8bc4]">Clear post release filter</button>}</div>}</div></div>
       {sorted.map(song => {
         const collabReady = song.ready_for_collab === true;
-        const tone = productionTone(song);
-        const progressLabel = productionStatusLabel(song);
+        const step = productionStepStyle(productionStep(song));
+        const tone = step?.color;
         return <article key={song.id} role="button" tabIndex={0} aria-label={`Open ${song.title} song display`} onClick={event => { if (event.target instanceof Element && event.target.closest("button, a, input, select, textarea")) return; void openSongInfo(song); }} onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void openSongInfo(song); } }} style={tone ? { backgroundColor: `${tone}20` } : undefined} className="grid cursor-pointer gap-3 border-b border-white/[.06] p-3 transition-colors last:border-0 hover:bg-white/[.035] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] sm:p-4 lg:grid-cols-[minmax(15rem,1.2fr)_minmax(9rem,.7fr)_minmax(18rem,1.3fr)] lg:items-center lg:gap-5 lg:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <button type="button" onClick={() => void openSongInfo(song)} aria-label={`Show ${song.title} information`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/[.09] bg-gradient-to-br from-[#271323] to-[#111116] shadow-[0_4px_20px_rgba(0,0,0,.25)] sm:h-16 sm:w-16"><span className="grid h-full w-full place-items-center px-1 text-center text-[.48rem] font-black tracking-[.1em] text-[#FD52AF]/65">CHXNDLER</span><img src={song.brand_cover_path ? getBrandArtUrl(song.brand_cover_path) || songCoverPath(song.slug, song.title) : songCoverPath(song.slug, song.title)} alt="" onError={event => { if (song.brand_cover_path && !event.currentTarget.dataset.fallback) { event.currentTarget.dataset.fallback = "1"; event.currentTarget.src = songCoverPath(song.slug, song.title); } else event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 hover:scale-105"/></button>
-            <div className="min-w-0"><button type="button" onClick={() => void openSongInfo(song)} className="block truncate text-left text-lg font-bold text-white transition hover:text-[#ff8bc4] sm:text-xl">{song.title}</button><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[.62rem] font-semibold ${progressLabel === "MIXED" ? "bg-emerald-300/[.08] text-emerald-200" : progressLabel === "RECORDED" ? "bg-amber-300/[.08] text-amber-200" : progressLabel === "WROTE" ? "bg-violet-300/[.08] text-violet-200" : "bg-[#EF43A3]/[.08] text-[#EF43A3]"}`}>{progressLabel}</span></div>
+            <div className="min-w-0"><button type="button" onClick={() => void openSongInfo(song)} className="block truncate text-left text-lg font-bold text-white transition hover:text-[#ff8bc4] sm:text-xl">{song.title}</button><span className="mt-1 inline-flex rounded-full px-2 py-0.5 text-[.62rem] font-semibold uppercase" style={{ color: tone || "#A1A1AA", backgroundColor: `${tone || "#A1A1AA"}18` }}>{step?.label || "Not Started"}</span></div>
           </div>
           <div className="col-span-full flex min-w-0 flex-col gap-2"><div className="grid w-full min-w-0 grid-cols-11 items-center"><div className="col-span-4 min-w-0"><SongProductionProgress song={song} onSaved={updated => saveProductionProgress(song, updated)} compact/></div><div className="col-span-7 min-w-0"><PostReleaseIcons song={song} onToggle={(key, value) => void togglePostRelease(song, key, value)}/></div></div><SongIconProgressBar song={song}/></div>
         </article>;

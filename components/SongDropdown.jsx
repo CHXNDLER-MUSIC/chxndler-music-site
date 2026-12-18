@@ -335,7 +335,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           </span>
         )}
         <span
-          className={`flex min-w-0 flex-col ${inConsole && currentId && triggerElementIcon ? 'flex-1 items-start text-left' : 'items-center text-center flex-1'} ${showVersionControls ? 'justify-start pt-2' : currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'}`}
+          className={`flex min-w-0 flex-col ${inConsole && currentId && triggerElementIcon ? 'flex-1 items-start text-left' : 'items-center text-center flex-1'} ${showVersionControls ? 'justify-start pt-2' : currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'} ${inConsole && !currentId ? 'self-start' : ''}`}
           style={inConsole && currentId && triggerElementIcon ? {
             position: 'absolute',
             left: 64,

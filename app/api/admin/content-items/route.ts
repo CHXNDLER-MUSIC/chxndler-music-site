@@ -31,6 +31,8 @@ function applyFilters(query: any, params: URLSearchParams) {
   const published = params.get("published");
   const postReady = params.get("post_ready");
   const search = sanitizeSearch(params.get("q") || "");
+  const id = params.get("id");
+  if (id && validId(id)) query = query.eq("id", id);
   if (songId && validId(songId)) query = query.eq("song_id", songId);
   if (category) query = query.eq("category", category.slice(0, 80));
   if (mediaType) query = query.eq("media_type", mediaType.slice(0, 80));

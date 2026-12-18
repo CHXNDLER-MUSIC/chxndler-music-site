@@ -3041,7 +3041,7 @@ button:hover > .heart-coin-glow,
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  height: 100% !important;
+  height: auto !important;
   text-align: center !important;
 }
 

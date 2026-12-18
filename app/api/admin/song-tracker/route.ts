@@ -3,7 +3,7 @@ import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth"
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isHiddenAdminSong, normalizeSongTitle } from "@/lib/hiddenAdminSongs";
 import { slugify } from "@/lib/slug";
-import { isCoverArtSection } from "@/lib/songTaskSchedule";
+import { isCoverArtSection, withoutRetiredSongTasks } from "@/lib/songTaskSchedule";
 import { songTaskTitle } from "@/lib/chxndlerCardTask";
 import { youtubeSkyFor } from "@/lib/sky-youtube";
 
@@ -44,7 +44,7 @@ export async function GET() {
   // Projects are an additive feature and may not be migrated in this environment yet.
   const videoRows = videos.error ? [] : videos.data || [];
   const requestRows = requests.error ? [] : requests.data || [];
-  const taskRows = (tasks.error ? [] : tasks.data || []).filter(task => !isCoverArtSection(task)).map(task => ({ ...task, title: songTaskTitle(task) }));
+  const taskRows = withoutRetiredSongTasks(tasks.error ? [] : tasks.data || []).filter(task => !isCoverArtSection(task)).map(task => ({ ...task, title: songTaskTitle(task) }));
   const outreachRows = outreach.error ? [] : outreach.data || [];
   const syncRows = sync.error ? [] : sync.data || [];
   const placementRows = placements.error ? [] : placements.data || [];

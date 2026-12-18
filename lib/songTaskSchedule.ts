@@ -64,12 +64,14 @@ export function isSongTaskDateAnchor(task: SchedulableSongTask) {
   );
 }
 
-/** Remove the retired mastering rows, and keep "Mix and master" only as "Mix" when a song has no other mix task. */
+/** Remove the retired mastering rows and "Record lyrics" where "Record vocals" covers it (the database completes both together), and keep "Mix and master" only as "Mix" when a song has no other mix task. */
 export function withoutRetiredSongTasks<T extends SchedulableSongTask>(tasks: T[]): T[] {
   const retiredMix = /^mix and master\b/i;
   const songsWithMix = new Set(tasks.filter(task => isCatalogSongTask(task) && /^mix\b/i.test(task.title) && !retiredMix.test(task.title)).map(task => task.song_id));
+  const songsWithVocals = new Set(tasks.filter(task => isCatalogSongTask(task) && /^record vocals\b/i.test(task.title)).map(task => task.song_id));
   return tasks.flatMap(task => {
     if (!isCatalogSongTask(task)) return [task];
+    if (/^record lyrics\b/i.test(task.title) && songsWithVocals.has(task.song_id)) return [];
     if (/^master song\b/i.test(task.title)) return [];
     if (!retiredMix.test(task.title)) return [task];
     return songsWithMix.has(task.song_id) ? [] : [{ ...task, title: task.title.replace(retiredMix, "Mix") }];
@@ -150,7 +152,7 @@ export function placeSongArtworkTasks<T extends SchedulableSongTask>(tasks: T[])
 const productionWorkflowKeys = new Set(["instrumental", "lyrics", "recorded", "mixed", "mix"]);
 const productionTitle = /^((finish|complete) instrumental|(write|finish|complete) lyrics|record (vocals|lyrics)|(finish|complete) vocals|((finish|complete) )?mix|make song layback)\b/i;
 
-function isProductionTask(task: SchedulableSongTask) {
+export function isProductionTask(task: SchedulableSongTask) {
   if (!isCatalogSongTask(task)) return false;
   return task.song_workflow_key ? productionWorkflowKeys.has(task.song_workflow_key) : productionTitle.test(task.title);
 }
