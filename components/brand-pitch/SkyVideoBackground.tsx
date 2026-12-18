@@ -15,30 +15,32 @@ const BUFFERING = 3;
  * Same embed + poster approach as SkyboxVideo: the YouTube thumbnail shows
  * until the video is actually playing, then the video fades in. A slow player
  * is waited for, and one the browser blocked or paused is started again.
- * Reduced-motion users get the still frame only.
+ * Reduced-motion users get the still frame only, as does everyone when `still`
+ * is set: the player is then never loaded, and the image is the sharpest one.
  *
  * Layout uses grid stacking and container units rather than absolute
  * positioning: `container-type: size` also keeps the oversized 16:9 iframe
  * from affecting the height of the box it sits in.
  */
-export default function SkyVideoBackground(props: { url: string; posterUrl?: string }) {
+export default function SkyVideoBackground(props: { url: string; posterUrl?: string; still?: boolean }) {
   // Keyed so a new song never inherits the previous video's state.
   return <SkyVideo key={props.url} {...props} />;
 }
 
-function SkyVideo({ url, posterUrl }: { url: string; posterUrl?: string }) {
+function SkyVideo({ url, posterUrl, still = false }: { url: string; posterUrl?: string; still?: boolean }) {
   const reduceMotion = useReducedMotion();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [noLargeThumb, setNoLargeThumb] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
 
   const { embedUrl, thumbUrl } = useMemo(() => {
     const id = parseYouTubeId(url);
     return {
-      embedUrl: toAutoplayingYouTubeEmbed(url),
-      thumbUrl: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null,
+      embedUrl: still ? null : toAutoplayingYouTubeEmbed(url),
+      thumbUrl: id ? `https://i.ytimg.com/vi/${id}/${still && !noLargeThumb ? "maxresdefault" : "hqdefault"}.jpg` : null,
     };
-  }, [url]);
+  }, [url, still, noLargeThumb]);
 
   useEffect(() => {
     if (reduceMotion || !embedUrl || failed) return;
@@ -106,6 +108,9 @@ function SkyVideo({ url, posterUrl }: { url: string; posterUrl?: string }) {
           <img
             src={poster}
             alt=""
+            // Videos without a large thumbnail get a 120px placeholder or an error.
+            onLoad={event => { if (still && event.currentTarget.naturalWidth <= 120) setNoLargeThumb(true); }}
+            onError={() => { if (still) setNoLargeThumb(true); }}
             className="object-cover"
             style={{ ...coverSize, opacity: ready && !reduceMotion && !failed ? 0 : 1, transition: "opacity 400ms ease" }}
             data-no-lazy=""
