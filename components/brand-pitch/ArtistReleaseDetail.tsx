@@ -256,7 +256,7 @@ export default function ArtistReleaseDetail({
   };
 
 
-  // Same lyrics source the HUD uses (lyrics/<slug>.md via /api/lyrics).
+  // Same lyrics source the HUD uses (/api/lyrics, see lib/songLyrics.ts).
   useEffect(() => {
     let cancelled = false;
     if (lyricsUrlOverride === null) {

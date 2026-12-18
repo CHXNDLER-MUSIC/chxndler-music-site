@@ -118,6 +118,23 @@ function localToday() {
   return date.toISOString().slice(0, 10);
 }
 
+type SongBar = { key: string; label: string; color: string; icon: ReactNode; count: number; active: boolean; onSelect: () => void };
+
+/** Same vertical bars as the Content tab's stage chart. Every bar is measured against the whole catalog. */
+function SongBarChart({ bars, total, loading, filtering }: { bars: SongBar[]; total: number; loading: boolean; filtering: boolean }) {
+  // Longer rows have narrower columns, so their icon stays above the label.
+  const crowded = bars.length > 5;
+  return <div className={`grid gap-1 ${crowded ? "sm:gap-3" : "sm:gap-6"}`} style={{ gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` }}>
+    {bars.map(({ key, label, color, icon, count, active, onSelect }) => <button key={key} type="button" aria-pressed={active} aria-label={`${label}: ${loading ? "loading" : count}`} title={`${label}: ${loading ? "…" : count}`} onClick={onSelect} className={`group flex min-w-0 flex-col items-center rounded-lg py-2 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${crowded ? "sm:px-1" : "px-1"} ${active ? "bg-white/[.06]" : filtering ? "opacity-50 hover:opacity-100" : ""}`}>
+      <span className="flex h-36 w-full flex-col items-center justify-end border-b border-white/15 sm:h-48">
+        <b className="mb-1.5 text-sm font-black tabular-nums text-white sm:text-xl">{loading ? "—" : count}</b>
+        <span className="w-full max-w-[4rem] rounded-t transition-[height] duration-500 group-hover:brightness-125 motion-reduce:transition-none" style={{ height: !loading && count ? `max(.35rem, ${(count / total) * 78}%)` : 0, backgroundColor: color }}/>
+      </span>
+      <span className={`mt-2 flex min-w-0 max-w-full flex-col items-center gap-1 text-center font-bold uppercase text-white/75 ${crowded ? "text-[.44rem] leading-tight sm:text-[.62rem] lg:text-xs" : "text-[.5rem] sm:text-xs lg:flex-row lg:gap-2 lg:text-sm lg:tracking-[.1em]"}`}>{icon}<span className="max-w-full break-words">{label}</span></span>
+    </button>)}
+  </div>;
+}
+
 export default function SongTracker() {
   const [songs, setSongs] = useState<SongRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<FilterKey>("all");
@@ -264,37 +281,23 @@ export default function SongTracker() {
 
     {scheduleOpen && <ReleaseSchedule songs={songs} today={today} loading={loading} onClose={() => setScheduleOpen(false)} onSaved={(songId, release_date) => setSongs(rows => rows.map(row => row.id === songId ? { ...row, release_date } : row))}/>}
 
-    {/* Same vertical bars as the Content tab's stage chart. */}
     <section aria-label="Filter songs by production step" className="mb-5 rounded-xl border border-white/[.08] bg-[#111116] p-3 sm:p-5">
-      <div className="grid grid-cols-5 gap-1 sm:gap-6">
-        {[{ key: "all", label: "All", color: "#E8E8EF", Icon: Music, count: songs.length },
-          ...productionMilestones.map(({ key, label, color = "#FD52AF", Icon }) => ({ key, label, color, Icon, count: songs.filter(song => productionStep(song) === key).length }))].map(({ key, label, color, Icon, count }) => {
-          const active = key === "all" ? !columnFilter : columnFilter?.key === "production" && columnFilter.value === key;
-          const dimmed = !active && columnFilter?.key === "production";
-          return <button key={key} type="button" aria-pressed={active} aria-label={`${label}: ${loading ? "loading" : count}`} title={`${label}: ${loading ? "…" : count}`} onClick={() => filterByProductionStage(active ? "all" : key)} className={`group flex min-w-0 flex-col items-center rounded-lg px-1 py-2 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${active ? "bg-white/[.06]" : dimmed ? "opacity-50 hover:opacity-100" : ""}`}>
-            <span className="flex h-36 w-full flex-col items-center justify-end border-b border-white/15 sm:h-48">
-              <b className="mb-1.5 text-sm font-black tabular-nums text-white sm:text-xl">{loading ? "—" : count}</b>
-              {/* "All" is the total, so it is always the tallest bar. */}
-              <span className="w-full max-w-[4rem] rounded-t transition-[height] duration-500 group-hover:brightness-125 motion-reduce:transition-none" style={{ height: !loading && count ? `max(.35rem, ${(count / songs.length) * 78}%)` : 0, backgroundColor: color }}/>
-            </span>
-            <span className="mt-2 flex min-w-0 max-w-full flex-col items-center gap-1 text-center text-[.5rem] font-bold uppercase text-white/75 sm:text-xs lg:flex-row lg:gap-2 lg:text-sm lg:tracking-[.1em]"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" style={{ color }}/>{label}</span>
-          </button>;
-        })}
-      </div>
+      <SongBarChart loading={loading} total={songs.length} filtering={columnFilter?.key === "production"} bars={[
+        { key: "all", label: "All", color: "#E8E8EF", icon: <Music aria-hidden="true" className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" style={{ color: "#E8E8EF" }}/>, count: songs.length, active: !columnFilter, onSelect: () => filterByProductionStage("all") },
+        ...productionMilestones.map(({ key, label, color = "#FD52AF", Icon }) => {
+          const active = columnFilter?.key === "production" && columnFilter.value === key;
+          return { key, label, color, icon: <Icon aria-hidden="true" className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" style={{ color }}/>, count: songs.filter(song => productionStep(song) === key).length, active, onSelect: () => filterByProductionStage(active ? "all" : key) };
+        }),
+      ]}/>
     </section>
 
     <section aria-label="Songs by post release activity" className="mb-5">
       <button type="button" aria-expanded={missingTilesOpen} onClick={() => setMissingTilesOpen(open => !open)} className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-[.12em] text-white/80 hover:text-white"><span aria-hidden="true" className="text-[#FD52AF]">{missingTilesOpen ? "▾" : "▸"}</span>Missing</button>
-      {missingTilesOpen && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-      {postReleaseKpis.map(item => {
-        const active = columnFilter?.key === "postRelease" && columnFilter.value === `missing:${item.key}`;
-        const total = songs.filter(song => song.postRelease?.[item.key] !== true).length;
-        return <button key={item.key} type="button" aria-pressed={active} onClick={() => filterByPostRelease(active ? "all" : `missing:${item.key}`)} className={`group relative min-w-0 overflow-hidden rounded-xl border px-3 py-3 text-left transition hover:-translate-y-px hover:bg-white/[.045] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${active ? "border-white/20 bg-white/[.055]" : "border-white/[.08] bg-[#101014]"}`}>
-          <span className="absolute inset-x-0 top-0 h-0.5 opacity-80" style={{ backgroundColor: item.color }}/>
-          <span className="flex flex-col items-start gap-1.5"><OpportunityIcon kind={item.kind} className="h-6 w-6" color={item.color}/><span className="truncate text-[.68rem] font-semibold" style={{ color: item.color }}>{item.label}</span></span>
-          <span className="mt-1 block text-xl font-black tabular-nums" style={{ color: item.color }}>{loading ? "—" : total}</span>
-        </button>;
-      })}
+      {missingTilesOpen && <div className="rounded-xl border border-white/[.08] bg-[#111116] p-3 sm:p-5">
+        <SongBarChart loading={loading} total={songs.length} filtering={columnFilter?.key === "postRelease"} bars={postReleaseKpis.map(item => {
+          const active = columnFilter?.key === "postRelease" && columnFilter.value === `missing:${item.key}`;
+          return { key: item.key, label: item.label, color: item.color, icon: <OpportunityIcon kind={item.kind} className="h-4 w-4 sm:h-5 sm:w-5" color={item.color}/>, count: songs.filter(song => song.postRelease?.[item.key] !== true).length, active, onSelect: () => filterByPostRelease(active ? "all" : `missing:${item.key}`) };
+        })}/>
       </div>}
     </section>
 

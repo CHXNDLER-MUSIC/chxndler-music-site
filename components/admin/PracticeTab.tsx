@@ -7,10 +7,10 @@ import { laybackUrl } from "@/lib/layback";
 import { releaseAudioSrc } from "@/components/brand-pitch/artistRelease";
 import { songCoverPath } from "@/lib/songCover";
 import RehearsalAudioPlayer from "@/components/admin/RehearsalAudioPlayer";
-import GuitarTuner from "@/components/admin/GuitarTuner";
 
 type SongInfo = { title: string; key: string; capo: string; shape: string; slug?: string; cover?: string; readyForCollab?: boolean };
-type PracticeEntry = SongInfo & { id: string; lyrics: string };
+// savedLyrics is the song's lyrics as last loaded, so edits and notes made here can be told apart from them.
+type PracticeEntry = SongInfo & { id: string; lyrics: string; savedLyrics?: string };
 function PracticeLyricsEditor({ value, onChange, title }: { value: string; onChange: (value: string) => void; title: string }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -145,26 +145,25 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
   }, [campaignSong, entries, catalogSongs]);
   useEffect(() => {
     for (const entry of entries) {
-      if (entry.lyrics.trim()) continue;
       const song = catalogSongs.find(item => titleKey(item.title) === titleKey(entry.title)) || catalog.find(item => slugify(item.title) === slugify(entry.title) || (slugify(entry.title) === "mr-brightside" && item.slug === "mr-brightside-killers-cover"));
-      const songSlug = entry.slug || song?.slug;
+      const songSlug = song?.slug || entry.slug;
       if (!songSlug) continue;
-      const requestKey = `${date}:${entry.id}`;
+      const requestKey = `${date}:${entry.id}:${songSlug}`;
       if (lyricsRequests.current.has(requestKey)) continue;
       lyricsRequests.current.add(requestKey);
       fetch(`/api/lyrics/${encodeURIComponent(songSlug)}`, { cache: "no-store" })
         .then(response => response.ok ? response.json() : null)
         .then(data => {
           const content = typeof data?.content === "string" ? data.content.trim() : "";
-          if (!content || activeDate.current !== date) return;
+          if (activeDate.current !== date) { lyricsRequests.current.delete(requestKey); return; }
+          if (!content) return;
           setEntries(current => {
-            const next = current.map(item => item.id === entry.id && !item.lyrics.trim() ? { ...item, lyrics: content } : item);
+            const next = current.map(item => item.id === entry.id && (!item.lyrics.trim() || item.lyrics === item.savedLyrics || item.lyrics === content) ? { ...item, lyrics: content, savedLyrics: content } : item);
             try { const all = JSON.parse(localStorage.getItem(PRACTICE_STORAGE_KEY) || "{}"); all[date] = next; localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(all)); } catch {}
             return next;
           });
         })
-        .catch(() => {})
-        .finally(() => lyricsRequests.current.delete(requestKey));
+        .catch(() => { lyricsRequests.current.delete(requestKey); });
     }
   }, [entries, date, catalogSongs]);
   const choices = catalogSongs;
@@ -198,7 +197,6 @@ export default function PracticeTab({ campaignSong = "", date }: { campaignSong?
   }
   const trackFor = (title: string) => catalogSongs.find(song => titleKey(song.title) === titleKey(title)) || catalog.find(song => slugify(song.title) === slugify(title) || (slugify(title) === "mr-brightside" && song.slug === "mr-brightside-killers-cover"));
   return <section>
-    <GuitarTuner />
     <div className="mb-5 flex flex-wrap gap-2">
       <div className="relative min-w-0 flex-1">
         <button ref={songPickerButton} type="button" aria-haspopup="listbox" aria-expanded={songPickerOpen} onClick={() => setSongPickerOpen(open => !open)} className="flex h-14 w-full items-center justify-between gap-3 rounded-lg border border-[#ff66b4] bg-[#111116] px-4 text-left text-sm shadow-[0_0_.5rem_rgba(255,102,180,.65),0_0_1.1rem_rgba(255,102,180,.3),inset_0_0_.5rem_rgba(255,102,180,.15)] focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff66b4]"><span className="font-bold text-[#ff66b4]">{selected || "SONG"}</span><span className="text-[#ff66b4]">⌄</span></button>

@@ -156,7 +156,6 @@ function detectPitch(buffer: Float32Array, sampleRate: number, trackedFrequency:
 
 export default function GuitarTuner() {
   const [active, setActive] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [pitch, setPitch] = useState<number | null>(null);
   const [live, setLive] = useState(false);
   const [pickString, setPickString] = useState(false);
@@ -294,13 +293,9 @@ export default function GuitarTuner() {
   }
 
   useEffect(() => {
-    if (collapsed) {
-      stop();
-      return;
-    }
     void start();
     return stop;
-  }, [collapsed]);
+  }, []);
 
   const playedMidi = pitch ? 69 + 12 * Math.log2(pitch / 440) : null;
   // Closest string, allowing for a reading an octave off (a faint string can
@@ -375,23 +370,20 @@ export default function GuitarTuner() {
     return () => window.clearInterval(timer);
   }, [active, inTune, pitchKey]);
 
-  return <section aria-label="Guitar tuner" className="mb-5 rounded-xl border border-[#ff66b4]/20 bg-[#111116] p-4 sm:p-5">
+  return <section aria-label="Guitar tuner" className="bg-[#111116] p-4 sm:px-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3"><h2 className="text-[.65rem] font-bold uppercase tracking-[.18em] text-[#ff9dcd]">Tuner</h2>{!collapsed && !error && <span className={`rounded-full px-2.5 py-1 text-[.6rem] font-bold uppercase tracking-[.12em] ${active ? "bg-emerald-300/10 text-emerald-200" : "bg-white/[.06] text-white/45"}`}>{active ? "Mic on" : "Starting"}</span>}</div>
+      <div className="flex items-center gap-3"><h2 className="text-[.65rem] font-bold uppercase tracking-[.18em] text-[#ff9dcd]">Tuner</h2>{!error && <span className={`rounded-full px-2.5 py-1 text-[.6rem] font-bold uppercase tracking-[.12em] ${active ? "bg-emerald-300/10 text-emerald-200" : "bg-white/[.06] text-white/45"}`}>{active ? "Mic on" : "Starting"}</span>}</div>
       <div className="flex items-center gap-3">
-        {!collapsed && <button type="button" aria-pressed={pickString} onClick={() => setPickString(value => !value)} className={`rounded-full border px-2.5 py-1 text-[.6rem] font-bold uppercase tracking-[.12em] transition ${pickString ? "border-[#ff66b4]/60 bg-[#ff66b4]/15 text-[#ff9dcd]" : "border-white/15 bg-transparent text-white/55 hover:text-white"}`}>Pick string</button>}
+        {!error && <button type="button" aria-pressed={pickString} onClick={() => setPickString(value => !value)} className={`rounded-full border px-2.5 py-1 text-[.6rem] font-bold uppercase tracking-[.12em] transition ${pickString ? "border-[#ff66b4]/60 bg-[#ff66b4]/15 text-[#ff9dcd]" : "border-white/15 bg-transparent text-white/55 hover:text-white"}`}>Pick string</button>}
         {error && <button type="button" onClick={() => void start()} className="text-xs font-bold text-white underline underline-offset-4">Try again</button>}
-        <button type="button" aria-expanded={!collapsed} aria-label={collapsed ? "Expand tuner" : "Collapse tuner"} onClick={() => setCollapsed(value => !value)} className="grid h-9 w-9 place-items-center rounded-full border-0 bg-transparent text-white/70 transition hover:bg-white/10 hover:text-white">
-          <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-5 w-5 transition-transform ${collapsed ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-        </button>
       </div>
     </div>
     {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
-    {!collapsed && !error && pickString && <div role="group" aria-label="Target string" className="mt-4 flex flex-wrap gap-2">
+    {!error && pickString && <div role="group" aria-label="Target string" className="mt-4 flex flex-wrap gap-2">
       <button type="button" aria-pressed={lockedString === null} onClick={() => setLockedString(null)} className={`grid h-9 flex-1 place-items-center rounded-lg border px-3 text-[.65rem] font-bold uppercase tracking-[.12em] transition sm:flex-none ${lockedString === null ? "border-[#ff66b4] bg-[#ff66b4]/20 text-white" : "border-white/10 bg-white/[.04] text-white/60 hover:text-white"}`}>Auto</button>
       {STRINGS.map((string, index) => <button key={string.midi} type="button" aria-pressed={lockedString === index} onClick={() => setLockedString(current => current === index ? null : index)} className={`grid h-9 min-w-9 flex-1 place-items-center rounded-lg border text-sm font-black transition sm:flex-none sm:px-3 ${lockedString === index ? "border-[#ff66b4] bg-[#ff66b4]/20 text-white" : lockedString === null && targetString === index ? "border-[#ff66b4]/50 bg-[#ff66b4]/10 text-[#ff9dcd]" : "border-white/10 bg-white/[.04] text-white/60 hover:text-white"}`}>{string.label}<span className="sr-only"> string, {NOTE_NAMES[string.midi % 12]}{Math.floor(string.midi / 12) - 1}</span></button>)}
     </div>}
-    {!collapsed && !error && <div className="mt-5 grid items-center gap-5 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-7">
+    {!error && <div className="mt-5 grid items-center gap-5 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-7">
       <div className={`mx-auto grid h-24 w-24 place-items-center rounded-2xl border-2 bg-black/25 text-center shadow-inner transition-opacity ${live || !note ? "opacity-100" : "opacity-50"}`} style={{ borderColor: `${pitchColor}88`, color: pitchColor, boxShadow: `0 0 24px ${pitchColor}18, inset 0 0 18px ${pitchColor}10` }} aria-live="polite" aria-label={note ? `${note}${octave}` : "No pitch detected"}>
         {note ? <span className="flex items-baseline font-black tabular-nums"><span className="text-4xl leading-none">{note}</span><sub className="ml-1 text-sm">{octave}</sub></span> : <span className="text-3xl font-bold text-white/25">—</span>}
       </div>

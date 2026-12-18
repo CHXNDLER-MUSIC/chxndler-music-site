@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
 import { AudioLines, CheckCircle2, Circle, Cloud, FileText, Image, Mic2, Music2, Rocket, Send, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { inferSongTaskSubcategory, type TaskSubcategory } from "@/lib/taskSubcategories";
@@ -23,7 +23,7 @@ export const productionMilestones: Milestone[] = [
   { key: "instrumental", label: "Instrumental", Icon: AudioLines, color: "#38BDF8", patterns: [/^(?:finish|complete) instrumental(?:\s|$)/i, /instrumental/i], preferred: /^(?:finish|complete) instrumental/i, fallback: song => song.production_stages?.instrumental === true },
   { key: "lyrics", label: "Lyrics", Icon: FileText, color: "#C084FC", patterns: [/^(?:finish|complete|write) lyrics(?:\s|$)/i], preferred: /^(?:finish|complete) lyrics/i, fallback: song => song.production_stages?.lyrics === true || song.production_stages?.write === true },
   { key: "vocals", label: "Vocals", Icon: Mic2, color: "#FF4FA3", patterns: [/^(?:complete|finish|record) vocals(?:\s|$)/i, /^record lyrics(?:\s|$)/i], preferred: /^(?:complete|finish|record) vocals/i, fallback: song => song.production_stages?.recorded === true || song.production_stages?.record === true },
-  { key: "mix", label: "Mix", Icon: SlidersHorizontal, color: "#A3E635", patterns: [/^(?:complete|finish) mix(?:\s|$)/i, /^mix song(?:\s|$)/i, /^mix and master(?:\s|$)/i, /^mix(?:\s|$)/i], preferred: /^(?:complete|finish) mix|^mix song/i, fallback: song => song.production_stages?.mixed === true || song.production_stages?.mix === true },
+  { key: "mix", label: "Mix", Icon: SlidersHorizontal, color: "#FACC15", patterns: [/^(?:complete|finish) mix(?:\s|$)/i, /^mix song(?:\s|$)/i, /^mix and master(?:\s|$)/i, /^mix(?:\s|$)/i], preferred: /^(?:complete|finish) mix|^mix song/i, fallback: song => song.production_stages?.mixed === true || song.production_stages?.mix === true },
 ];
 export const releaseAssetMilestones: Milestone[] = [
   { key: "cover", label: "Cover Art", Icon: Image, color: "#F472B6", patterns: [/^(create|make) cover art(?:\s|$)/i], preferred: /^make cover art/i, fallback: song => song.production_stages?.cover_art === true, openTab: "Content" },
@@ -71,6 +71,12 @@ function cleanTitle(title: string, songTitle: string) {
   return title.replace(new RegExp(escaped, "ig"), "").replace(/\s{2,}/g, " ").replace(/\s+([()])/g, " $1").trim();
 }
 
+/** Glow a milestone box in the color of the first unfinished step. It stops once every step is done. */
+export function currentStepGlow(items: SongWorkspaceMilestone[], complete: boolean[]): CSSProperties | undefined {
+  const color = items[complete.indexOf(false)]?.color;
+  return color ? { borderColor: `${color}99`, boxShadow: `0 0 1.25rem ${color}55, inset 0 0 1.25rem ${color}1f` } : undefined;
+}
+
 function Tracker({ title, items, song, tasks, busyTask, onToggle, onMissingToggle, onOpen }: { title: string; items: Milestone[]; song: Song; tasks: Task[]; busyTask: string | null; onToggle: (task: Task) => void; onMissingToggle: (item: Milestone, complete: boolean) => void; onOpen: (tab: "Content" | "Music Video") => void }) {
   const states = items.map(item => {
     const task = findTask(tasks, item);
@@ -78,7 +84,7 @@ function Tracker({ title, items, song, tasks, busyTask, onToggle, onMissingToggl
     return { item, task, complete };
   });
   const completedCount = states.filter(state => state.complete).length;
-  return <section className="rounded-xl border border-white/[.09] bg-[#111116] px-3.5 py-3.5 sm:px-5" data-song-section={title === "Release Assets" ? "release-assets" : undefined} aria-label={title}>
+  return <section className="rounded-xl border border-white/[.09] bg-[#111116] px-3.5 py-3.5 transition-[border-color,box-shadow] duration-300 sm:px-5" style={currentStepGlow(items, states.map(state => state.complete))} data-song-section={title === "Release Assets" ? "release-assets" : undefined} aria-label={title}>
     <div className="mb-3 flex items-center gap-3"><h2 className="mr-auto text-xs font-bold uppercase tracking-[.13em] text-white/80">{title}</h2></div>
     <div className="grid h-1 gap-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} role="progressbar" aria-label={`${title} progress`} aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={completedCount}>{states.map(({ item, complete }) => { const color = item.color || "#FD52AF"; return <span key={item.key} className="rounded-full transition-colors duration-300" style={{ backgroundColor: complete ? color : "rgba(255,255,255,.08)", boxShadow: complete ? `0 0 7px ${color}55` : "none" }} />; })}</div>
     <div className="mt-3 grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>

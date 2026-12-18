@@ -4,18 +4,28 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { parseYouTubeId, toAutoplayingYouTubeEmbed } from "@/lib/youtube";
 
+// YouTube player states.
+const PLAYING = 1;
+const BUFFERING = 3;
+
 /**
  * A song's cockpit sky video as a dimmed, muted, looping backdrop that
  * fills its container as ambient scenery, without accepting user input.
  * Same embed + poster approach as SkyboxVideo: the YouTube thumbnail shows
- * until the iframe loads, then the video fades in. Reduced-motion users get
- * the still frame only.
+ * until the video is actually playing, then the video fades in. A slow player
+ * is waited for, and one the browser blocked or paused is started again.
+ * Reduced-motion users get the still frame only.
  *
  * Layout uses grid stacking and container units rather than absolute
  * positioning: `container-type: size` also keeps the oversized 16:9 iframe
  * from affecting the height of the box it sits in.
  */
-export default function SkyVideoBackground({ url, posterUrl }: { url: string; posterUrl?: string }) {
+export default function SkyVideoBackground(props: { url: string; posterUrl?: string }) {
+  // Keyed so a new song never inherits the previous video's state.
+  return <SkyVideo key={props.url} {...props} />;
+}
+
+function SkyVideo({ url, posterUrl }: { url: string; posterUrl?: string }) {
   const reduceMotion = useReducedMotion();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -31,17 +41,37 @@ export default function SkyVideoBackground({ url, posterUrl }: { url: string; po
 
   useEffect(() => {
     if (reduceMotion || !embedUrl || failed) return;
+    let connected = false;
+    let playerState: number | null = null;
+    const send = (message: object) => frameRef.current?.contentWindow?.postMessage(JSON.stringify(message), "https://www.youtube.com");
+    const keepPlaying = () => {
+      if (document.hidden) return;
+      if (!connected) { send({ event: "listening", id: "sky-background" }); return; }
+      if (playerState === PLAYING || playerState === BUFFERING) return;
+      send({ event: "command", func: "mute", args: [] });
+      send({ event: "command", func: "playVideo", args: [] });
+    };
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== frameRef.current?.contentWindow || !event.origin.includes("youtube.com")) return;
-      let message: { event?: string; info?: number };
+      if (event.source !== frameRef.current?.contentWindow || event.origin !== "https://www.youtube.com") return;
+      let message: { event?: string; info?: number | { playerState?: number } | null };
       try { message = typeof event.data === "string" ? JSON.parse(event.data) : event.data; } catch { return; }
-      if (message?.event === "onError") { setFailed(true); setReady(false); }
-      if (message?.event === "onReady" || message?.event === "onStateChange" && message.info === 1) setReady(true);
+      if (!message?.event) return;
+      connected = true;
+      if (message.event === "onError") { setFailed(true); setReady(false); return; }
+      const state = message.event === "onStateChange" ? message.info : typeof message.info === "object" ? message.info?.playerState : undefined;
+      if (typeof state !== "number") return;
+      playerState = state;
+      if (state === PLAYING) setReady(true);
     };
     window.addEventListener("message", onMessage);
-    const fallbackTimer = window.setTimeout(() => { if (!ready) setFailed(true); }, 10000);
-    return () => { window.removeEventListener("message", onMessage); window.clearTimeout(fallbackTimer); };
-  }, [embedUrl, failed, ready, reduceMotion]);
+    document.addEventListener("visibilitychange", keepPlaying);
+    const timer = window.setInterval(keepPlaying, 1000);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      document.removeEventListener("visibilitychange", keepPlaying);
+      window.clearInterval(timer);
+    };
+  }, [embedUrl, failed, reduceMotion]);
 
   const poster = posterUrl || thumbUrl;
   if (!embedUrl && !poster) return null;
