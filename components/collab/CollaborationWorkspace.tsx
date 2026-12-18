@@ -270,7 +270,7 @@ export default function CollaborationWorkspace({ requestId, admin, embedded = fa
   const categoriesFor = (note: Note) => note.categories !== undefined ? note.categories : [note.category || "General"];
   const comments = (data?.feedback || []) as Note[];
 
-  return <main style={{ backgroundColor: "#000", backgroundImage: "none", color: "#fff", isolation: "isolate" }} className={embedded ? "min-h-full w-full min-w-0 rounded-2xl border border-white/[.08] p-3 text-white sm:p-5" : "min-h-screen px-3 py-5 text-white sm:px-6 sm:py-8"}>
+  return <main style={{ backgroundColor: admin && !embedded ? "transparent" : "#000", backgroundImage: "none", color: "#fff", isolation: "isolate" }} className={embedded ? "min-h-full w-full min-w-0 rounded-2xl border border-white/[.08] p-3 text-white sm:p-5" : "min-h-screen px-3 py-5 text-white sm:px-6 sm:py-8"}>
     <div className={embedded ? "w-full min-w-0" : "mx-auto w-full max-w-[1440px]"}>
       <header className="flex flex-wrap items-center gap-3 border-b border-white/[.08] pb-4">
         {embedded && onClose && <button type="button" aria-label="Back to request" onClick={onClose} className="mr-1 rounded-full p-2 text-white/50 hover:bg-white/10 hover:text-white">←</button>}

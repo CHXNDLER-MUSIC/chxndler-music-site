@@ -314,9 +314,9 @@ export default function MusicVideoWorkspace({ id, embedded = false }: { id: stri
     reader.readAsDataURL(file);
   }
 
-  if (!project) return embedded ? <p className="p-4 text-sm text-white/55">{notice}</p> : <main className="min-h-screen bg-[#09090c] p-8 text-white">{notice}</main>;
+  if (!project) return embedded ? <p className="p-4 text-sm text-white/55">{notice}</p> : <main style={{ background: "transparent" }} className="min-h-screen p-8 text-white">{notice}</main>;
   const Root = embedded ? "section" : "main";
-  return <Root className={`${embedded ? "rounded-2xl border border-white/[.08] bg-[#0b0b0f] p-3 sm:p-5" : "min-h-screen bg-[#09090c] p-4 text-white sm:p-8"} text-white`}>
+  return <Root className={`${embedded ? "rounded-2xl border border-white/[.08] bg-[#0b0b0f] p-3 sm:p-5" : "min-h-screen !bg-none p-4 text-white sm:p-8"} text-white`}>
     {!embedded && <Link href={`/admin?view=songs&song=${encodeURIComponent(project.songs?.slug || "")}`} className="mb-4 inline-block text-xs text-white/45 hover:text-white">← Song workspace</Link>}
     <header className="flex flex-wrap items-center gap-3 border-b border-white/[.08] pb-4">
       <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><Clapperboard size={18} strokeWidth={1.8} className="text-white/45"/>{!embedded && <h1 className="truncate text-lg font-bold">{project.songs?.title || "Music Video"}</h1>}<span className="rounded-full bg-white/[.06] px-2.5 py-1 text-[.62rem] font-semibold text-white/65">{workspace.videoType || "Official Music Video"}</span><span className="rounded-full border border-[#FD52AF]/30 px-2.5 py-1 text-[.62rem] font-semibold text-[#FD52AF]">{overall}</span></div><p className="mt-1 truncate text-xs text-white/45">{scenes.length} scenes <span className="px-1">·</span> Tasks {doneTasks}/{visibleTasks.length} <span className="px-1">·</span> Shoot {production.shootDate || "Not scheduled"}</p></div>

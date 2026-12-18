@@ -130,7 +130,7 @@ function SongBarChart({ bars, total, loading, filtering }: { bars: SongBar[]; to
         <b className="mb-1.5 text-sm font-black tabular-nums text-white sm:text-xl">{loading ? "—" : count}</b>
         <span className="w-full max-w-[4rem] rounded-t transition-[height] duration-500 group-hover:brightness-125 motion-reduce:transition-none" style={{ height: !loading && count ? `max(.35rem, ${(count / total) * 78}%)` : 0, backgroundColor: color }}/>
       </span>
-      <span className={`mt-2 flex min-w-0 max-w-full flex-col items-center gap-1 text-center font-bold uppercase text-white/75 ${crowded ? "text-[.44rem] leading-tight sm:text-[.62rem] lg:text-xs" : "text-[.5rem] sm:text-xs lg:flex-row lg:gap-2 lg:text-sm lg:tracking-[.1em]"}`}>{icon}<span className="max-w-full break-words">{label}</span></span>
+      <span className={`mt-2 flex min-w-0 max-w-full flex-col items-center gap-1 text-center font-bold uppercase text-white/75 ${crowded ? "text-[.44rem] leading-tight tracking-tighter sm:text-[.62rem] sm:tracking-normal lg:text-xs" : "text-[.5rem] sm:text-xs lg:flex-row lg:gap-2 lg:text-sm lg:tracking-[.1em]"}`}>{icon}<span className="max-w-full break-words">{label}</span></span>
     </button>)}
   </div>;
 }
