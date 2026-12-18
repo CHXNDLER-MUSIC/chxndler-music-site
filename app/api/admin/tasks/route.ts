@@ -3,6 +3,7 @@ import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth"
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isHiddenAdminSong } from "@/lib/hiddenAdminSongs";
 import { isChxndlerCardTask, isCoverArtSection, isLinkedSongTask, isSkyScheduleTask, isSongTaskDateAnchor, songTaskDueDate, withCoverArtStatus, withoutRetiredSongTasks } from "@/lib/songTaskSchedule";
+import { songTaskTitle, syncCardTaskWithSteps, syncSquareCoverTasks } from "@/lib/chxndlerCardTask";
 import { inferSongTaskSubcategory, isTaskSubcategory } from "@/lib/taskSubcategories";
 
 export const runtime = "nodejs";
@@ -50,7 +51,7 @@ export async function GET() {
     const song = task.song_id ? songMap.get(task.song_id) || null : null;
     const taskContent = task.content_item_id ? contentMap.get(task.content_item_id) || null : null;
     const releaseSong = song || (taskContent?.song_id ? songMap.get(taskContent.song_id) || null : null);
-    return { ...task, task_subcategory: task.task_subcategory === undefined ? inferSongTaskSubcategory(task) : task.task_subcategory, task_category: songTaskCategoryOverride(task.title, task.song_id) || task.task_category, due_at: songTaskDueDate({ ...task, content: taskContent }, releaseSong?.release_date), song, content: taskContent };
+    return { ...task, title: songTaskTitle(task), task_subcategory: task.task_subcategory === undefined ? inferSongTaskSubcategory(task) : task.task_subcategory, task_category: songTaskCategoryOverride(task.title, task.song_id) || task.task_category, due_at: songTaskDueDate({ ...task, content: taskContent }, releaseSong?.release_date), song, content: taskContent };
   }) });
 }
 
@@ -93,7 +94,7 @@ export async function PATCH(request: Request) {
   if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return NextResponse.json({ error: "Invalid task." }, { status: 400 });
   if (body.task_subcategory !== undefined && body.task_subcategory !== null && !isTaskSubcategory(body.task_subcategory)) return NextResponse.json({ error: "Choose a valid task subcategory." }, { status: 400 });
   const db = getSupabaseAdmin();
-  const { data: currentTask, error: currentTaskError } = await db.from("admin_tasks").select("title,song_id,content_item_id,song_workflow_key,task_category").eq("id", body.id).maybeSingle();
+  const { data: currentTask, error: currentTaskError } = await db.from("admin_tasks").select("title,song_id,content_item_id,song_workflow_key,task_category,status,parent_task_id").eq("id", body.id).maybeSingle();
   if (currentTaskError || !currentTask) return NextResponse.json({ error: "Unable to find this task." }, { status: 404 });
   if (body.status !== undefined && isCoverArtSection(currentTask)) {
     return NextResponse.json({ error: "Cover Art completes on its own once its square, vertical, horizontal, Canvas and Sky tasks are done." }, { status: 400 });
@@ -119,13 +120,24 @@ export async function PATCH(request: Request) {
   }
   if (categoryOverride) update.task_category = categoryOverride;
   if (Object.keys(update).length === 1) return NextResponse.json({ error: "No valid changes provided." }, { status: 400 });
+  const linkedTasks: Array<{ id: string; status: string }> = [];
   const { data, error } = await db.from("admin_tasks").update(update).eq("id", body.id).select("id").maybeSingle();
   if (error || !data) return NextResponse.json({ error: "Unable to update this task." }, { status: 500 });
+  if (typeof update.status === "string") {
+    const cover = await syncSquareCoverTasks(db, { ...currentTask, id: body.id }, update.status);
+    if (cover.failed) console.error("[tasks] Cover art saved, but its linked task could not be synced:", body.id);
+    linkedTasks.push(...cover.changed);
+  }
+  if (typeof update.status === "string" && currentTask.song_workflow_key?.startsWith("card_step_")) {
+    const { changed, failed } = await syncCardTaskWithSteps(db, { parentTaskId: currentTask.parent_task_id, from: currentTask.status, to: update.status });
+    if (failed) console.error("[tasks] Card step saved, but its card task could not be synced:", body.id);
+    if (changed) linkedTasks.push(changed);
+  }
   if (currentTask.song_id && ("due_at" in update || "title" in update) &&
       [currentTask, nextTask].some(task => isSongTaskDateAnchor(task) || isSkyScheduleTask(task) || isChxndlerCardTask(task))) {
     const { data: songTasks } = await db.from("admin_tasks").select("id,title,song_id,content_item_id,song_workflow_key,due_at").eq("song_id", currentTask.song_id);
     const linkedDueDates = Object.fromEntries((songTasks || []).filter(task => isLinkedSongTask(task) || isChxndlerCardTask(task)).map(task => [task.id, task.due_at]));
-    return NextResponse.json({ ok: true, linkedDueDates });
+    return NextResponse.json({ ok: true, linkedDueDates, linkedTasks });
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, linkedTasks });
 }

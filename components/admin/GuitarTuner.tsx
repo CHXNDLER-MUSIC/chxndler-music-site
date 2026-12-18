@@ -14,70 +14,144 @@ const STRINGS = [
   { label: "e", midi: 64 },
 ];
 
-// Once a note is locked we keep following it as the string rings out, so the
-// level gate and clarity threshold relax while tracking.
-const ACQUIRE_RMS = 0.004;
-const SUSTAIN_RMS = 0.001;
-const ACQUIRE_CLARITY = 0.28;
-const SUSTAIN_CLARITY = 0.45;
+// Detection settings. A note is acquired from a clear, loud enough signal;
+// while it rings out we only search near that note, which keeps it locked
+// even when the string is barely above the room noise.
+const MIN_ACQUIRE_RMS = 0.0015;
+const ACQUIRE_ABOVE_NOISE = 1.6;
+const SUSTAIN_RMS = 0.0004;
+const ACQUIRE_CLARITY = 0.3;
+const SUSTAIN_CLARITY = 0.65;
+// Search window around the tracked note while sustaining (about ±70 cents).
+const SUSTAIN_WINDOW = 1.042;
 // How long without a usable reading before the display is marked as stale.
-const STALE_AFTER_MS = 400;
+const STALE_AFTER_MS = 1000;
+// Lowest pitch considered: below drop D (73 Hz) but above 50/60 Hz mains hum.
+const MIN_FREQUENCY = 70;
 
-function detectPitch(buffer: Float32Array, sampleRate: number, tracking: boolean) {
-  if (buffer.length < 1024) return null;
+type PitchReading = { frequency: number; clarity: number };
+
+/** With room noise, YIN's dip at twice the true period is often deeper than
+ * the one at the period itself, which reads an octave low. A dip at half the
+ * period is never deep unless the note really is there, so prefer the
+ * shorter period when its dip is reasonably close. */
+function nearlyAsDeep(candidate: number, deepest: number) {
+  return candidate <= Math.max(deepest + 0.1, Math.min(deepest * 3, 0.4));
+}
+
+function refinedFrequency(normalized: Float64Array, lag: number, sampleRate: number) {
+  const left = normalized[lag - 1] ?? normalized[lag];
+  const center = normalized[lag];
+  const right = normalized[lag + 1] ?? center;
+  const denominator = left - 2 * center + right;
+  const offset = Math.abs(denominator) > 1e-9 ? 0.5 * (left - right) / denominator : 0;
+  const period = lag + Math.max(-1, Math.min(1, offset));
+  return period > 0 ? sampleRate / period : null;
+}
+
+function signalLevel(buffer: Float32Array) {
   let mean = 0;
   for (const sample of buffer) mean += sample;
   mean /= buffer.length;
+  let power = 0;
+  for (const sample of buffer) power += (sample - mean) ** 2;
+  return Math.sqrt(power / buffer.length);
+}
 
-  let rms = 0;
-  for (const sample of buffer) rms += (sample - mean) ** 2;
-  // Ignore room noise while still accepting a quiet, close-miked guitar.
-  if (Math.sqrt(rms / buffer.length) < (tracking ? SUSTAIN_RMS : ACQUIRE_RMS)) return null;
+/** YIN pitch detection. Pass the frequency being tracked to follow a ringing
+ * note; a clear new note still takes over. */
+function detectPitch(buffer: Float32Array, sampleRate: number, trackedFrequency: number | null, acquireRms: number): PitchReading | null {
+  if (buffer.length < 1024) return null;
+  const level = signalLevel(buffer);
+  if (level < (trackedFrequency === null ? acquireRms : SUSTAIN_RMS)) return null;
 
   // YIN's cumulative mean normalized difference resists octave errors better
   // than choosing the largest raw autocorrelation peak.
   const minLag = Math.max(2, Math.floor(sampleRate / 1200));
-  const maxLag = Math.min(Math.floor(sampleRate / 55), Math.floor(buffer.length / 2));
-  const normalized = new Float64Array(maxLag + 1);
-  const compareLength = buffer.length - maxLag;
+  const maxLag = Math.min(Math.floor(sampleRate / MIN_FREQUENCY), Math.floor(buffer.length / 2));
+  const normalized = new Float64Array(maxLag + 2);
+  const compareLength = buffer.length - maxLag - 1;
   let runningDifference = 0;
-  for (let lag = 1; lag <= maxLag; lag++) {
+  normalized[0] = 1;
+  for (let lag = 1; lag <= maxLag + 1; lag++) {
     let sum = 0;
     for (let i = 0; i < compareLength; i++) {
-      const delta = (buffer[i] - mean) - (buffer[i + lag] - mean);
+      const delta = buffer[i] - buffer[i + lag];
       sum += delta * delta;
     }
     runningDifference += sum;
     normalized[lag] = runningDifference > 0 ? (sum * lag) / runningDifference : 1;
   }
 
+  // A clear note anywhere in range: the first dip under the threshold.
+  let clearLag = -1;
+  if (level >= acquireRms) {
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      if (normalized[lag] < 0.15) {
+        while (lag < maxLag && normalized[lag + 1] < normalized[lag]) lag++;
+        clearLag = lag;
+        break;
+      }
+    }
+  }
+
+  if (trackedFrequency === null) {
+    if (clearLag > 0) {
+      const frequency = refinedFrequency(normalized, clearLag, sampleRate);
+      if (frequency) return { frequency, clarity: normalized[clearLag] };
+    }
+  } else {
+    // Following a ringing note. As a string fades, YIN can slip to a whole
+    // multiple of its period (an octave or more lower), so a clear reading
+    // there is ignored. Any other clear reading wins: a new note, or an octave
+    // above that corrects a lock made from the pluck's first, noisy frame.
+    const expectedLag = sampleRate / trackedFrequency;
+    if (clearLag > 0) {
+      const ratio = clearLag / expectedLag;
+      const sameNoteOrLower = [1, 2, 3, 4].some(multiple => Math.abs(ratio / multiple - 1) < 0.03);
+      if (!sameNoteOrLower) {
+        const frequency = refinedFrequency(normalized, clearLag, sampleRate);
+        if (frequency) return { frequency, clarity: normalized[clearLag] };
+      }
+    }
+    const deepestNear = (centerLag: number) => {
+      const low = Math.max(minLag, Math.floor(centerLag / SUSTAIN_WINDOW));
+      const high = Math.min(maxLag, Math.ceil(centerLag * SUSTAIN_WINDOW));
+      let found = -1;
+      for (let lag = low; lag <= high; lag++) {
+        if (found < 0 || normalized[lag] < normalized[found]) found = lag;
+      }
+      return found;
+    };
+    let bestLag = deepestNear(expectedLag);
+    // If the dip an octave up is nearly as deep, the lock was an octave low.
+    const octaveUpLag = deepestNear(expectedLag / 2);
+    if (bestLag > 0 && octaveUpLag > 0 && nearlyAsDeep(normalized[octaveUpLag], normalized[bestLag])) bestLag = octaveUpLag;
+    if (bestLag > 0 && normalized[bestLag] <= SUSTAIN_CLARITY) {
+      const frequency = refinedFrequency(normalized, bestLag, sampleRate);
+      if (frequency) return { frequency, clarity: normalized[bestLag] };
+    }
+    return null;
+  }
+
+  // Some plucked strings have a softer fundamental. Use the deepest dip, but
+  // prefer an earlier dip nearly as deep: the deepest is often at twice the
+  // period, which would read an octave low.
+  if (level < acquireRms) return null;
+  let deepest = 1;
+  for (let lag = minLag; lag <= maxLag; lag++) deepest = Math.min(deepest, normalized[lag]);
+  if (deepest > ACQUIRE_CLARITY) return null;
   let bestLag = -1;
-  let clarity = 0;
   for (let lag = minLag; lag <= maxLag; lag++) {
-    if (normalized[lag] < 0.15) {
+    if (nearlyAsDeep(normalized[lag], deepest) && normalized[lag] <= Math.max(ACQUIRE_CLARITY, deepest * 3)) {
       while (lag < maxLag && normalized[lag + 1] < normalized[lag]) lag++;
       bestLag = lag;
-      clarity = normalized[lag];
       break;
     }
   }
-  // Some plucked strings have a softer fundamental; accept a strong minimum.
-  if (bestLag < 0) {
-    let minimum = 1;
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      if (normalized[lag] < minimum) { minimum = normalized[lag]; bestLag = lag; }
-    }
-    if (minimum > (tracking ? SUSTAIN_CLARITY : ACQUIRE_CLARITY)) return null;
-    clarity = minimum;
-  }
-
-  const left = normalized[bestLag - 1] ?? normalized[bestLag];
-  const center = normalized[bestLag];
-  const right = normalized[bestLag + 1] ?? center;
-  const denominator = left - 2 * center + right;
-  const offset = Math.abs(denominator) > 1e-9 ? 0.5 * (left - right) / denominator : 0;
-  const period = bestLag + Math.max(-1, Math.min(1, offset));
-  return period > 0 ? { frequency: sampleRate / period, clarity } : null;
+  if (bestLag < 0) return null;
+  const frequency = refinedFrequency(normalized, bestLag, sampleRate);
+  return frequency ? { frequency, clarity: normalized[bestLag] } : null;
 }
 
 export default function GuitarTuner() {
@@ -131,7 +205,19 @@ export default function GuitarTuner() {
       const analyser = context.createAnalyser();
       analyser.fftSize = 4096;
       analyser.smoothingTimeConstant = 0;
-      source.connect(analyser);
+      // Keep only the guitar's range: cut mains hum and rumble below the low E,
+      // and hiss above the strings' fundamentals and first harmonics.
+      const highPass = context.createBiquadFilter();
+      highPass.type = "highpass";
+      highPass.frequency.value = 65;
+      highPass.Q.value = 0.707;
+      const lowPass = context.createBiquadFilter();
+      lowPass.type = "lowpass";
+      lowPass.frequency.value = 1400;
+      lowPass.Q.value = 0.707;
+      source.connect(highPass);
+      highPass.connect(lowPass);
+      lowPass.connect(analyser);
       streamRef.current = stream;
       contextRef.current = context;
       acquiredStream = null;
@@ -139,20 +225,21 @@ export default function GuitarTuner() {
       setActive(true);
       const samples = new Float32Array(analyser.fftSize);
       let frame = 0;
+      // Room noise level, following quiet moments quickly and rising slowly.
+      let noiseFloor: number | null = null;
       const update = () => {
         if (frame++ % 3 === 0) {
           analyser.getFloatTimeDomainData(samples);
           const now = performance.now();
+          const level = signalLevel(samples);
+          noiseFloor = noiseFloor === null ? level : level < noiseFloor ? noiseFloor + (level - noiseFloor) * 0.3 : noiseFloor * 1.004;
+          const acquireRms = Math.max(MIN_ACQUIRE_RMS, noiseFloor * ACQUIRE_ABOVE_NOISE);
           const previous = smoothedMidiRef.current;
           const tracking = previous !== null && lastPitchAtRef.current !== null && now - lastPitchAtRef.current < STALE_AFTER_MS;
-          const detection = detectPitch(samples, context.sampleRate, tracking);
+          const trackedFrequency = tracking && previous !== null ? 440 * 2 ** ((previous - 69) / 12) : null;
+          const detection = detectPitch(samples, context.sampleRate, trackedFrequency, acquireRms);
           const detectedMidi = detection ? 69 + 12 * Math.log2(detection.frequency / 440) : null;
-          // Relaxed (low-clarity) readings are only trusted when they stay on the
-          // note already being tracked; anything else is treated as noise.
-          const accepted = detection !== null && detectedMidi !== null && (
-            detection.clarity <= ACQUIRE_CLARITY || (tracking && previous !== null && Math.abs(detectedMidi - previous) < 1)
-          );
-          if (accepted && detectedMidi !== null) {
+          if (detectedMidi !== null) {
             lastPitchAtRef.current = now;
             recentMidiRef.current = [...recentMidiRef.current.slice(-4), detectedMidi];
             const orderedMidi = [...recentMidiRef.current].sort((a, b) => a - b);
@@ -216,8 +303,12 @@ export default function GuitarTuner() {
   }, [collapsed]);
 
   const playedMidi = pitch ? 69 + 12 * Math.log2(pitch / 440) : null;
+  // Closest string, allowing for a reading an octave off (a faint string can
+  // read an octave low). An exact-octave match wins over an octave-shifted one.
+  const stringDistance = (stringMidi: number) => playedMidi === null ? Infinity
+    : Math.min(Math.abs(stringMidi - playedMidi), Math.abs(stringMidi - playedMidi - 12) + 0.5, Math.abs(stringMidi - playedMidi + 12) + 0.5);
   const autoString = playedMidi === null ? null : STRINGS.reduce((best, string, index) =>
-    Math.abs(string.midi - playedMidi) < Math.abs(STRINGS[best].midi - playedMidi) ? index : best, 0);
+    stringDistance(string.midi) < stringDistance(STRINGS[best].midi) ? index : best, 0);
   const targetString = pickString ? lockedString ?? autoString : null;
   const target = targetString === null ? null : STRINGS[targetString];
   // In string mode the needle measures against the chosen string; otherwise

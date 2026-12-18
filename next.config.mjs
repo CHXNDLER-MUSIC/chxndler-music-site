@@ -108,9 +108,11 @@ const nextConfig = {
       },
       // New local asset directories
       {
+        // Keep this short: the rule also applies to 404s, so a long lifetime makes
+        // browsers remember a missing cover after its artwork has been added.
         source: '/covers/:path*',
         headers: [
-          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+          { key: 'Cache-Control', value: 'public, max-age=300, must-revalidate' },
         ],
       },
       {

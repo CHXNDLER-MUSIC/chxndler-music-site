@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { practiceInfoFor } from "@/components/admin/PracticeTab";
+import ChxndlerCardSection from "@/components/admin/ChxndlerCardSection";
+import type { CardCopyTask, ChxndlerCard } from "@/lib/chxndlerCard";
+import CoverSongLicense from "@/components/admin/CoverSongLicense";
 
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -98,7 +101,7 @@ function RehearsalAudioPlayer({ fullSrc, laybackSrc }: { fullSrc: string; laybac
   </div>;
 }
 
-export default function SongPractice({songId,title,slug,bpm,musicalKey,capoFret,chordShape,initialLyrics,initialNotes,initialOneLiner="",initialIntro="",onSaveSetup,onSaveLyrics,onSaveNotes}:{songId:string;title:string;slug:string;bpm:number|null;musicalKey:string;capoFret:number|null;chordShape:string;initialLyrics:string;initialNotes:string;initialOneLiner?:string;initialIntro?:string;onSaveSetup:(values:{bpm:number|null;musical_key:string;capo_fret:number|null;chord_shape:string})=>Promise<boolean>;onSaveLyrics:(lyrics:string)=>Promise<boolean>;onSaveNotes:(notes:string)=>Promise<boolean>}) {
+export default function SongPractice({card,copyTask,element,onCardSaved,songId,title,slug,bpm,musicalKey,capoFret,chordShape,initialLyrics,initialNotes,initialOneLiner="",initialIntro="",onSaveSetup,onSaveLyrics,onSaveNotes}:{card:ChxndlerCard|null;copyTask:CardCopyTask|null;element:string;onCardSaved:(card:ChxndlerCard,copyTask:CardCopyTask|null)=>void;songId:string;title:string;slug:string;bpm:number|null;musicalKey:string;capoFret:number|null;chordShape:string;initialLyrics:string;initialNotes:string;initialOneLiner?:string;initialIntro?:string;onSaveSetup:(values:{bpm:number|null;musical_key:string;capo_fret:number|null;chord_shape:string})=>Promise<boolean>;onSaveLyrics:(lyrics:string)=>Promise<boolean>;onSaveNotes:(notes:string)=>Promise<boolean>}) {
   const catalogTrack = practiceInfoFor(title);
   const [oneLiner, setOneLiner] = useState(() => splitPerformanceNotes(initialNotes).oneLiner || initialOneLiner);
   const [intro, setIntro] = useState(() => splitPerformanceNotes(initialNotes).intro || initialIntro);
@@ -212,5 +215,9 @@ export default function SongPractice({songId,title,slug,bpm,musicalKey,capoFret,
         <div className="sm:col-span-2 flex items-center gap-3"><button type="button" disabled={savingNotes} onClick={() => void savePerformanceNotes()} className="rounded-lg bg-[#EF43A3] px-3 py-2 text-xs font-bold text-[#170d14] disabled:opacity-50">{savingNotes ? "Saving…" : "Save notes"}</button>{saved === "notes" && <p role="status" className="text-xs text-emerald-300">Performance notes saved.</p>}</div>
       </div>}
     </section>
+
+    <ChxndlerCardSection songId={songId} title={title} element={element} card={card} copyTask={copyTask} onSaved={onCardSaved} />
+
+    <CoverSongLicense songId={songId} />
   </section>;
 }

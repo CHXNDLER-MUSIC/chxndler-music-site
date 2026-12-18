@@ -20,8 +20,8 @@ const workflowSubcategories: Record<string, TaskSubcategory> = {
   cover_art: "cover_art", card: "card", sky: "sky", canvas: "canvas", music_video: "music_video", distribution: "distribution",
 };
 const titleSubcategories: Array<[RegExp, TaskSubcategory]> = [
-  [/^(create spotify canvas|animate vertical cover art)( |$)/i, "canvas"],
-  [/^(create sky|animate horizontal cover art for sky)( |$)/i, "sky"],
+  [/^(create spotify canvas|((create|animate) )?vertical cover art)( |$)/i, "canvas"],
+  [/^(create sky|(create )?horizontal cover art|animate horizontal cover art for sky)( |$)/i, "sky"],
   [/^(make|create|animate) ((square|vertical|horizontal) )?cover art( |$)/i, "cover_art"],
   [/^create chxndler card( |$)/i, "card"],
   [/^((create|edit( full)?) music video|edit video after recording)( |$)/i, "music_video"],

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Image, Palette, PencilLine, Printer, type LucideIcon } from "lucide-react";
+import { AudioLines, Image, Palette, PencilLine, Printer, Send, Tag, type LucideIcon } from "lucide-react";
 import { ProductionStageIcon } from "@/components/admin/SongProductionProgress";
 import { OpportunityIcon, postReleaseKpis } from "@/components/admin/SongTracker";
 import type { ProductionStage } from "@/lib/songWorkflow";
+import type { TaskSubcategory } from "@/lib/taskSubcategories";
 
 type IconTask = { title: string; song_id?: string | null; content_item_id?: string | null; song_workflow_key?: string | null };
 type TaskType = "instrumental" | "writing" | "recording" | "mixing" | (typeof postReleaseKpis)[number]["kind"];
@@ -46,4 +47,19 @@ export function taskTypeIcon(task: IconTask, className = "h-5 w-5"): ReactNode |
   if (stage) return <ProductionStageIcon stage={stage} className={className}/>;
   const item = postReleaseKpis.find(kpi => kpi.kind === type);
   return item && <OpportunityIcon kind={item.kind} color={item.color} className={className}/>;
+}
+
+const subcategoryIcons: Partial<Record<TaskSubcategory, { Icon: LucideIcon; color: string }>> = {
+  production: { Icon: AudioLines, color: "#8ED5FF" },
+  cover_art: { Icon: Image, color: "#F472B6" },
+  distribution: { Icon: Send, color: "#34D399" },
+};
+const subcategoryKpis: Partial<Record<TaskSubcategory, TaskType>> = { card: "card", sky: "sky", canvas: "spotify", music_video: "video" };
+
+/** Icon for a task subcategory, matching the Songs page where it has one. */
+export function taskSubcategoryIcon(value: string, className = "h-4 w-4"): ReactNode {
+  const item = postReleaseKpis.find(kpi => kpi.kind === subcategoryKpis[value as TaskSubcategory]);
+  if (item) return <OpportunityIcon kind={item.kind} color={item.color} className={className}/>;
+  const { Icon, color } = subcategoryIcons[value as TaskSubcategory] || { Icon: Tag, color: "#A1A1AA" };
+  return <Icon aria-hidden="true" className={`${className} shrink-0`} strokeWidth={2} style={{ color }}/>;
 }

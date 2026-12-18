@@ -10,6 +10,24 @@ async function gate() {
   return null;
 }
 
+/** Each song's standard content plan for the Tasks tab. Music video pieces are in its Music Video section; older library posts have no template. */
+export async function GET() {
+  const denied = await gate();
+  if (denied) return denied;
+  const db = getSupabaseAdmin();
+  const items: unknown[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await db.from("content_items").select("id,title,category,song_id,planned_date,recorded,edited,published,content_order")
+      .not("song_id", "is", null).not("content_template_key", "is", null).not("category", "ilike", "music video")
+      .order("content_order", { ascending: true }).order("id", { ascending: true }).range(offset, offset + pageSize - 1);
+    if (error) return NextResponse.json({ error: "Unable to load song content." }, { status: 500 });
+    items.push(...(data || []));
+    if ((data || []).length < pageSize) break;
+  }
+  return NextResponse.json({ items });
+}
+
 export async function PATCH(request: Request) {
   const denied = await gate();
   if (denied) return denied;
@@ -26,6 +44,10 @@ export async function PATCH(request: Request) {
         if (current && !current[dateField]) update[dateField] = new Date().toISOString();
       }
     }
+  }
+  if ("planned_date" in body) {
+    if (body.planned_date !== null && (typeof body.planned_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.planned_date))) return NextResponse.json({ error: "Invalid planned date." }, { status: 400 });
+    update.planned_date = body.planned_date;
   }
   if ("content_order" in body) {
     if (!Number.isInteger(body.content_order) || body.content_order < 0 || body.content_order > 100000) return NextResponse.json({ error: "Invalid content order." }, { status: 400 });

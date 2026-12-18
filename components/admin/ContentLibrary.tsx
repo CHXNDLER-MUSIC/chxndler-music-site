@@ -121,7 +121,7 @@ export default function ContentLibrary({ songId: scopedSongId }: { songId?: stri
   };
 
   return <section className="space-y-4">
-    <header className="flex flex-wrap items-center gap-3"><div className="mr-auto"><h1 className="text-2xl font-black">Content</h1>{scopedSongId && <p className="mt-1 text-xs text-white/45">Content linked to this song</p>}</div><button type="button" aria-label="Add content" title="Add content" onClick={() => setPanelItem(null)} className="grid h-12 w-12 place-items-center rounded-full bg-[#FD52AF] text-3xl font-bold leading-none text-black transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FD52AF]">+</button></header>
+    <header><div className="flex items-center gap-1"><h1 className="text-2xl font-black tracking-tight sm:text-3xl">CONTENT</h1><button type="button" aria-label="Add content" title="Add content" onClick={() => setPanelItem(null)} className="grid h-11 w-11 place-items-center rounded-xl text-3xl font-extrabold leading-none text-[#FD52AF] transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">+</button></div>{scopedSongId && <p className="mt-1 text-xs text-white/45">Content linked to this song</p>}</header>
     {!scopedSongId && <div className="grid grid-cols-4 gap-2 sm:gap-3">{[
       { label: "Planned", value: metrics.total, color: "#FFFFFF", key: "planned" as const, filter: "planned" as const, Icon: CalendarDays },
       { label: "Recorded", value: metrics.recorded, color: "#38BDF8", key: "recorded" as const, filter: "recorded" as const, Icon: Video },

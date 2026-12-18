@@ -20,6 +20,12 @@ const COVER_OVERRIDES: Record<string, string> = {
   "were-just-friends-acoustic": "/covers/WE'RE JUST FRIENDS (Acoustic).webp",
   "make-believe": "/covers/MAKE BELIEVE.webp",
   "play-house": "/covers/PLAY HOUSE.png",
+  // Production used to cache /covers responses for a year, including 404s. The version
+  // query makes browsers that saw these covers missing request them again.
+  "almost-human": "/covers/ALMOST HUMAN.webp?v=2",
+  "love-me-remix": "/covers/LOVE ME (REMIX).webp?v=2",
+  "play-house-acoustic": "/covers/PLAY HOUSE (ACOUSTIC).webp?v=2",
+  "studio-acoustic": "/covers/STUDIO (ACOUSTIC).webp?v=2",
   "almost-human-acoustic": "/covers/ALMOST HUMAN (ACOUSTIC).webp",
   "a-little-soul": "/covers/A LITTLE SOUL.png",
   "in-your-dreams": "/covers/in your dreams.webp",

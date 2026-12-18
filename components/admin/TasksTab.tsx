@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useMemo, useState, type ChangeEventHandler, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ChangeEventHandler, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { taskSubcategories, type TaskSubcategory } from "@/lib/taskSubcategories";
-import { compareSongWorkflowTasks, coverArtProgress, isChxndlerCardTask, isCoverArtSection, isCoverArtStep, isLinkedSongTask, placeSongArtworkTasks, songTaskParentId, splitSongTaskRows, splitSongTaskSections } from "@/lib/songTaskSchedule";
-import { Check, ClipboardList, Music2, PencilLine } from "lucide-react";
-import { taskTypeIcon } from "@/components/admin/TaskTypeIcon";
+import { compareSongWorkflowTasks, artworkSource, coverArtProgress, isChxndlerCardTask, isCoverArtSection, isCoverArtStep, isLinkedSongTask, placeSongArtworkTasks, songTaskParentId, splitSongTaskRows, splitSongTaskSections } from "@/lib/songTaskSchedule";
+import { Check, ChevronDown, ClipboardList, ListFilter, Music2, PencilLine } from "lucide-react";
+import TaskContentSection, { type SongContentChange, type SongContentItem } from "@/components/admin/TaskContentSection";
+import { taskSubcategoryIcon, taskTypeIcon } from "@/components/admin/TaskTypeIcon";
 
 type Scope = "chxndler_studio" | "chxndler" | "unreleased_song";
 type Song = { id: string; title: string; slug: string; is_released?: boolean; release_date?: string | null };
@@ -50,14 +51,15 @@ function TaskCheckbox(props: { checked: boolean; onChange: ChangeEventHandler<HT
 }
 
 // Filler text the database adds to generated song tasks; not worth showing.
-const generatedDescriptions = new Set(["Part of this song’s master schedule.", "Generated from this song’s workflow status."]);
+const generatedDescriptions = new Set(["Part of this song’s master schedule.", "Generated from this song’s workflow status.", "Prepare the square release artwork.", "Prepare the vertical artwork for Canvas and short-form use.", "Prepare the horizontal artwork for the song visual."]);
 
-function SubcategorySelect({ label, value, emptyLabel, onChange, className }: {
+function SubcategorySelect({ label, value, emptyLabel, onChange, className, iconOnlyOnPhones = false }: {
   label: string;
   value: string;
   emptyLabel: string;
   onChange: (value: string) => void | Promise<void>;
   className: string;
+  iconOnlyOnPhones?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
   async function change(value: string) {
@@ -68,10 +70,14 @@ function SubcategorySelect({ label, value, emptyLabel, onChange, className }: {
       setSaving(false);
     }
   }
-  return <select aria-label={label} value={value} disabled={saving} onChange={event => void change(event.target.value)} className={className}>
+  return <span title={taskSubcategories.find(option => option.value === value)?.label || emptyLabel} className="grid w-full min-w-0 items-center">
+    <select aria-label={label} value={value} disabled={saving} onChange={event => void change(event.target.value)} className={`${className} col-start-1 row-start-1 cursor-pointer appearance-none truncate !pl-9 !pr-7 disabled:opacity-60 [&>option]:bg-[#111116] [&>option]:text-white ${iconOnlyOnPhones ? "max-sm:!px-0 max-sm:!text-transparent" : ""}`}>
     <option value="">{emptyLabel}</option>
     {taskSubcategories.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-  </select>;
+    </select>
+    <span aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 ml-2.5 justify-self-start">{taskSubcategoryIcon(value)}</span>
+    <ChevronDown aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 mr-2 h-3.5 w-3.5 justify-self-end text-white/45"/>
+  </span>;
 }
 
 const songColors = ["#FF8BC4", "#76D8FF", "#B99AFF", "#FFC66D", "#7EE0B5", "#FF9A7A"];
@@ -82,7 +88,18 @@ function songColor(name: string) {
 }
 const blank = { business_area: "chxndler" as Scope, song_id: "", title: "", description: "", priority: "normal", due_at: "", task_subcategory: "", task_category: "admin" as "music" | "editing" | "admin" };
 
+const collapsedStorageKey = "chxndler-admin-tasks-collapsed-v1";
+function readCollapsed(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(collapsedStorageKey) || "[]");
+    return new Set(Array.isArray(saved) ? saved.filter(id => typeof id === "string") : []);
+  } catch { return new Set(); }
+}
+
 export default function TasksTab() {
+  const [songContent, setSongContent] = useState<SongContentItem[]>([]);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(readCollapsed);
   const [tasks, setTasks] = useState<Task[]>([]), [songs, setSongs] = useState<Song[]>([]), [releases, setReleases] = useState<Song[]>([]), [postedContent, setPostedContent] = useState<PostedContent[]>([]), [releaseDatesAvailable, setReleaseDatesAvailable] = useState(true), [scope, setScope] = useState<Scope | "all">("all"), [search, setSearch] = useState(""), [focusTaskId, setFocusTaskId] = useState(""), [draft, setDraft] = useState(blank), [adding, setAdding] = useState(false), [error, setError] = useState(""), [loading, setLoading] = useState(true), [view, setView] = useState<"calendar" | "agenda" | "timeline">("agenda"), [month, setMonth] = useState(() => new Date()), [timelineScale, setTimelineScale] = useState<TimelineScale>("week"), [timelineAnchor, setTimelineAnchor] = useState(() => new Date()), [activeColumn, setActiveColumn] = useState<FilterColumn | null>(null), [quickFilters, setQuickFilters] = useState<Partial<Record<FilterColumn, string>>>({});
   const [calendarScale, setCalendarScale] = useState<"week" | "month" | "quarter" | "year">("month");
   const [dateSort, setDateSort] = useState<"asc" | "desc" | null>(null);
@@ -99,6 +116,11 @@ export default function TasksTab() {
       // The task list should not wait for calendar-only song and content data.
       setLoading(false);
     }
+
+    void fetch("/api/admin/song-content-checklist", { cache: "no-store" })
+      .then(async response => response.ok ? response.json() : Promise.reject(new Error()))
+      .then(data => setSongContent(data.items || []))
+      .catch(() => setError("Unable to load the Content sections. Refresh to try again."));
 
     void fetch("/api/admin/song-tracker", { cache: "no-store" })
       .then(async response => response.ok ? response.json() : null)
@@ -293,6 +315,7 @@ export default function TasksTab() {
     if (response.ok) {
       setTasks(current => current.map(row => row.id === task.id ? { ...row, status } : row));
       window.dispatchEvent(new CustomEvent("admin-task-updated", { detail: { id: task.id, status } }));
+      for (const linked of result.linkedTasks || []) window.dispatchEvent(new CustomEvent("admin-task-updated", { detail: linked }));
     } else setError(result.error || "Unable to save task.");
   }
   async function updateTask(task: Task, values: Record<string, unknown>) {
@@ -405,20 +428,22 @@ export default function TasksTab() {
     value={task.task_subcategory || ""}
     emptyLabel="No subcategory"
     onChange={value => updateTask(task, { task_subcategory: value || null })}
+    iconOnlyOnPhones
     className="w-full min-w-0 rounded-md border border-white/10 bg-[#111116] px-2 py-2 text-xs text-white/75"
   />;
   const renderTaskRows = (rows: Task[]) => {
     const parentIds = new Map(rows.map(task => [task.id, songTaskParentId(task, rows)]));
     const roots = rows.filter(task => !parentIds.get(task.id) || !parentIds.has(parentIds.get(task.id)!));
-    return placeSongArtworkTasks(roots).map(task => {
+    const placed = placeSongArtworkTasks(roots);
+    const renderRow = (task: Task) => {
       const children = placeSongArtworkTasks(rows.filter(child => parentIds.get(child.id) === task.id));
       if (isChxndlerCardTask(task)) children.sort(compareSongWorkflowTasks);
       const category = task.task_category || "admin";
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
       const overdue = task.status !== "done" && Boolean(task.due_at && task.due_at < today);
       const completed = task.status === "done";
-      return <article key={task.id} className={`min-w-0 rounded-xl border p-3 sm:p-4 ${completed ? "border-emerald-400/40 bg-emerald-500/[.12]" : overdue ? "border-red-400/40 bg-red-500/[.12]" : "border-white/10 bg-white/[.025]"}`} style={{ borderLeftColor: completed ? "#34D399" : overdue ? "#F87171" : categoryColors[category], borderLeftWidth: 3 }}>
-        <div className={`grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-2 ${taskColumns}`}>
+      return <article key={task.id} className={`min-w-0 rounded-xl border px-3 py-2 sm:px-4 ${completed ? "border-emerald-400/40 bg-emerald-500/[.12]" : overdue ? "border-red-400/40 bg-red-500/[.12]" : "border-white/10 bg-white/[.025]"}`} style={{ borderLeftColor: completed ? "#34D399" : overdue ? "#F87171" : categoryColors[category], borderLeftWidth: 3 }}>
+        <div className={`grid min-w-0 grid-cols-[2.25rem_3.25rem_minmax(0,1fr)_2.5rem] sm:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-2 ${taskColumns}`}>
           <TaskRowIcon task={task} category={category}/>
           <div className="col-span-2 min-w-0 lg:col-span-1"><h3 className="break-words text-base font-bold text-white">{task.title}</h3>{task.description && !generatedDescriptions.has(task.description) && <p className="mt-1 text-sm text-white/65">{task.description}</p>}{task.content && <Link href={`/admin/songs/${task.content.song_id}?tab=content&content=${task.content.id}`} className="mt-2 inline-block text-sm text-[#ff76bd]">{task.content.title} · Open content ↗</Link>}</div>
           <TaskCategoryControl category={category} taskTitle={task.title} onChange={task_category => void updateTask(task, { task_category })}/>
@@ -426,25 +451,104 @@ export default function TasksTab() {
           <label className="col-span-2 min-w-0 lg:col-span-1"><input aria-label={`Schedule ${task.title}`} disabled={isLinkedSongTask(task)} type="date" value={task.due_at || ""} onChange={event => void updateTask(task, { due_at: event.target.value || null })} className={`w-full min-w-0 rounded-md border px-2 py-2 text-xs ${overdue ? "border-red-400/40 bg-red-950/40 font-bold !text-red-400 [color-scheme:dark]" : "border-white/10 bg-[#111116] text-white/75"}`}/></label>
           <label className="col-start-4 row-start-1 flex min-h-9 cursor-pointer items-center justify-center lg:col-start-auto lg:row-start-auto"><TaskCheckbox checked={completed} onChange={event => void saveStatus(task, event.target.checked ? "done" : "todo")} aria-label={`${completed ? "Mark" : "Complete"} ${task.title}`}/></label>
         </div>
-        {children.length > 0 && <div className="mt-3 space-y-2 border-l border-white/10 pl-3 sm:ml-4 sm:pl-4">{children.map(child => { const childCategory = child.task_category || "admin"; const childCompleted = child.status === "done"; const childOverdue = !childCompleted && Boolean(child.due_at && child.due_at < today); return <div key={child.id} className={`grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-lg border px-2 py-2 ${taskColumns} ${childCompleted ? "border-emerald-400/30 bg-emerald-500/[.12]" : childOverdue ? "border-red-400/35 bg-red-500/[.12]" : "border-transparent bg-black/20"}`}><TaskRowIcon task={child} category={childCategory}/><span className="col-span-2 min-w-0 break-words text-sm text-white/75 lg:col-span-1">↳ {child.title}</span><TaskCategoryControl category={childCategory} taskTitle={child.title} onChange={task_category => void updateTask(child, { task_category })}/>{renderSubcategory(child)}<input aria-label={`Schedule ${child.title}`} disabled={isLinkedSongTask(child)} type="date" value={child.due_at || ""} onChange={event => void updateTask(child, { due_at: event.target.value || null })} className={`col-span-2 w-full min-w-0 lg:col-span-1 rounded-md border px-2 py-1.5 text-xs ${childOverdue ? "border-red-400/40 bg-red-950/40 font-bold !text-red-400 [color-scheme:dark]" : "border-white/10 bg-[#111116]"}`}/><label className="col-start-4 row-start-1 flex cursor-pointer items-center justify-center lg:col-start-auto lg:row-start-auto"><TaskCheckbox checked={childCompleted} onChange={event => void saveStatus(child, event.target.checked ? "done" : "todo")} aria-label={`${childCompleted ? "Mark" : "Complete"} ${child.title}`}/></label></div>; })}</div>}
+        {children.length > 0 && <div className="mt-3 space-y-2 border-l border-white/10 pl-3 sm:ml-4 sm:pl-4">{children.map(child => { const childCategory = child.task_category || "admin"; const childCompleted = child.status === "done"; const childOverdue = !childCompleted && Boolean(child.due_at && child.due_at < today); return <div key={child.id} className={`grid min-w-0 grid-cols-[2.25rem_3.25rem_minmax(0,1fr)_2.5rem] sm:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-lg border px-2 py-2 ${taskColumns} ${childCompleted ? "border-emerald-400/30 bg-emerald-500/[.12]" : childOverdue ? "border-red-400/35 bg-red-500/[.12]" : "border-transparent bg-black/20"}`}><TaskRowIcon task={child} category={childCategory}/><span className="col-span-2 min-w-0 break-words text-sm text-white/75 lg:col-span-1">↳ {child.title}</span><TaskCategoryControl category={childCategory} taskTitle={child.title} onChange={task_category => void updateTask(child, { task_category })}/>{renderSubcategory(child)}<input aria-label={`Schedule ${child.title}`} disabled={isLinkedSongTask(child)} type="date" value={child.due_at || ""} onChange={event => void updateTask(child, { due_at: event.target.value || null })} className={`col-span-2 w-full min-w-0 lg:col-span-1 rounded-md border px-2 py-1.5 text-xs ${childOverdue ? "border-red-400/40 bg-red-950/40 font-bold !text-red-400 [color-scheme:dark]" : "border-white/10 bg-[#111116]"}`}/><label className="col-start-4 row-start-1 flex cursor-pointer items-center justify-center lg:col-start-auto lg:row-start-auto"><TaskCheckbox checked={childCompleted} onChange={event => void saveStatus(child, event.target.checked ? "done" : "todo")} aria-label={`${childCompleted ? "Mark" : "Complete"} ${child.title}`}/></label></div>; })}</div>}
       </article>;
-    });
+    };
+    const madeFrom = new Map(placed.map(task => [task.id, artworkSource(task, placed)?.id]));
+    // Artwork hangs off the task it is made from. Lines start in the gap above, and carry on down the side to reach the next one.
+    const renderTree = (task: Task): ReactNode => {
+      const made = placed.filter(row => madeFrom.get(row.id) === task.id);
+      if (!made.length) return renderRow(task);
+      return <div key={task.id} className="min-w-0 space-y-2">
+        {renderRow(task)}
+        {made.map((child, index) => {
+          const last = index === made.length - 1;
+          const color = /^(create )?sky\b/i.test(child.title) ? "#42B8E8" : /^(create )?spotify canvas\b/i.test(child.title) ? "#1ED760" : "#F472B6";
+          return <div key={child.id} className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] pl-2 sm:grid-cols-[1.5rem_minmax(0,1fr)] sm:pl-4">
+            <span aria-hidden="true" className="-mt-2 flex flex-col">
+              <span className={`h-9 shrink-0 border-b border-l ${last ? "rounded-bl-lg" : ""}`} style={{ borderColor: color }}/>
+              {!last && <span className="flex-1 border-l" style={{ borderColor: color }}/>}
+            </span>
+            <div className="min-w-0">{renderTree(child)}</div>
+          </div>;
+        })}
+      </div>;
+    };
+    return placed.filter(task => !madeFrom.get(task.id)).map(renderTree);
   };
-  const renderSectionBlock = (label: string, color: string, rows: Task[], count: ReactNode = rows.length) => rows.length > 0 && <details open className="group/section rounded-xl border" style={{ borderColor: `${color}40`, backgroundColor: `${color}08` }}>
-    <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider marker:hidden" style={{ color }}><span>{label}<span className="ml-2 font-medium text-white/45">{count}</span></span><span aria-hidden="true" className="text-white/55 transition-transform group-open/section:rotate-180">⌄</span></summary>
+  // While searching or opening one task, sections start open so a match is never hidden. Those toggles are not remembered.
+  const collapseId = (id: string) => focusTaskId || search.trim() ? `search:${id}` : id;
+  const toggleSection = (event: MouseEvent, id: string) => {
+    event.preventDefault();
+    const next = new Set(collapsedIds);
+    if (!next.delete(id)) next.add(id);
+    setCollapsedIds(next);
+    try { window.localStorage.setItem(collapsedStorageKey, JSON.stringify([...next].filter(item => !item.startsWith("search:")))); } catch { /* still collapses for this visit */ }
+  };
+  const songKey = (task?: Task) => task?.song_id || `work:${task?.business_area}`;
+  const renderSectionBlock = (label: string, color: string, rows: Task[], count: ReactNode = rows.length) => {
+    if (!rows.length) return null;
+    const id = collapseId(`${songKey(rows[0])}:${label}`);
+    return <details open={!collapsedIds.has(id)} className="group/section rounded-xl border" style={{ borderColor: `${color}40`, backgroundColor: `${color}08` }}>
+    <summary onClick={event => toggleSection(event, id)} className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider marker:hidden" style={{ color }}><span>{label}<span className="ml-2 font-medium text-white/45">{count}</span></span><span aria-hidden="true" className="text-white/55 transition-transform group-open/section:rotate-180">⌄</span></summary>
     <div className="space-y-2 border-t p-2" style={{ borderColor: `${color}26` }}>{renderTaskRows(rows)}</div>
-  </details>;
+    </details>;
+  };
+  // Finished tasks sit in Completed, so count them from the song's full list.
+  const renderCountedSection = (label: string, color: string, section: "production" | "musicVideo", rows: Task[]) => {
+    const all = rows.length ? splitSongTaskSections(tasks.filter(task => songKey(task) === songKey(rows[0])))[section] : [];
+    return renderSectionBlock(label, color, rows, `${all.filter(task => task.status === "done").length}/${all.length}`);
+  };
   const renderCoverArtSection = (rows: Task[]) => {
     const { done, total, complete } = coverArtProgress(tasks, rows[0]?.song_id);
     return renderSectionBlock("Cover Art", complete ? "#34D399" : "#F472B6", rows, complete ? "Complete" : `${done}/${total}`);
   };
+  const isCardStep = (task: Task) => Boolean(task.song_workflow_key?.startsWith("card_step_"));
+  // "Create CHXNDLER Card" completes on its own once its steps are done, so it is the section heading rather than a row.
+  const renderCardSection = (rows: Task[]) => {
+    const cards = rows.filter(isChxndlerCardTask);
+    if (!cards.length) return null;
+    const steps = tasks.filter(task => isCardStep(task) && cards.some(card => card.id === task.parent_task_id || card.id === task.id || (isCardStep(card) && card.parent_task_id === task.parent_task_id)));
+    if (!steps.length) return renderSectionBlock("CHXNDLER Card", "#A78BFA", cards);
+    const visibleSteps = cards.filter(isCardStep);
+    const done = steps.filter(step => step.status === "done").length;
+    const complete = done === steps.length;
+    return renderSectionBlock("CHXNDLER Card", complete ? "#34D399" : "#A78BFA", [...(visibleSteps.length ? visibleSteps : steps)].sort(compareSongWorkflowTasks), complete ? "Complete" : `${done}/${steps.length}`);
+  };
+  async function updateContent(item: SongContentItem, change: SongContentChange) {
+    setError("");
+    setSongContent(current => current.map(row => row.id === item.id ? { ...row, ...change } : row));
+    try {
+      const response = await fetch("/api/admin/song-content-checklist", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: item.id, ...change }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+    } catch (reason) {
+      // Put back only what this change touched, so other edits made meanwhile are kept.
+      const previous = Object.fromEntries(Object.keys(change).map(key => [key, item[key as keyof SongContentChange]]));
+      setSongContent(current => current.map(row => row.id === item.id ? { ...row, ...previous } : row));
+      setError(reason instanceof Error && reason.message ? reason.message : "Unable to save this content.");
+    }
+  }
+  const renderContentSection = (songId: string | null | undefined) => {
+    // Content has no task category, subcategory or due date, so it steps aside while those filters are on.
+    const { task, date, subcategory, category, status } = quickFilters;
+    if (!songId || focusTaskId || task || date || subcategory || category) return null;
+    const query = search.trim().toLowerCase();
+    const all = songContent.filter(item => item.song_id === songId);
+    const items = all.filter(item => (!query || item.title.toLowerCase().includes(query)) && (!status || Boolean(item.published) === (status === "completed")));
+    // Starts closed: 13 rows per song is a lot to open at once. Remembered once opened.
+    const id = collapseId(`open:${songId}:Content`);
+    return <TaskContentSection items={items} posted={all.filter(item => item.published).length} total={all.length} open={collapsedIds.has(id)} onToggle={event => toggleSection(event, id)} onChange={(item, change) => void updateContent(item, change)} columns={taskColumns}
+      checkbox={(checked, label, onChange) => <TaskCheckbox checked={checked} aria-label={label} onChange={event => onChange(event.target.checked)}/>}/>;
+  };
   const renderTaskSections = (rows: Task[]) => {
     const { production, coverArt, musicVideo, other } = splitSongTaskSections(rows);
     return <>
-      {renderSectionBlock("Production", "#8ED5FF", production)}
+      {renderCountedSection("Production", "#8ED5FF", "production", production)}
       {renderCoverArtSection(coverArt)}
-      {renderTaskRows(other)}
-      {renderSectionBlock("Music Video", "#FB7185", musicVideo)}
+      {renderCardSection(other)}
+      {renderTaskRows(other.filter(task => !isChxndlerCardTask(task)))}
+      {renderCountedSection("Music Video", "#FB7185", "musicVideo", musicVideo)}
     </>;
   };
   const statusInGroup = (task: Task, rows: Task[]) => {
@@ -458,9 +562,10 @@ export default function TasksTab() {
   const renderAgendaGroups = (rows: Task[]) => groupTasksBySong(rows).map(songGroup => {
     const { open: openTasks, completed: completedTasks } = splitSongTaskRows(songGroup.tasks, task => statusInGroup(task, songGroup.tasks));
     const color = songGroup.tasks[0]?.song?.title ? songColor(songGroup.tasks[0].song.title) : "#FFFFFF";
-    return <details key={songGroup.tasks[0]?.song_id || songGroup.label} open className="group/song rounded-xl border bg-white/[.015]" style={{ borderColor: `${color}45` }}>
-      <summary className="flex cursor-pointer list-none items-center justify-between border-b border-white/10 px-4 py-3 text-sm font-bold uppercase tracking-wide marker:hidden" style={{ color }}><span>{songGroup.label}<span className="ml-2 text-xs font-medium text-white/45">{songGroup.tasks.length}</span></span><span aria-hidden="true" className="text-white/55 transition-transform group-open/song:rotate-180">⌄</span></summary>
-      <div className="space-y-2 p-3">{renderTaskSections(openTasks)}{completedTasks.length > 0 && <details className="rounded-lg border border-emerald-400/20 bg-emerald-500/[.04]"><summary className="cursor-pointer list-none px-3 py-2 text-xs font-bold text-emerald-200/75 marker:hidden">Completed <span className="ml-1 text-emerald-100/45">{completedTasks.length}</span><span className="float-right text-emerald-100/45">＋</span></summary><div className="space-y-2 border-t border-emerald-400/10 p-2">{renderCoverArtSection(completedTasks.filter(isCoverArtStep))}{renderTaskRows(completedTasks.filter(task => !isCoverArtStep(task)))}</div></details>}</div>
+    const groupId = collapseId(`song:${songKey(songGroup.tasks[0])}`);
+    return <details key={songGroup.tasks[0]?.song_id || songGroup.label} open={!collapsedIds.has(groupId)} className="group/song rounded-xl border bg-white/[.015]" style={{ borderColor: `${color}45` }}>
+      <summary onClick={event => toggleSection(event, groupId)} className="flex cursor-pointer list-none items-center justify-between border-b border-white/10 px-4 py-3 text-sm font-bold uppercase tracking-wide marker:hidden" style={{ color }}><span>{songGroup.label}<span className="ml-2 text-xs font-medium text-white/45">{songGroup.tasks.length}</span></span><span aria-hidden="true" className="text-white/55 transition-transform group-open/song:rotate-180">⌄</span></summary>
+      <div className="space-y-2 p-3">{renderTaskSections(openTasks)}{renderContentSection(songGroup.tasks[0]?.song_id)}{completedTasks.length > 0 && <details className="rounded-lg border border-emerald-400/20 bg-emerald-500/[.04]"><summary className="cursor-pointer list-none px-3 py-2 text-xs font-bold text-emerald-200/75 marker:hidden">Completed <span className="ml-1 text-emerald-100/45">{completedTasks.length}</span><span className="float-right text-emerald-100/45">＋</span></summary><div className="space-y-2 border-t border-emerald-400/10 p-2">{renderCoverArtSection(completedTasks.filter(isCoverArtStep))}{renderCardSection(completedTasks)}{renderTaskRows(completedTasks.filter(task => !isCoverArtStep(task) && !isChxndlerCardTask(task)))}</div></details>}</div>
     </details>;
   });
   return <section>
@@ -503,9 +608,9 @@ export default function TasksTab() {
     {focusTaskId && <div className="mb-3 flex items-center gap-2 text-xs text-white/50"><span>Linked task</span><button type="button" onClick={() => { setFocusTaskId(""); const params = new URLSearchParams(window.location.search); params.delete("task"); window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`); }} className="font-semibold text-[#FD52AF]">Show all tasks</button></div>}
     {adding && <form onSubmit={create} className="mb-5 grid gap-3 rounded-xl border border-[#ff3ea5]/25 bg-white/[.03] p-4 sm:grid-cols-2"><label className="text-xs text-white/55">Business<select value={draft.business_area} onChange={event => setDraft(current => ({ ...current, business_area: event.target.value as Scope }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black p-2.5 text-sm text-white">{scopes.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>{draft.business_area === "unreleased_song" && <label className="text-xs text-white/55">Song<select required value={draft.song_id} onChange={event => setDraft(current => ({ ...current, song_id: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black p-2.5 text-sm text-white"><option value="">Choose a song</option>{songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label>}<label className="text-xs text-white/55">Color category<select value={draft.task_category} onChange={event => setDraft(current => ({ ...current, task_category: event.target.value as typeof current.task_category }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black p-2.5 text-sm text-white"><option value="music">Music</option><option value="editing">Editing</option><option value="admin">Admin</option></select></label>
       <label className="text-xs text-white/55">Subcategory
-        <SubcategorySelect label="Subcategory" value={draft.task_subcategory} emptyLabel="Automatic"
+        <span className="mt-1 block"><SubcategorySelect label="Subcategory" value={draft.task_subcategory} emptyLabel="Automatic"
           onChange={value => setDraft(current => ({ ...current, task_subcategory: value }))}
-          className="mt-1 block w-full rounded-lg border border-white/10 bg-black p-2.5 text-sm text-white"/>
+          className="w-full rounded-lg border border-white/10 bg-black p-2.5 text-sm text-white"/></span>
       </label><label className="text-xs text-white/55">Priority<select value={draft.priority} onChange={event => setDraft(current => ({ ...current, priority: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black p-2.5 text-sm text-white"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label><label className="text-xs text-white/55 sm:col-span-2">Task<input required maxLength={180} value={draft.title} onChange={event => setDraft(current => ({ ...current, title: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2.5 text-sm text-white" placeholder="What needs to happen?"/></label><label className="text-xs text-white/55 sm:col-span-2">Notes<textarea rows={2} value={draft.description} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black/40 p-2.5 text-sm text-white"/></label><label className="text-xs text-white/55">Schedule date<input type="date" value={draft.due_at} onChange={event => setDraft(current => ({ ...current, due_at: event.target.value }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-black p-2.5 text-sm text-white"/></label><button className="justify-self-start self-end rounded-lg border border-white/20 px-4 py-2 text-sm">Create task</button></form>}
     {error && <p className="mb-4 rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">{error}</p>}
     {loading ? <p className="rounded-xl border border-white/10 p-8 text-center text-white/45">Loading tasks…</p> : <>
@@ -522,11 +627,15 @@ export default function TasksTab() {
             </button>
             {isDate && <button data-task-filter type="button" onClick={() => setActiveColumn(expanded ? null : "date")} aria-label="Filter tasks by date" aria-expanded={expanded} className="ml-1 text-[.65rem] text-white/55 hover:text-white">{expanded ? "⌃" : "⌄"}</button>}
             {expanded && <div data-task-filter className={`absolute inset-x-2 top-full z-30 mt-2 rounded-lg border border-white/10 bg-[#15151b] p-3 shadow-xl lg:w-56 ${key === "status" ? "lg:left-auto lg:right-0" : "lg:left-0 lg:right-auto"}`}>
+              {key === "subcategory" ? <div role="group" aria-label="Filter subcategory" className="max-h-[60vh] space-y-0.5 overflow-y-auto">
+                {[{ value: "", label: "All subcategories" }, ...filterOptions].map(option => { const selected = (quickFilters.subcategory || "") === option.value; return <button key={option.value || "all"} type="button" autoFocus={selected} aria-pressed={selected} onClick={() => { setColumnFilter("subcategory", option.value); setActiveColumn(null); }} className={`flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition hover:bg-white/[.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] ${selected ? "bg-white/[.08] font-semibold text-white" : "text-white/75"}`}>{option.value ? taskSubcategoryIcon(option.value) : <ListFilter aria-hidden="true" className="h-4 w-4 shrink-0 text-white/60"/>}<span className="min-w-0 flex-1 truncate">{option.label}</span>{selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[#FD52AF]"/>}</button>; })}
+              </div> : <>
               <label className="mb-2 block text-xs font-semibold text-white/70" htmlFor={`task-filter-${key}`}>Filter {label.toLowerCase()}</label>
               <select id={`task-filter-${key}`} autoFocus value={quickFilters[key] || ""} onChange={event => { setColumnFilter(key, event.target.value); setActiveColumn(null); }} className="w-full rounded-md border border-white/10 bg-[#09090c] px-3 py-2 text-sm text-white" style={{ colorScheme: "dark" }}>
-                <option value="">All {key === "category" ? "categories" : key === "subcategory" ? "subcategories" : key === "status" ? "statuses" : `${key}s`}</option>
+                <option value="">All {key === "category" ? "categories" : key === "status" ? "statuses" : `${key}s`}</option>
                 {filterOptions.map(option => <option key={option.value} value={option.value} style={{ backgroundColor: "#09090c", color: key === "category" ? categoryColors[option.value as keyof typeof categoryColors] || "#ffffff" : "#ffffff" }}>{option.label}</option>)}
               </select>
+              </>}
               {quickFilters[key] && <button type="button" onClick={() => { setColumnFilter(key, ""); setActiveColumn(null); }} className="mt-2 rounded-md px-2 py-1 text-xs font-semibold text-[#ff9dcd] hover:bg-white/[.05]">Clear filter</button>}
               {activeFilterCount > 1 && <button type="button" onClick={() => { setQuickFilters({}); setActiveColumn(null); }} className="mt-2 rounded-md px-2 py-1 text-xs font-semibold text-white/65 hover:bg-white/[.05] hover:text-white">Clear all filters</button>}
             </div>}

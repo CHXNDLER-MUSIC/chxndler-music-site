@@ -33,9 +33,19 @@ type SchedulableSongTask = {
 };
 
 const artworkPairs = [
-  { anchor: /^create vertical cover art\b/i, dependent: /^create spotify canvas\b/i },
-  { anchor: /^create horizontal cover art\b/i, dependent: /^create sky\b/i },
+  { anchor: /^(create )?vertical cover art\b/i, dependent: /^(create )?spotify canvas\b/i },
+  { anchor: /^(create )?horizontal cover art\b/i, dependent: /^(create )?sky\b/i },
 ];
+
+const squareCover = /^((make|create) )?square cover art\b/i;
+
+/** The task a piece of artwork is made from: the square cover leads to the vertical and horizontal images, which lead to Spotify Canvas and Sky. */
+export function artworkSource<T extends SchedulableSongTask>(task: T, rows: T[]): T | undefined {
+  if (!isCatalogSongTask(task)) return undefined;
+  const pair = artworkPairs.find(item => item.dependent.test(task.title));
+  const source = pair ? pair.anchor : artworkPairs.some(item => item.anchor.test(task.title)) ? squareCover : undefined;
+  return source && rows.find(row => row !== task && row.song_id === task.song_id && isCatalogSongTask(row) && !row.song_workflow_key?.startsWith("card_step_") && source.test(row.title));
+}
 
 function isCatalogSongTask(task: SchedulableSongTask) {
   return Boolean(task.song_id && !task.content_item_id);
@@ -77,12 +87,12 @@ export function songTaskParentId<T extends SchedulableSongTask & { id: string; p
 }
 
 const coverArtSteps = [
-  /^(make|create) square cover art\b/i,
-  /^create vertical cover art\b/i,
-  /^create spotify canvas\b/i,
+  /^((make|create) )?square cover art\b/i,
+  /^(create )?vertical cover art\b/i,
+  /^(create )?spotify canvas\b/i,
   /^animate vertical cover art\b/i,
-  /^create horizontal cover art\b/i,
-  /^create sky\b/i,
+  /^(create )?horizontal cover art\b/i,
+  /^(create )?sky\b/i,
   /^animate horizontal cover art\b/i,
 ];
 
@@ -93,6 +103,8 @@ export function isCoverArtSection(task: SchedulableSongTask) {
 
 /** Square, vertical and horizontal cover art, Spotify Canvas and Sky. */
 export function isCoverArtStep(task: SchedulableSongTask) {
+  // The card's own cover art step is tied to the square cover, but it belongs to the CHXNDLER Card.
+  if (task.song_workflow_key?.startsWith("card_step_")) return false;
   return isCatalogSongTask(task) && !isCoverArtSection(task) && coverArtSteps.some(step => step.test(task.title));
 }
 

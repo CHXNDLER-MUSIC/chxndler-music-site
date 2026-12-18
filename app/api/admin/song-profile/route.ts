@@ -3,6 +3,7 @@ import { getApiUser, isAdminUser, unauthorized, forbidden } from "@/lib/apiAuth"
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { songCoverPath } from "@/lib/songCover";
 import { canonicalSongMeaningKey } from "@/lib/songMeanings";
+import { CARD_COLUMNS, CARD_COPY_TASK_KEY, findCardRow, toChxndlerCard, type CardRow } from "@/lib/chxndlerCard";
 
 async function gate() {
   const auth = await getApiUser();
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
   const compositionSongId = compositionLink?.composition_song_id || song.id;
   const { data: compositionVariants } = await db.from("song_composition_variants").select("song_id").eq("composition_song_id", compositionSongId);
   const compositionSongIds = [...new Set([song.id, compositionSongId, ...(compositionVariants || []).map(row => row.song_id)])];
-  const [{ data: meanings }, { data: video }, { data: requests }, { data: outreach }, { data: placements }, { data: contentItems }, { data: brandCards }, { data: recordingDetails }, { data: compositionDetails }, { data: contributors }] = await Promise.all([
+  const [{ data: meanings }, { data: video }, { data: requests }, { data: outreach }, { data: placements }, { data: contentItems }, { data: brandCards }, { data: recordingDetails }, { data: compositionDetails }, { data: contributors }, { data: cards }, { data: songElement }, { data: copyTask }] = await Promise.all([
     db.from("song_outreach_status").select("meaning_of_song,category").ilike("song", song.title).not("meaning_of_song", "eq", "").limit(10),
     db.from("music_video_projects").select("id,status,visibility,public_concept,workspace,next_action,assigned_videographer").eq("song_id", song.id).eq("project_type", "primary").maybeSingle(),
     db.from("collaboration_requests").select("id,status,submitted_at,contribution_type,artist_name,message,agreement_status,agreement_terms").in("song_id", compositionSongIds).order("submitted_at", { ascending: false }),
@@ -67,8 +68,12 @@ export async function GET(request: Request) {
     db.from("song_targeting_profiles").select("recording_key,song_details,profile,subgenres,similar_artists,moods,lyrical_themes,production_style,energy_level,vocal_characteristics,listening_occasions").eq("song_id", song.id),
     db.from("song_composition_details").select("details").eq("song_id", compositionSongId).maybeSingle(),
     db.from("song_detail_contributors").select("song_id,recording_key,contributor_role,display_name,ownership_share,pro,ipi_cae,publisher").in("song_id", compositionSongIds),
+    db.from("cards").select(CARD_COLUMNS),
+    db.from("songs").select("element").eq("id", song.id).maybeSingle(),
+    db.from("admin_tasks").select("id,status").eq("song_id", song.id).eq("song_workflow_key", CARD_COPY_TASK_KEY).limit(1).maybeSingle(),
   ]);
   const meaning = song.meaning || (meanings || []).find(item => item.meaning_of_song?.trim())?.meaning_of_song || "";
+  const card = toChxndlerCard(findCardRow(cards as CardRow[] | null, song.title));
   const stages = song.production_stages || {};
   const savedOrDerived = (key: string, derived: boolean) => typeof stages[key] === "boolean" ? stages[key] : derived;
   const postRelease = {
@@ -103,7 +108,7 @@ export async function GET(request: Request) {
     if (masters.length) details.rights.recording.owner_splits = masters.map(item => ({ name: item.display_name, share: item.ownership_share }));
     return { ...row, song_details: details };
   });
-  return NextResponse.json({ song: { ...song, metadata_provenance: song.metadata_provenance || {}, production_progress_verified: productionProgressVerifiedAvailable && song.production_progress_verified === true, release_date: song.release_date ?? null, meaning: song.meaning ?? "", category: song.category ?? "", submit_hub: song.submit_hub ?? "", genre: song.genre ?? "", sub_genre: song.sub_genre ?? "", sub_genre_2: song.sub_genre_2 ?? "", lyrics: song.lyrics ?? "", bpm: song.bpm ?? null, musical_key: song.musical_key ?? "", capo_fret: song.capo_fret ?? null, chord_shape: song.chord_shape ?? "" }, postRelease, releaseDateAvailable, meaning, recordingDetails: effectiveRecordingDetails, compositionDetails: effectiveComposition, musicVideo: video || null, requests: requests || [], coverUrl: songCoverPath(song.slug, song.title), lyricUrl: `/api/lyrics/${encodeURIComponent(song.slug)}` });
+  return NextResponse.json({ song: { ...song, metadata_provenance: song.metadata_provenance || {}, production_progress_verified: productionProgressVerifiedAvailable && song.production_progress_verified === true, release_date: song.release_date ?? null, meaning: song.meaning ?? "", category: song.category ?? "", submit_hub: song.submit_hub ?? "", genre: song.genre ?? "", sub_genre: song.sub_genre ?? "", sub_genre_2: song.sub_genre_2 ?? "", lyrics: song.lyrics ?? "", bpm: song.bpm ?? null, musical_key: song.musical_key ?? "", capo_fret: song.capo_fret ?? null, chord_shape: song.chord_shape ?? "" }, card, copyTask: copyTask || null, element: songElement?.element || "", postRelease, releaseDateAvailable, meaning, recordingDetails: effectiveRecordingDetails, compositionDetails: effectiveComposition, musicVideo: video || null, requests: requests || [], coverUrl: songCoverPath(song.slug, song.title), lyricUrl: `/api/lyrics/${encodeURIComponent(song.slug)}` });
 }
 
 export async function PATCH(request: Request) {
@@ -136,6 +141,13 @@ export async function PATCH(request: Request) {
       for (const link of links) {
         if (!link || typeof link.platform !== "string" || typeof link.url !== "string") return NextResponse.json({ error: "Each additional link needs a platform and URL." }, { status: 400 });
         if (link.url && !/^https?:\/\//i.test(link.url)) return NextResponse.json({ error: "Additional links must use a complete http:// or https:// URL." }, { status: 400 });
+      }
+      // The license file is managed by /api/admin/cover-license; never let a stale form overwrite it.
+      const { data: existingProfile } = await db.from("song_targeting_profiles").select("song_details").eq("song_id", song.id).eq("recording_key", recordingKey).maybeSingle();
+      const coverLicense = existingProfile?.song_details?.rights?.clearance?.cover_license;
+      if (coverLicense) {
+        const clearance = details.rights?.clearance || {};
+        details.rights = { ...(details.rights || {}), clearance: { ...clearance, cover_license: coverLicense, cover_licensing: !clearance.cover_licensing || clearance.cover_licensing === "Unknown" ? "Obtained" : clearance.cover_licensing } };
       }
       const music = details.music || {};
       const normalized: Record<string, unknown> = {

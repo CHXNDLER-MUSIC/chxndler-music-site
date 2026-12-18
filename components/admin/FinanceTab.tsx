@@ -15,13 +15,47 @@ type FinanceRecord = {
 };
 type Draft = Omit<FinanceRecord, "id">;
 type PaymentInstance = { id: string; finance_record_id: string; amount: number; purchased_on: string | null; quantity: number | null; notes: string };
+const paymentReceiptCount = (record: FinanceRecord, paymentId: string) => (record.receipt_paths || []).filter(path => path.startsWith(`${record.id}/payments/${paymentId}/`)).length;
+// Stored names start with a random id; show only the original file name.
+const receiptFileName = (path: string) => (path.split("/").at(-1) || "receipt").replace(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-/i, "");
 const emptyDraft = (): Draft => ({ category: "Software", name: "", vendor: "", amount: null, amount_kind: "recurring_rate", frequency: "monthly", quantity: null, status: "active", payment_status: "unknown", actual_amount: null, paid_on: null, renewal_date: null, campaign_start: null, campaign_end: null, related_song_id: null, website: "", purchase_url: "", thumbnail_url: "", description: "", notes: "" });
 const cash = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.ceil(value));
 const dateLabel = (date: string | null) => date ? new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
 // Local calendar date, so an evening entry is not saved as tomorrow.
 const localToday = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const actual = (r: FinanceRecord) => r.payment_status === "paid" && r.paid_on && r.actual_amount !== null ? r.actual_amount : null;
-const trackedAmount = (r: FinanceRecord) => r.payment_instances?.length ? r.payment_instances.reduce((sum, payment) => sum + payment.amount, 0) : actual(r) ?? r.amount ?? 0;
+const isUpcoming = (payment: PaymentInstance) => Boolean(payment.purchased_on && payment.purchased_on > localToday());
+const exactCash = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
+// What a subscription really costs per billing period: the latest payment made, or the listed price if none is recorded.
+// Vendors that bill for several items name each one in the payment notes: "BE MY BEE · Album Extras · Yearly | Receipt: …".
+const paymentItem = (payment: PaymentInstance) => {
+  const [label, ...rest] = (payment.notes || "").split(" | ");
+  if (!rest.length) return null;
+  const [title, ...details] = label.split(" · ");
+  return { key: label.toLowerCase(), title, detail: details.join(" · "), yearly: details.includes("Yearly") };
+};
+const currentRate = (r: FinanceRecord) => {
+  // Several yearly items under one vendor: add up the latest charge for each. An item not renewed within 13 months has lapsed.
+  const cutoff = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now() - 396 * 86_400_000);
+  const items = new Map<string, PaymentInstance>();
+  for (const payment of r.payment_instances || []) {
+    const item = paymentItem(payment);
+    if (!item?.yearly || !payment.purchased_on || isUpcoming(payment) || payment.purchased_on < cutoff) continue;
+    const latest = items.get(item.key);
+    if (!latest || payment.purchased_on > latest.purchased_on!) items.set(item.key, payment);
+  }
+  if (r.frequency === "annual" && items.size) return [...items.values()].reduce((sum, payment) => sum + payment.amount, 0);
+  const paid = (r.payment_instances || []).filter(payment => payment.purchased_on && !isUpcoming(payment));
+  return paid.length ? paid.reduce((latest, payment) => payment.purchased_on! > latest.purchased_on! ? payment : latest).amount : r.amount ?? 0;
+};
+// The single rule for what counts in the MONTHLY / ANNUAL tile, shared by its total and its breakdown list.
+const isRecurring = (r: FinanceRecord) => r.category === "Software" && r.status !== "cancelled" && r.amount_kind === "recurring_rate" && r.amount !== null && (r.frequency === "monthly" || r.frequency === "annual");
+const recurringCost = (r: FinanceRecord, view: "monthly" | "annual") => view === "monthly" ? (r.frequency === "annual" ? currentRate(r) / 12 : currentRate(r)) : (r.frequency === "monthly" ? currentRate(r) * 12 : currentRate(r));
+// Upcoming payments are planned, not spent, so they stay out of totals until their date arrives.
+const trackedAmount = (r: FinanceRecord) => r.payment_instances?.some(payment => !isUpcoming(payment)) ? r.payment_instances.reduce((sum, payment) => isUpcoming(payment) ? sum : sum + payment.amount, 0) : actual(r) ?? r.amount ?? 0;
+// Vendors shown as one section holding each of their items. The items stay separate records, with their own payments and receipts.
+const groupedVendors: Record<string, string> = { godaddy: "Go Daddy" };
+const vendorGroup = (r: FinanceRecord) => r.category === "Software" ? groupedVendors[r.vendor.toLowerCase().replace(/[^a-z]/g, "")] || null : null;
 const categoryTone: Record<Category, string> = { Software: "text-sky-300 bg-sky-300/10", Merch: "text-amber-300 bg-amber-300/10", Advertising: "text-violet-300 bg-violet-300/10" };
 const statusTone: Record<string, string> = { active: "text-emerald-300", running: "text-emerald-300", received: "text-emerald-300", paid: "text-emerald-300", ordered: "text-sky-300", planned: "text-amber-200", needs_review: "text-amber-200", unknown: "text-white/50", unpaid: "text-white/60", cancelled: "text-white/35", completed: "text-white/60" };
 
@@ -30,18 +64,23 @@ export default function FinanceTab() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [recurringView, setRecurringView] = useState<"monthly" | "annual">("monthly");
-  const [filter, setFilter] = useState<Category | "All">("All");
+  const [filter, setFilter] = useState<Category | "All" | "Recurring">("All");
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [receiptBusyId, setReceiptBusyId] = useState("");
+  const [addingPaymentId, setAddingPaymentId] = useState("");
+  const [confirmRemoveId, setConfirmRemoveId] = useState("");
+  const [removingId, setRemovingId] = useState("");
   const [receiptViewer, setReceiptViewer] = useState<{ title: string; receipts: Array<{ path: string; url: string }> } | null>(null);
   const [expandedId, setExpandedId] = useState("");
+  const [openVendor, setOpenVendor] = useState("");
   const [paymentRows, setPaymentRows] = useState<Record<string, PaymentInstance[]>>({});
   const [paymentDrafts, setPaymentDrafts] = useState<Record<string, { amount: string; date: string; quantity: string }>>({});
   const [paymentSaving, setPaymentSaving] = useState("");
-  const [chartCategory, setChartCategory] = useState<Category | null>(null);
+  // The chart bars and the summary cards share one filter so they can never conflict.
+  const chartCategory = filter === "All" || filter === "Recurring" ? null : filter;
   const receiptInputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const load = useCallback(async () => {
@@ -60,9 +99,9 @@ export default function FinanceTab() {
   // as confirmed payments. Use the recorded amount so the overview reflects
   // the costs users can see and edit below, even before a payment is logged.
   const totals = useMemo(() => {
-    const software = records.filter(r => r.category === "Software" && r.status !== "cancelled" && r.amount_kind === "recurring_rate" && r.amount !== null);
-    const monthly = software.reduce((sum, r) => sum + (r.frequency === "monthly" ? r.amount! : r.frequency === "annual" ? r.amount! / 12 : 0), 0);
-    const annual = software.reduce((sum, r) => sum + (r.frequency === "monthly" ? r.amount! * 12 : r.frequency === "annual" ? r.amount! : 0), 0);
+    const software = records.filter(isRecurring);
+    const monthly = software.reduce((sum, r) => sum + recurringCost(r, "monthly"), 0);
+    const annual = software.reduce((sum, r) => sum + recurringCost(r, "annual"), 0);
     const byCategory = (category: Category) => records.filter(r => r.category === category).reduce((sum, r) => sum + trackedAmount(r), 0);
     return { monthly, annual, software: byCategory("Software"), merch: byCategory("Merch"), advertising: byCategory("Advertising"), total: records.reduce((sum, r) => sum + trackedAmount(r), 0) };
   }, [records]);
@@ -70,31 +109,48 @@ export default function FinanceTab() {
   const maxBreakdown = Math.max(...breakdown.map(x => x.value), 0);
   const filtered = useMemo(() => records.filter(r => {
     const emptyAdPlaceholder = r.category === "Advertising" && r.amount === null && r.actual_amount === null && !r.campaign_start && !r.campaign_end && !r.notes && !r.description;
-    return (!emptyAdPlaceholder || filter !== "All") && (filter === "All" || r.category === filter) && `${r.name} ${r.vendor} ${r.description} ${r.notes}`.toLowerCase().includes(query.toLowerCase());
-  }).sort((a, b) => a.name.localeCompare(b.name)), [records, filter, query]);
+    return (!emptyAdPlaceholder || filter !== "All") && (filter === "All" || (filter === "Recurring" ? isRecurring(r) : r.category === filter)) && `${r.name} ${r.vendor} ${r.description} ${r.notes}`.toLowerCase().includes(query.toLowerCase());
+  }).sort((a, b) => (filter === "Recurring" ? recurringCost(b, recurringView) - recurringCost(a, recurringView) : 0) || a.name.localeCompare(b.name)), [records, filter, query, recurringView]);
+  // Each entry is one expense, or a vendor section with its items. Sections sort among the other rows by vendor name or combined cost.
+  const entries = useMemo(() => {
+    const list: Array<{ vendor: string | null; records: FinanceRecord[] }> = [];
+    for (const record of filtered) {
+      const vendor = vendorGroup(record);
+      const section = vendor ? list.find(entry => entry.vendor === vendor) : undefined;
+      if (section) section.records.push(record); else list.push({ vendor, records: [record] });
+    }
+    const cost = (entry: typeof list[number]) => filter === "Recurring" ? entry.records.reduce((sum, record) => sum + recurringCost(record, recurringView), 0) : 0;
+    const label = (entry: typeof list[number]) => entry.vendor || entry.records[0].name;
+    return list.sort((a, b) => cost(b) - cost(a) || label(a).localeCompare(label(b)));
+  }, [filtered, filter, recurringView]);
+  const pastPayments = (recordId: string) => (paymentRows[recordId] || []).filter(payment => !isUpcoming(payment));
+  // Soonest first, so the next charge is at the top of the dropdown.
+  const upcomingPayments = (recordId: string) => (paymentRows[recordId] || []).filter(isUpcoming).sort((a, b) => a.purchased_on!.localeCompare(b.purchased_on!));
+  const renderPayment = (record: FinanceRecord, payment: PaymentInstance) => confirmRemoveId === payment.id ? <div key={payment.id} role="group" aria-label="Confirm removing payment" className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg border border-[#FF4D5E] bg-[#FF4D5E]/[.12] px-3 py-2 text-xs"><span className="font-semibold text-white">Remove {paymentItem(payment) ? `${paymentItem(payment)!.title} ` : ""}{payment.purchased_on ? dateLabel(payment.purchased_on) : "this"} payment{paymentReceiptCount(record, payment.id) ? " and its receipt" : ""}?</span><span className="flex items-center gap-2"><button type="button" autoFocus disabled={removingId === payment.id} onClick={() => setConfirmRemoveId("")} className="rounded-md border border-white/15 px-3 py-1.5 font-semibold text-white/75 hover:text-white disabled:opacity-50">Cancel</button><button type="button" disabled={removingId === payment.id} onClick={() => void removePayment(record, payment)} className="rounded-md bg-[#FF4D5E] px-3 py-1.5 font-semibold text-black disabled:opacity-50">{removingId === payment.id ? "Removing…" : "Remove"}</button></span></div> : <div key={payment.id} title={paymentReceiptCount(record, payment.id) ? "Receipt attached" : isUpcoming(payment) ? "Upcoming payment" : "No receipt yet"} className={`grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-lg border px-3 py-2 text-xs transition ${paymentReceiptCount(record, payment.id) ? "border-[#4ADE80]/60 bg-[#4ADE80]/[.07] shadow-[0_0_.75rem_rgba(74,222,128,.3)]" : isUpcoming(payment) ? "border-dashed border-white/20 bg-white/[.02] opacity-70" : "border-[#FF4D5E]/60 bg-[#FF4D5E]/[.07] shadow-[0_0_.75rem_rgba(255,77,94,.3)]"}`}><span className="flex min-w-0 items-center gap-1.5"><button type="button" title="Remove payment" aria-label={`Remove payment on ${dateLabel(payment.purchased_on)}`} onClick={() => setConfirmRemoveId(payment.id)} className="-ml-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-base leading-none text-white/45 transition hover:bg-[#FF4D5E]/15 hover:text-[#FF4D5E]">×</button>{paymentItem(payment) ? <span title={payment.notes} className="min-w-0"><span className="block break-words font-semibold uppercase text-white">{paymentItem(payment)!.title}</span><span className="block text-[10px] text-white/45">{paymentItem(payment)!.detail}</span></span> : <span title={payment.notes || undefined} className="min-w-0 truncate font-semibold uppercase text-white">{record.vendor || record.name}</span>}</span><span className="whitespace-nowrap text-center tabular-nums text-white/55">{payment.purchased_on ? dateLabel(payment.purchased_on) : "Date not set"}{payment.quantity ? ` · ${payment.quantity} units` : ""}</span><span className="flex items-center justify-end gap-3"><span className="font-semibold tabular-nums">{paymentItem(payment) ? exactCash(payment.amount) : cash(payment.amount)}</span><span className="flex shrink-0 items-center gap-1"><input ref={node => { receiptInputs.current[payment.id] = node; }} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" aria-label={`Choose receipt for ${record.name} payment on ${dateLabel(payment.purchased_on)}`} onChange={event => void uploadReceipt(record, event.currentTarget.files?.[0], payment)}/>{paymentReceiptCount(record, payment.id) > 0 && <button type="button" onClick={() => void showReceipts(record, payment)} aria-label={`View ${paymentReceiptCount(record, payment.id)} receipts for payment on ${dateLabel(payment.purchased_on)}`} className="rounded-md px-2 py-1.5 font-semibold text-[#4ADE80] hover:bg-white/[.08]">View{paymentReceiptCount(record, payment.id) > 1 ? ` ${paymentReceiptCount(record, payment.id)}` : ""}</button>}<button type="button" title="Attach receipt" aria-label={`Attach receipt to payment on ${dateLabel(payment.purchased_on)}`} disabled={Boolean(receiptBusyId)} onClick={() => receiptInputs.current[payment.id]?.click()} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-[#ff9dcd] transition hover:border-[#FD52AF]/50 hover:bg-[#FD52AF]/10 disabled:opacity-40">{receiptBusyId === payment.id ? "…" : <Paperclip size={14}/>}</button></span></span></div>;
   const openNew = () => setEditor({ id: null, draft: emptyDraft() });
   const openEdit = (record: FinanceRecord) => { const { id, ...draft } = record; setEditor({ id, draft }); };
 
-  async function uploadReceipt(record: FinanceRecord, file?: File) {
+  async function uploadReceipt(record: FinanceRecord, file?: File, payment?: PaymentInstance) {
     if (!file) return;
-    setReceiptBusyId(record.id); setNotice("");
+    const targetId = payment?.id || record.id;
+    setReceiptBusyId(targetId); setNotice("");
     try {
-      const form = new FormData(); form.set("file", file);
+      const form = new FormData(); form.set("file", file); if (payment) form.set("paymentId", payment.id);
       const response = await fetch(`/api/admin/finance/${record.id}/receipts`, { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to upload the receipt.");
-      setRecords(rows => rows.map(row => row.id === record.id ? result.record : row));
-      setNotice(`Receipt added to ${record.name}.`);
+      setRecords(rows => rows.map(row => row.id === record.id ? { ...row, ...result.record } : row));
+      setNotice(`Receipt added to ${record.name}${payment?.purchased_on ? ` · ${dateLabel(payment.purchased_on)}` : ""}.`);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to upload the receipt."); }
-    finally { setReceiptBusyId(""); const input = receiptInputs.current[record.id]; if (input) input.value = ""; }
+    finally { setReceiptBusyId(""); const input = receiptInputs.current[targetId]; if (input) input.value = ""; }
   }
 
-  async function showReceipts(record: FinanceRecord) {
+  async function showReceipts(record: FinanceRecord, payment?: PaymentInstance) {
     try {
-      const response = await fetch(`/api/admin/finance/${record.id}/receipts`, { cache: "no-store" });
+      const response = await fetch(`/api/admin/finance/${record.id}/receipts${payment ? `?paymentId=${payment.id}` : ""}`, { cache: "no-store" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to load receipts.");
-      setReceiptViewer({ title: record.name, receipts: result.receipts || [] });
+      setReceiptViewer({ title: payment?.purchased_on ? `${paymentItem(payment)?.title || record.name} · ${dateLabel(payment.purchased_on)}` : record.name, receipts: result.receipts || [] });
     } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to load receipts."); }
   }
 
@@ -121,8 +177,22 @@ export default function FinanceTab() {
       setPaymentRows(rows => ({ ...rows, [record.id]: [result.payment, ...(rows[record.id] || [])] }));
       setRecords(rows => rows.map(row => row.id === record.id ? { ...row, payment_instances: [result.payment, ...(row.payment_instances || [])] } : row));
       setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: "", date: localToday(), quantity: "" } }));
+      setAddingPaymentId("");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to save this payment."); }
     finally { setPaymentSaving(""); }
+  }
+
+  async function removePayment(record: FinanceRecord, payment: PaymentInstance) {
+    setRemovingId(payment.id); setNotice("");
+    try {
+      const response = await fetch(`/api/admin/finance/${record.id}/payments`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paymentId: payment.id }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to remove this payment.");
+      setPaymentRows(rows => ({ ...rows, [record.id]: (rows[record.id] || []).filter(row => row.id !== payment.id) }));
+      setRecords(rows => rows.map(row => row.id === record.id ? { ...row, payment_instances: (row.payment_instances || []).filter(item => item.id !== payment.id), receipt_paths: (row.receipt_paths || []).filter(path => !path.startsWith(`${record.id}/payments/${payment.id}/`)) } : row));
+      setConfirmRemoveId("");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to remove this payment."); }
+    finally { setRemovingId(""); }
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
@@ -144,58 +214,74 @@ export default function FinanceTab() {
     finally { setSaving(false); }
   }
 
-  const activeRecurringCount = records.filter(r => r.category === "Software" && r.status !== "cancelled" && r.amount_kind === "recurring_rate" && r.frequency && r.amount !== null).length;
+  const renderRecord = (record: FinanceRecord, inSection = false) => <div key={record.id} className="border-b border-white/[.06] last:border-0">
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-3 transition hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:gap-4 sm:px-5">
+          <button type="button" onClick={() => record.category === "Merch" || record.category === "Software" ? void togglePayments(record) : openEdit(record)} aria-expanded={record.category === "Merch" || record.category === "Software" ? expandedId === record.id : undefined} className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]">
+          <span className="flex min-w-0 items-center gap-2.5">{record.thumbnail_url && <img src={record.thumbnail_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" loading="lazy" />}<span className="min-w-0"><span className="block truncate text-sm font-semibold">{record.name}</span>{!inSection && <span className="block truncate text-xs text-white/45">{record.vendor || "Vendor not set"}</span>}</span></span>
+          {(record.category === "Merch" || record.category === "Software") && <ChevronDown size={15} className={`shrink-0 text-white/40 transition-transform ${expandedId === record.id ? "rotate-180" : ""}`}/>}
+          </button>
+          <span className={`inline-flex justify-self-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${categoryTone[record.category]}`}>{record.category}</span>
+          <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{filter === "Recurring" ? <>{exactCash(recurringCost(record, recurringView))}{recurringView === "monthly" && record.frequency === "annual" && <span className="block text-[10px] font-normal text-white/45">{exactCash(currentRate(record))}/yr</span>}</> : record.payment_instances?.some(payment => !isUpcoming(payment)) ? cash(trackedAmount(record)) : actual(record) !== null ? cash(actual(record)!) : record.amount !== null ? cash(record.amount) : "—"}</span>
+          <span className="flex items-center gap-1"><input ref={node => { receiptInputs.current[record.id] = node; }} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" aria-label={`Choose receipt for ${record.name}`} onChange={event => void uploadReceipt(record, event.currentTarget.files?.[0])}/><button type="button" title="Add receipt" aria-label={`Add receipt to ${record.name}`} disabled={receiptBusyId === record.id} onClick={() => receiptInputs.current[record.id]?.click()} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-[#ff9dcd] transition hover:border-[#FD52AF]/50 hover:bg-[#FD52AF]/10 disabled:opacity-40"><Plus size={16}/></button></span>
+        </div>
+        {(record.category === "Merch" || record.category === "Software") && expandedId === record.id && <div className="border-t border-white/[.06] bg-black/20 px-4 py-3 sm:px-6">
+          <div className="mb-3 flex items-center justify-between gap-3"><p className="text-xs font-semibold text-white/70">{record.category === "Software" ? "Payment history" : "Purchase history"}<span className="ml-2 font-normal text-white/40">{pastPayments(record.id).length} {pastPayments(record.id).length === 1 ? "entry" : "entries"}</span></p><span className="flex shrink-0 items-center gap-4"><button type="button" aria-expanded={addingPaymentId === record.id} onClick={() => setAddingPaymentId(current => current === record.id ? "" : record.id)} className="text-xs text-[#ff9dcd] hover:text-white">{addingPaymentId === record.id ? "Cancel" : "+ Add"}</button><button type="button" onClick={() => openEdit(record)} className="text-xs text-[#ff9dcd] hover:text-white">Edit item</button></span></div>
+          {paymentRows[record.id] ? paymentRows[record.id].length ? <div className="mb-4 space-y-2.5">
+            {upcomingPayments(record.id).length > 0 && <details className="group/upcoming rounded-lg border border-dashed border-white/20 bg-white/[.02]"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-3 text-xs font-semibold text-white/75 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] [&::-webkit-details-marker]:hidden"><span>Upcoming</span><span className="font-normal text-white/40">{upcomingPayments(record.id).length}</span><span className="ml-auto whitespace-nowrap font-normal text-white/50">Next {dateLabel(upcomingPayments(record.id)[0].purchased_on)}</span><ChevronDown size={15} aria-hidden="true" className="shrink-0 text-white/40 transition-transform group-open/upcoming:rotate-180"/></summary><div className="space-y-2.5 px-2 pb-2">{upcomingPayments(record.id).map(payment => renderPayment(record, payment))}</div></details>}
+            {pastPayments(record.id).map(payment => renderPayment(record, payment))}
+          </div> : <p className="mb-3 text-xs text-white/40">No individual payments recorded yet.</p> : <p className="mb-3 text-xs text-white/40">Loading payment history…</p>}
+          {addingPaymentId === record.id && <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]"><label className="text-[10px] text-white/45">Amount<input type="number" min="0" step="0.01" value={paymentDrafts[record.id]?.amount || ""} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: e.target.value, date: rows[record.id]?.date ?? localToday(), quantity: rows[record.id]?.quantity || "" } }))} placeholder="$0.00" className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label><label className="text-[10px] text-white/45">{record.category === "Software" ? "Paid on" : "Purchased on"}<input type="date" value={paymentDrafts[record.id]?.date ?? localToday()} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: rows[record.id]?.amount || "", date: e.target.value, quantity: rows[record.id]?.quantity || "" } }))} className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label>{record.category === "Merch" ? <label className="text-[10px] text-white/45">Quantity<input type="number" min="0" step="1" value={paymentDrafts[record.id]?.quantity || ""} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: rows[record.id]?.amount || "", date: rows[record.id]?.date ?? localToday(), quantity: e.target.value } }))} className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label> : <div/>}<button type="button" disabled={paymentSaving === record.id || !paymentDrafts[record.id]?.amount} onClick={() => void addPayment(record)} className="self-end rounded-md bg-[#FD52AF] px-3 py-2 text-xs font-semibold text-black disabled:opacity-40">{paymentSaving === record.id ? "Saving…" : "Save"}</button></div>}
+        </div>}
+        </div>;
+  const renderVendorSection = (vendor: string, items: FinanceRecord[]) => {
+    // A search match inside the section should be visible without another click.
+    const open = openVendor === vendor || Boolean(query.trim());
+    const sum = (value: (record: FinanceRecord) => number) => items.reduce((total, record) => total + value(record), 0);
+    const panelId = `finance-vendor-${vendor.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+    return <div key={vendor} className="border-b border-white/[.06] last:border-0">
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpenVendor(open ? "" : vendor)} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_2rem] items-center gap-2 px-3 py-3 text-left transition hover:bg-white/[.025] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_2rem] sm:gap-4 sm:px-5">
+        <span className="flex min-w-0 items-center gap-2.5"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{vendor}</span><span className="block truncate text-xs text-white/45">{items.map(record => record.name).join(" · ")}</span></span><ChevronDown size={15} className={`shrink-0 text-white/40 transition-transform ${open ? "rotate-180" : ""}`}/></span>
+        <span className={`inline-flex justify-self-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${categoryTone[items[0].category]}`}>{items[0].category}</span>
+        <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{filter === "Recurring" ? <>{exactCash(sum(record => recurringCost(record, recurringView)))}{recurringView === "monthly" && items.every(record => record.frequency === "annual") && <span className="block text-[10px] font-normal text-white/45">{exactCash(sum(currentRate))}/yr</span>}</> : cash(sum(trackedAmount))}</span>
+      </button>
+      {open && <div id={panelId} className="ml-3 border-l border-t border-white/[.08] sm:ml-5">{items.map(record => renderRecord(record, true))}</div>}
+    </div>;
+  };
+
+  const activeRecurringCount = records.filter(isRecurring).length;
   const today = new Date().toISOString().slice(0, 10);
   const upcomingRenewals = records.filter(r => r.category === "Software" && r.status === "active" && r.renewal_date && r.renewal_date >= today).sort((a, b) => a.renewal_date!.localeCompare(b.renewal_date!));
   const recurringDisplay = recurringView === "monthly" ? totals.monthly : totals.annual;
 
   return <section className="space-y-7 text-white">
-    <header className="flex items-center gap-3">
-      <h2 className="text-2xl font-bold tracking-tight">Finance</h2>
-      <button type="button" onClick={openNew} aria-label="Add expense" title="Add expense" className="grid h-11 w-11 place-items-center rounded-full bg-[#FD52AF] text-2xl font-semibold leading-none text-black transition hover:bg-[#ff77c0] focus:outline-none focus:ring-2 focus:ring-[#FD52AF] focus:ring-offset-2 focus:ring-offset-black">+</button>
+    <header className="flex items-center gap-1">
+      <h2 className="text-2xl font-black tracking-tight sm:text-3xl">FINANCE</h2>
+      <button type="button" onClick={openNew} aria-label="Add expense" title="Add expense" className="grid h-11 w-11 place-items-center rounded-xl text-3xl font-extrabold leading-none text-[#FD52AF] transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">+</button>
     </header>
 
     <section aria-label="Financial overview">
       <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold">Financial overview</h3><div className="flex rounded-lg bg-white/[.05] p-1" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button key={v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
-      <div className="grid w-full grid-cols-3 gap-2">
-        <Kpi label={recurringView === "monthly" ? "MONTHLY" : "ANNUAL"} value={activeRecurringCount ? `${cash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} accent="pink" />
-        <Kpi label="MERCH" value={cash(totals.merch)} onClick={() => setFilter("Merch")} accent="amber" />
+      <div className="grid w-full grid-cols-2 gap-2">
+        <Kpi label={recurringView === "monthly" ? "MONTHLY" : "ANNUAL"} value={activeRecurringCount ? `${exactCash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} onClick={() => setFilter(filter === "Recurring" ? "All" : "Recurring")} selected={filter === "Recurring"} accent="pink" />
         <Kpi label="TOTAL" value={cash(totals.total)} onClick={() => setFilter("All")} accent="blue" />
       </div>
     </section>
 
     <section className="rounded-xl border border-white/[.08] bg-[#111114] p-4 sm:p-5" aria-label="Spending breakdown">
-      <div aria-label="Tracked costs by category; select a category to see its expenses" className="grid h-44 grid-cols-3 gap-4 border-b border-white/[.08] px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = category === "Software" ? "#7dd3fc" : category === "Merch" ? "#fcd34d" : "#c4b5fd"; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setChartCategory(selected ? null : category)} className={`flex min-w-0 flex-col items-center justify-end gap-2 rounded-md outline-none transition focus-visible:ring-2 focus-visible:ring-[#FD52AF] ${selected ? "bg-white/[.035]" : "hover:bg-white/[.02]"}`}><div className="flex h-28 w-full max-w-28 flex-col justify-end"><span className="mb-2 text-center text-xs font-semibold tabular-nums sm:text-sm" style={{ color }}>{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter]" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value ? `0 0 18px ${color}44` : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="pb-2 text-center text-xs font-semibold sm:text-sm" style={{ color }}>{category}</span></button>; })}</div>
-      {chartCategory && <div className="mt-4 overflow-hidden rounded-lg border border-white/[.07]" aria-live="polite"><div className="flex items-center justify-between border-b border-white/[.07] bg-white/[.025] px-3 py-2.5"><h4 className="text-xs font-semibold">{chartCategory} expenses</h4><span className="text-xs tabular-nums text-white/55">{cash(breakdown.find(item => item.category === chartCategory)?.value || 0)}</span></div>{records.filter(record => record.category === chartCategory).length ? <div className="divide-y divide-white/[.06]">{records.filter(record => record.category === chartCategory).map(record => <div key={record.id} className="flex items-start justify-between gap-3 px-3 py-2.5"><div className="min-w-0"><p className="truncate text-xs font-medium">{record.name}</p><p className="mt-0.5 text-[10px] text-white/40">{record.vendor || (record.category === "Software" ? `${record.frequency || "Recurring"} subscription` : "")}{record.category === "Software" && record.frequency ? ` · ${record.frequency}` : ""}</p>{record.payment_instances?.length ? <ul className="mt-2 space-y-1 border-l border-white/10 pl-2.5">{record.payment_instances.map(payment => <li key={payment.id} className="flex justify-between gap-4 text-[10px] text-white/45"><span>{payment.purchased_on ? dateLabel(payment.purchased_on) : "Date not set"}{payment.quantity ? ` · ${payment.quantity} units` : ""}</span><span className="shrink-0 tabular-nums">{cash(payment.amount)}</span></li>)}</ul> : null}</div><span className="shrink-0 text-xs font-semibold tabular-nums">{cash(trackedAmount(record))}</span></div>)}</div> : <p className="px-3 py-4 text-xs text-white/45">No {chartCategory.toLowerCase()} expenses are recorded.</p>}</div>}
+      <div aria-label="Tracked costs by category; select a category to filter the expense tracker" className="grid h-44 grid-cols-3 gap-4 border-b border-white/[.08] px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = category === "Software" ? "#7dd3fc" : category === "Merch" ? "#fcd34d" : "#c4b5fd"; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setFilter(selected ? "All" : category)} className="group flex min-w-0 flex-col items-center justify-end gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]"><div className="flex h-28 w-full max-w-28 flex-col justify-end"><span className="mb-2 text-center text-xs font-semibold tabular-nums transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter,box-shadow] group-hover:brightness-110" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value && selected ? "inset 0 0 1.25rem rgba(255,255,255,.65)" : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="pb-2 text-center text-xs font-semibold transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{category}</span></button>; })}</div>
     </section>
 
     {upcomingRenewals.length > 0 && <details className="rounded-xl border border-white/[.08] bg-[#111114] px-4 py-3"><summary className="cursor-pointer text-xs font-semibold text-white/75">Upcoming renewals <span className="ml-1 font-normal text-white/40">{upcomingRenewals.length}</span></summary><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{upcomingRenewals.map(r => <button key={r.id} onClick={() => openEdit(r)} className="flex items-center justify-between gap-3 rounded-lg bg-white/[.03] px-3 py-2 text-left text-xs hover:bg-white/[.06]"><span className="truncate">{r.vendor || r.name}</span><span className="shrink-0 text-white/50">{dateLabel(r.renewal_date)}</span></button>)}</div></details>}
 
     <section aria-label="Expense tracker">
-      <div className="mb-3"><h3 className="text-sm font-semibold">Expense tracker</h3></div>
+      {filter !== "All" && <div className="mb-3 flex min-h-8 items-center justify-between gap-3"><h3 className="text-sm font-semibold">{filter === "Recurring" ? `${recurringView === "monthly" ? "Monthly" : "Annual"} breakdown` : chartCategory}</h3><button type="button" onClick={() => setFilter("All")} className="rounded-md px-2 py-1.5 text-xs font-semibold text-[#ff9dcd] hover:bg-white/[.08] hover:text-white">Show all</button></div>}
       <div className="mb-3">
         <label className="sr-only" htmlFor="finance-search">Search expenses</label><input id="finance-search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search item or vendor" className="w-full rounded-lg border border-white/10 bg-[#111114] px-3 py-2.5 text-sm outline-none placeholder:text-white/35 focus:border-[#FD52AF]/60" />
       </div>
       {notice && <p role="status" className="mb-3 text-xs text-[#FD52AF]">{notice}</p>}
-      {loadError ? <div role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[.06] p-4 text-sm text-rose-100">{loadError}<button className="ml-3 underline" onClick={() => void load()}>Try again</button></div> : loading ? <div className="rounded-xl border border-white/[.08] bg-[#111114] p-6 text-sm text-white/50">Loading expenses…</div> : filtered.length === 0 ? <div className="rounded-xl border border-white/[.08] bg-[#111114] p-6 text-sm text-white/50">{records.length ? "No expenses match your search." : "No expenses yet. Add one to start tracking."}</div> : <div className="overflow-hidden rounded-xl border border-white/[.08] bg-[#111114]">
-        <div>{filtered.map(record => <div key={record.id} className="border-b border-white/[.06] last:border-0">
-        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-3 transition hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:gap-4 sm:px-5">
-          <button type="button" onClick={() => record.category === "Merch" || record.category === "Software" ? void togglePayments(record) : openEdit(record)} aria-expanded={record.category === "Merch" || record.category === "Software" ? expandedId === record.id : undefined} className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]">
-          <span className="flex min-w-0 items-center gap-2.5">{record.thumbnail_url && <img src={record.thumbnail_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" loading="lazy" />}<span className="min-w-0"><span className="block truncate text-sm font-semibold">{record.name}</span><span className="block truncate text-xs text-white/45">{record.vendor || "Vendor not set"}</span></span></span>
-          {(record.category === "Merch" || record.category === "Software") && <ChevronDown size={15} className={`shrink-0 text-white/40 transition-transform ${expandedId === record.id ? "rotate-180" : ""}`}/>}
-          </button>
-          <span className={`inline-flex justify-self-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${categoryTone[record.category]}`}>{record.category}</span>
-          <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{record.payment_instances?.length ? cash(trackedAmount(record)) : actual(record) !== null ? cash(actual(record)!) : record.amount !== null ? cash(record.amount) : "—"}</span>
-          <span className="flex items-center gap-1"><input ref={node => { receiptInputs.current[record.id] = node; }} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" aria-label={`Choose receipt for ${record.name}`} onChange={event => void uploadReceipt(record, event.currentTarget.files?.[0])}/>{Boolean(record.receipt_paths?.length) && <button type="button" title="View receipts" aria-label={`View ${record.receipt_paths?.length} receipts for ${record.name}`} onClick={() => void showReceipts(record)} className="relative grid h-8 w-8 place-items-center rounded-lg text-white/55 hover:bg-white/[.08] hover:text-white"><Paperclip size={15}/><span className="absolute -right-0.5 -top-0.5 text-[9px] font-bold text-[#ff9dcd]">{record.receipt_paths?.length}</span></button>}<button type="button" title="Add receipt" aria-label={`Add receipt to ${record.name}`} disabled={receiptBusyId === record.id} onClick={() => receiptInputs.current[record.id]?.click()} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-[#ff9dcd] transition hover:border-[#FD52AF]/50 hover:bg-[#FD52AF]/10 disabled:opacity-40"><Plus size={16}/></button></span>
-        </div>
-        {(record.category === "Merch" || record.category === "Software") && expandedId === record.id && <div className="border-t border-white/[.06] bg-black/20 px-4 py-3 sm:px-6">
-          <div className="mb-3 flex items-center justify-between gap-3"><p className="text-xs font-semibold text-white/70">{record.category === "Software" ? "Payment history" : "Purchase history"}<span className="ml-2 font-normal text-white/40">{paymentRows[record.id]?.length || 0} entries</span></p><button type="button" onClick={() => openEdit(record)} className="text-xs text-[#ff9dcd] hover:text-white">Edit item</button></div>
-          {paymentRows[record.id] ? paymentRows[record.id].length ? <div className="mb-3 divide-y divide-white/[.06] rounded-lg border border-white/[.07]">{paymentRows[record.id].map(payment => <div key={payment.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs"><span className="text-white/55">{payment.purchased_on ? dateLabel(payment.purchased_on) : "Date not set"}{payment.quantity ? ` · ${payment.quantity} units` : ""}{payment.notes ? ` · ${payment.notes}` : ""}</span><span className="font-semibold tabular-nums">{cash(payment.amount)}</span></div>)}</div> : <p className="mb-3 text-xs text-white/40">No individual payments recorded yet.</p> : <p className="mb-3 text-xs text-white/40">Loading payment history…</p>}
-          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]"><label className="text-[10px] text-white/45">Amount<input type="number" min="0" step="0.01" value={paymentDrafts[record.id]?.amount || ""} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: e.target.value, date: rows[record.id]?.date ?? localToday(), quantity: rows[record.id]?.quantity || "" } }))} placeholder="$0.00" className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label><label className="text-[10px] text-white/45">{record.category === "Software" ? "Paid on" : "Purchased on"}<input type="date" value={paymentDrafts[record.id]?.date ?? localToday()} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: rows[record.id]?.amount || "", date: e.target.value, quantity: rows[record.id]?.quantity || "" } }))} className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label>{record.category === "Merch" ? <label className="text-[10px] text-white/45">Quantity<input type="number" min="0" step="1" value={paymentDrafts[record.id]?.quantity || ""} onChange={e => setPaymentDrafts(rows => ({ ...rows, [record.id]: { amount: rows[record.id]?.amount || "", date: rows[record.id]?.date ?? localToday(), quantity: e.target.value } }))} className="mt-1 w-full rounded-md border border-white/10 bg-[#111114] px-2.5 py-2 text-xs text-white"/></label> : <div/>}<button type="button" disabled={paymentSaving === record.id || !paymentDrafts[record.id]?.amount} onClick={() => void addPayment(record)} className="self-end rounded-md bg-[#FD52AF] px-3 py-2 text-xs font-semibold text-black disabled:opacity-40">{paymentSaving === record.id ? "Saving…" : "+ Add entry"}</button></div>
-        </div>}
-        </div>)}</div>
+      {loadError ? <div role="alert" className="rounded-xl border border-rose-300/20 bg-rose-300/[.06] p-4 text-sm text-rose-100">{loadError}<button className="ml-3 underline" onClick={() => void load()}>Try again</button></div> : loading ? <div className="rounded-xl border border-white/[.08] bg-[#111114] p-6 text-sm text-white/50">Loading expenses…</div> : filtered.length === 0 ? <div className="rounded-xl border border-white/[.08] bg-[#111114] p-6 text-sm text-white/50">{records.length ? query.trim() || !chartCategory ? "No expenses match your search." : `No ${chartCategory.toLowerCase()} expenses yet.` : "No expenses yet. Add one to start tracking."}</div> : <div className="overflow-hidden rounded-xl border border-white/[.08] bg-[#111114]">
+        <div>{entries.map(entry => entry.vendor ? renderVendorSection(entry.vendor, entry.records) : renderRecord(entry.records[0]))}</div>
       </div>}
-      <p className="mt-2 text-[11px] text-white/35">Only payments with a recorded amount and date count toward actual spending.</p>
     </section>
 
     {editor && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setEditor(null); }}>
@@ -223,7 +309,7 @@ export default function FinanceTab() {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><div>{editor.id && <button type="button" disabled={saving} onClick={() => void remove()} className="text-xs text-rose-300 hover:text-rose-200 disabled:opacity-50">Delete expense</button>}</div><div className="flex gap-2"><button type="button" disabled={saving} onClick={() => setEditor(null)} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/70 hover:bg-white/5">Cancel</button><button disabled={saving} className="rounded-lg bg-[#FD52AF] px-4 py-2 text-sm font-semibold text-black hover:bg-[#ff77c0] disabled:opacity-50">{saving ? "Saving…" : "Save expense"}</button></div></div>
       </form>
     </div>}
-    {receiptViewer && <div className="fixed inset-0 z-[120] grid place-items-center bg-black/75 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setReceiptViewer(null); }}><section role="dialog" aria-modal="true" aria-label={`Receipts for ${receiptViewer.title}`} className="w-full max-w-lg rounded-2xl border border-[#FD52AF]/30 bg-[#141417] p-5 shadow-2xl"><div className="mb-4 flex items-center"><h3 className="mr-auto truncate font-semibold text-white">Receipts · {receiptViewer.title}</h3><button type="button" aria-label="Close receipts" onClick={() => setReceiptViewer(null)} className="rounded-lg px-2 py-1 text-xl text-white/55 hover:bg-white/10">×</button></div>{receiptViewer.receipts.length ? <ul className="space-y-2">{receiptViewer.receipts.map((receipt, index) => <li key={receipt.path}><a href={receipt.url} target="_blank" rel="noreferrer" className="block rounded-lg border border-white/10 px-3 py-3 text-sm text-[#ff9dcd] hover:border-[#FD52AF]/40 hover:bg-white/[.04]">Receipt {index + 1} · {receipt.path.split("/").at(-1)}</a></li>)}</ul> : <p className="text-sm text-white/50">No receipts attached.</p>}</section></div>}
+    {receiptViewer && <div className="fixed inset-0 z-[120] grid place-items-center bg-black/75 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setReceiptViewer(null); }}><section role="dialog" aria-modal="true" aria-label={`Receipts for ${receiptViewer.title}`} className="w-full max-w-lg rounded-2xl border border-[#FD52AF]/30 bg-[#141417] p-5 shadow-2xl"><div className="mb-4 flex items-center"><h3 className="mr-auto truncate font-semibold text-white">Receipts · {receiptViewer.title}</h3><button type="button" aria-label="Close receipts" onClick={() => setReceiptViewer(null)} className="rounded-lg px-2 py-1 text-xl text-white/55 hover:bg-white/10">×</button></div>{receiptViewer.receipts.length ? <ul className="space-y-2">{receiptViewer.receipts.map((receipt, index) => <li key={receipt.path}><a href={receipt.url} target="_blank" rel="noreferrer" className="block rounded-lg border border-white/10 px-3 py-3 text-sm text-[#ff9dcd] hover:border-[#FD52AF]/40 hover:bg-white/[.04]">Receipt {index + 1} · {receiptFileName(receipt.path)}</a></li>)}</ul> : <p className="text-sm text-white/50">No receipts attached.</p>}</section></div>}
   </section>;
 }
 
@@ -232,11 +318,11 @@ function statusOptions(category: Category): [string, string][] {
   if (category === "Merch") return [["active", "Idea"], ["planned", "Planned"], ["ordered", "Ordered"], ["received", "Received"], ["cancelled", "Cancelled"]];
   return [["planned", "Planned"], ["running", "Running"], ["completed", "Completed"], ["cancelled", "Cancelled"]];
 }
-function Kpi({ label, value, accent, onClick }: { label: string; value: string; accent: string; onClick?: () => void }) {
+function Kpi({ label, value, accent, onClick, selected }: { label: string; value: string; accent: string; onClick?: () => void; selected?: boolean }) {
   const tone: Record<string, string> = { pink: "border-pink-400/25 bg-pink-400/[.06] text-pink-300", amber: "border-amber-300/25 bg-amber-300/[.06] text-amber-200", violet: "border-violet-300/25 bg-violet-300/[.06] text-violet-200", blue: "border-sky-300/25 bg-sky-300/[.06] text-sky-200" };
   const labelTone: Record<string, string> = { pink: "text-pink-300", amber: "text-amber-200", violet: "text-violet-200", blue: "text-sky-200" };
   const content = <><p className={`truncate text-[11px] font-semibold sm:text-xs ${labelTone[accent] || "text-white/55"}`}>{label}</p><p className={`mt-1.5 truncate text-lg font-semibold tracking-tight tabular-nums sm:text-xl ${tone[accent]?.split(" ").at(-1) || "text-white"}`}>{value}</p></>;
-  return onClick ? <button onClick={onClick} className={`min-w-0 rounded-xl border p-2.5 text-left transition hover:brightness-125 sm:p-3 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</button> : <div className={`min-w-0 rounded-xl border p-2.5 sm:p-3 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</div>;
+  return onClick ? <button type="button" aria-pressed={selected} onClick={onClick} className={`min-w-0 rounded-xl border p-2.5 text-left transition hover:brightness-125 sm:p-3 ${tone[accent] || "border-white/[.08] bg-[#111114]"} ${selected ? "shadow-[0_0_1rem_currentColor] brightness-125" : ""}`}>{content}</button> : <div className={`min-w-0 rounded-xl border p-2.5 sm:p-3 ${tone[accent] || "border-white/[.08] bg-[#111114]"}`}>{content}</div>;
 }
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   const style = "mt-1 w-full rounded-lg border border-white/10 bg-[#0c0c0f] px-3 py-2 text-sm text-white outline-none focus:border-[#FD52AF]/60";

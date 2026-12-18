@@ -10,6 +10,7 @@ import { getBrandArtUrl } from "@/lib/brandPitchStorage";
 import { songPipelineKey, type SongPipelineKey } from "@/lib/songWorkflow";
 import SongProductionProgress, { ProductionStageIcon } from "@/components/admin/SongProductionProgress";
 import SongWorkspace from "@/components/admin/SongWorkspace";
+import ReleaseSchedule from "@/components/admin/ReleaseSchedule";
 import { sfx } from "@/lib/sfx";
 
 type PipelineKey = SongPipelineKey | "complete";
@@ -158,6 +159,7 @@ export default function SongTracker() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [creating, setCreating] = useState(false);
   const [songInfo, setSongInfo] = useState<SongRow | null>(null);
@@ -283,10 +285,13 @@ export default function SongTracker() {
   }
 
   return <section className="song-portfolio">
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-black tracking-tight sm:text-3xl">Songs</h1></div>
-      <button type="button" onClick={() => setAdding(value => !value)} className="rounded-xl bg-[#FD52AF] px-4 py-3 text-sm font-extrabold text-[#170d14] shadow-[0_8px_28px_rgba(253,82,175,.16)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">{adding ? "Cancel" : "+ Add Song"}</button>
+    <header className="mb-5 flex items-center gap-1">
+      <h1 className="text-2xl font-black tracking-tight sm:text-3xl">SONGS</h1>
+      <button type="button" aria-label={adding ? "Cancel adding song" : "Add song"} aria-expanded={adding} title={adding ? "Cancel" : "Add song"} onClick={() => setAdding(value => !value)} className="grid h-11 w-11 place-items-center rounded-xl text-3xl font-extrabold leading-none text-[#FD52AF] transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">{adding ? "×" : "+"}</button>
+      <button type="button" aria-haspopup="dialog" aria-expanded={scheduleOpen} onClick={() => setScheduleOpen(true)} className={`ml-auto min-h-11 rounded-xl border border-[#FD52AF] px-4 text-sm font-extrabold tracking-wide transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${scheduleOpen ? "bg-[#FD52AF] text-[#170d14]" : "text-[#FD52AF]"}`}>RELEASE</button>
     </header>
+
+    {scheduleOpen && <ReleaseSchedule songs={songs} today={today} loading={loading} onClose={() => setScheduleOpen(false)} onSaved={(songId, release_date) => setSongs(rows => rows.map(row => row.id === songId ? { ...row, release_date } : row))}/>}
 
     <section aria-label="Songs by production stage" className="mb-5 grid min-w-0 grid-cols-5 gap-1.5">
       {[{ key: "all", label: "ALL SONGS", color: "#E8E8EF", count: songs.length },

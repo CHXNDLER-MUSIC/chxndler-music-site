@@ -8,6 +8,7 @@ import SongContent from "@/components/admin/SongContent";
 import OutreachWorkspace from "@/components/admin/OutreachWorkspace";
 import SongWorkspaceOverview from "@/components/admin/SongWorkspaceOverview";
 import MusicVideoWorkspace from "@/components/admin/MusicVideoWorkspace";
+import type { CardCopyTask, ChxndlerCard } from "@/lib/chxndlerCard";
 import SongDetailsEditor from "@/components/admin/SongDetailsEditor";
 import { type PostReleaseKey, type PostReleaseState } from "@/components/admin/PostReleaseIconRow";
 
@@ -27,7 +28,7 @@ type MusicVideoProject = {
   next_action: string; assigned_videographer: Record<string, unknown>;
 };
 type Profile = {
-  song: SongProfile; postRelease: PostReleaseState; meaning: string; lyricUrl: string; coverUrl: string;
+  song: SongProfile; postRelease: PostReleaseState; meaning: string; lyricUrl: string; coverUrl: string; card: ChxndlerCard | null; copyTask: CardCopyTask | null; element: string;
   recordingDetails: Array<{ recording_key: string; song_details: Record<string, any>; profile?: Record<string, any>; subgenres?: string[]; similar_artists?: string[]; moods?: string[]; lyrical_themes?: string[]; production_style?: string | null; energy_level?: string | null; vocal_characteristics?: string[]; listening_occasions?: string[] }>;
   compositionDetails: Record<string, any>;
   musicVideo: MusicVideoProject | null;
@@ -210,7 +211,7 @@ export default function SongWorkspace({ id, embedded = false, onBack }: { id: st
         </details>
       </div>}
 
-      {tab === "Practice" && <SongPractice songId={song.id} title={song.title} slug={song.slug} bpm={song.bpm} musicalKey={song.musical_key || ""} capoFret={song.capo_fret} chordShape={song.chord_shape || ""} initialLyrics={song.lyrics || lyrics} initialNotes={song.practice_notes || ""} initialOneLiner={performanceSource.oneLiner} initialIntro={performanceSource.intro} onSaveSetup={savePracticeSetup} onSaveLyrics={savePracticeLyrics} onSaveNotes={savePracticeNotes} />}
+      {tab === "Practice" && <SongPractice card={profile.card} copyTask={profile.copyTask} element={profile.element} onCardSaved={(card, copyTask) => setProfile(current => current ? { ...current, card, copyTask, element: card.element } : current)} songId={song.id} title={song.title} slug={song.slug} bpm={song.bpm} musicalKey={song.musical_key || ""} capoFret={song.capo_fret} chordShape={song.chord_shape || ""} initialLyrics={song.lyrics || lyrics} initialNotes={song.practice_notes || ""} initialOneLiner={performanceSource.oneLiner} initialIntro={performanceSource.intro} onSaveSetup={savePracticeSetup} onSaveLyrics={savePracticeLyrics} onSaveNotes={savePracticeNotes} />}
       {tab === "Content" && showMusicVideoProject && profile.musicVideo ? <div><button type="button" onClick={() => setShowMusicVideoProject(false)} className="mb-3 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-semibold text-white/65 transition hover:border-[#EF43A3]/40 hover:text-white">← Back to Content</button><MusicVideoWorkspace id={profile.musicVideo.id} embedded /></div> : tab === "Content" && <SongContent songId={song.id} songTitle={song.title} artworkUrl={profile.coverUrl} musicVideo={profile.musicVideo} musicVideoComplete={profile.postRelease.musicVideo} onCreateMusicVideo={() => void createVideo("Content")} onOpenMusicVideo={openMusicVideoProject} />}
       {tab === "Outreach" && <OutreachWorkspace initialSection="pitches" initialSongId={song.id} />}
       {busy && <p role="status" className="mt-3 text-xs text-white/40">Saving…</p>}

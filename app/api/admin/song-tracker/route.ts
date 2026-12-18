@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isHiddenAdminSong, normalizeSongTitle } from "@/lib/hiddenAdminSongs";
 import { slugify } from "@/lib/slug";
 import { isCoverArtSection } from "@/lib/songTaskSchedule";
+import { songTaskTitle } from "@/lib/chxndlerCardTask";
 import { youtubeSkyFor } from "@/lib/sky-youtube";
 
 export async function GET() {
@@ -15,7 +16,7 @@ export async function GET() {
     db.from("songs").select("id,title,slug,is_released,release_date,updated_at,audio_status,collaboration_opportunities,video_concept,collaboration_enabled,production_stages,production_tracking_started,production_progress_verified,ready_for_collab,collab_interests,collaboration_description,workflow_stage,next_action,next_action_manual,created_at,sky_video_url,youtube_music_video_url,spotify_url,karaoke_url,practice_notes").order("title", { ascending: true }),
     db.from("collaboration_requests").select("id,song_id,status,submitted_at,contribution_type"),
     db.from("music_video_projects").select("id,song_id,status,visibility,next_action,assigned_videographer,public_concept,public_status,project_type,collaboration_stage"),
-    db.from("admin_tasks").select("id,song_id,content_item_id,title,status,priority,due_at,created_at").neq("status", "done").not("song_id", "is", null).order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }),
+    db.from("admin_tasks").select("id,song_id,content_item_id,title,status,priority,due_at,created_at,song_workflow_key").neq("status", "done").not("song_id", "is", null).order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }),
     db.from("outreach_records").select("id,song_id,status,category").not("song_id", "is", null),
     db.from("sync_opportunities").select("id,song_id,status").not("song_id", "is", null),
     db.from("sync_placements").select("id,song_id").not("song_id", "is", null),
@@ -43,7 +44,7 @@ export async function GET() {
   // Projects are an additive feature and may not be migrated in this environment yet.
   const videoRows = videos.error ? [] : videos.data || [];
   const requestRows = requests.error ? [] : requests.data || [];
-  const taskRows = (tasks.error ? [] : tasks.data || []).filter(task => !isCoverArtSection(task));
+  const taskRows = (tasks.error ? [] : tasks.data || []).filter(task => !isCoverArtSection(task)).map(task => ({ ...task, title: songTaskTitle(task) }));
   const outreachRows = outreach.error ? [] : outreach.data || [];
   const syncRows = sync.error ? [] : sync.data || [];
   const placementRows = placements.error ? [] : placements.data || [];

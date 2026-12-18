@@ -38,3 +38,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (error || !data) return NextResponse.json({ error: "Unable to save this purchase." }, { status: 500 });
   return NextResponse.json({ payment: data }, { status: 201 });
 }
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await gate();
+  if (denied) return denied;
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Choose a valid expense." }, { status: 400 });
+  const body = await request.json().catch(() => null);
+  const paymentId = body?.paymentId;
+  if (typeof paymentId !== "string" || !/^[0-9a-f-]{36}$/i.test(paymentId)) return NextResponse.json({ error: "Choose a valid payment." }, { status: 400 });
+  const db = getSupabaseAdmin();
+  const { data: removed, error } = await db.from("finance_purchase_instances").delete().eq("id", paymentId).eq("finance_record_id", id).select("id").maybeSingle();
+  if (error) return NextResponse.json({ error: "Unable to remove this payment." }, { status: 500 });
+  if (!removed) return NextResponse.json({ error: "This payment could not be found." }, { status: 404 });
+
+  // Clean up the payment's receipts. Files are only deleted once nothing references them.
+  const { data: record } = await db.from("finance_records").select("receipt_paths").eq("id", id).maybeSingle();
+  const paths = Array.isArray(record?.receipt_paths) ? record.receipt_paths as string[] : [];
+  const prefix = `${id}/payments/${paymentId}/`;
+  const orphaned = paths.filter(path => path.startsWith(prefix));
+  if (orphaned.length) {
+    const { error: updateError } = await db.from("finance_records").update({ receipt_paths: paths.filter(path => !path.startsWith(prefix)), updated_at: new Date().toISOString() }).eq("id", id);
+    if (!updateError) await db.storage.from("finance-receipts").remove(orphaned);
+  }
+  return NextResponse.json({ ok: true });
+}
