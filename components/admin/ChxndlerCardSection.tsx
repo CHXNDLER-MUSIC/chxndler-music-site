@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { getCardImageUrl } from "@/lib/supabaseCardUrl";
+import { songCardText } from "@/lib/songCards";
 import { CARD_ELEMENTS, isCardCopyComplete, type CardCopyTask, type ChxndlerCard } from "@/lib/chxndlerCard";
 
 const elementStyles: Record<string, { color: string; icon: string }> = {
@@ -27,7 +28,10 @@ export default function ChxndlerCardSection({ songId, title, element, card, copy
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
-  const imageUrl = card ? getCardImageUrl(card.name) : "";
+  // Until a card is saved, show the song's approved text and any art already uploaded for it.
+  const approved = card ? null : songCardText(title);
+  const shown = card || (approved && { oneLiner: approved.oneLiner, powers: approved.powers });
+  const imageUrl = getCardImageUrl(card?.name || title);
   useEffect(() => setImageMissing(false), [imageUrl]);
 
   const elementName = (card?.element || element).trim().toUpperCase();
@@ -37,9 +41,9 @@ export default function ChxndlerCardSection({ songId, title, element, card, copy
   function startEditing() {
     setMessage(null);
     setDraft({
-      element: elementName, oneLiner: card?.oneLiner || "",
-      power1Name: card?.powers[0]?.name || "", power1Description: card?.powers[0]?.description || "",
-      power2Name: card?.powers[1]?.name || "", power2Description: card?.powers[1]?.description || "",
+      element: elementName, oneLiner: shown?.oneLiner || "",
+      power1Name: shown?.powers[0]?.name || "", power1Description: shown?.powers[0]?.description || "",
+      power2Name: shown?.powers[1]?.name || "", power2Description: shown?.powers[1]?.description || "",
     });
   }
   const set = (field: keyof Draft, value: string) => setDraft(current => current && { ...current, [field]: value });
@@ -70,9 +74,9 @@ export default function ChxndlerCardSection({ songId, title, element, card, copy
       {copyTask && !copyDone && <span title="Task: Create 1 liner + 2 powers" className="shrink-0 rounded-full border border-[#FACC15]/50 px-2.5 py-1 text-[.65rem] font-bold uppercase tracking-wide text-[#FACC15]">Task to do</span>}
     </button>
     {open && <div id="chxndler-card-panel" className="mt-4 grid gap-5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-      {card && !imageMissing
+      {!imageMissing
         ? <img src={imageUrl} alt={`${title} CHXNDLER card`} onError={() => setImageMissing(true)} className="mx-auto h-auto w-full max-w-[14rem] self-start rounded-xl" />
-        : <div className="mx-auto grid aspect-[5/7] w-full max-w-[14rem] place-items-center self-start rounded-xl border border-dashed border-white/15 p-4 text-center text-xs text-white/45">{card ? "Card image not uploaded yet." : "No card created yet."}</div>}
+        : <div className="mx-auto grid aspect-[5/7] w-full max-w-[14rem] place-items-center self-start rounded-xl border border-dashed border-white/15 p-4 text-center text-xs text-white/45">Card image not uploaded yet.</div>}
       {draft ? <form onSubmit={event => void save(event)} className="min-w-0 space-y-4">
         <label className={`block ${labelClass}`}>Element<select required value={draft.element} onChange={event => set("element", event.target.value)} className={inputClass}><option value="">Choose an element</option>{CARD_ELEMENTS.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
         <label className={`block ${labelClass}`}>1 Liner<textarea rows={2} maxLength={500} value={draft.oneLiner} onChange={event => set("oneLiner", event.target.value)} className={`${inputClass} resize-y`} /></label>
@@ -86,12 +90,13 @@ export default function ChxndlerCardSection({ songId, title, element, card, copy
       </form> : <div className="min-w-0">
         <dl className="space-y-4">
           <div><dt className={labelClass}>Element</dt><dd className="mt-1 flex items-center gap-2 text-base font-bold" style={{ color: elementStyle?.color }}>{elementStyle && <img src={elementStyle.icon} alt="" className="h-6 w-6 object-contain" />}{elementName || "Not set"}</dd></div>
-          <div><dt className={labelClass}>1 Liner</dt><dd className="mt-1 break-words text-base leading-6 text-white">{card?.oneLiner || "Not set"}</dd></div>
+          <div><dt className={labelClass}>1 Liner</dt><dd className="mt-1 break-words text-base leading-6 text-white">{shown?.oneLiner || "Not set"}</dd></div>
           {[0, 1].map(index => {
-            const power = card?.powers[index];
+            const power = shown?.powers[index];
             return <div key={index}><dt className={labelClass}>Power {index + 1}</dt><dd className="mt-1 break-words"><span className="block text-base font-bold text-white">{power?.name || "Not set"}</span>{power?.description && <span className="mt-1 block text-sm leading-6 text-white/65">{power.description}</span>}</dd></div>;
           })}
         </dl>
+        {!card && <p className="mt-4 text-xs leading-5 text-white/55">{approved ? "This is the song's approved text. " : ""}The card hasn&apos;t been created yet.</p>}
         <button type="button" onClick={startEditing} className="mt-4 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/75 transition hover:border-white/30 hover:text-white">{card ? "Edit card" : "Create card"}</button>
       </div>}
       {message && <p role={message.tone === "error" ? "alert" : "status"} className={`text-sm sm:col-start-2 ${message.tone === "error" ? "text-red-200" : "text-emerald-300"}`}>{message.text}</p>}

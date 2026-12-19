@@ -24,7 +24,7 @@ interface BinderScreenProps {
   children: ReactNode;
 }
 
-/** Opaque, full-screen home of the Digital Card Binder, below the main nav. */
+/** Home of the Digital Card Binder: a glass panel below the main nav, framed like Badges. */
 export default function BinderScreen({ collectedCount, onClose, detail, onCloseDetail, children }: BinderScreenProps) {
   const screenRef = useRef<HTMLDivElement>(null);
   const hasDetail = Boolean(detail);
@@ -59,7 +59,7 @@ export default function BinderScreen({ collectedCount, onClose, detail, onCloseD
 
   return createPortal(
     <>
-      <div className={styles.navBacking} aria-hidden />
+      <div className={styles.backdrop} onClick={onClose} aria-hidden />
       <div
         ref={screenRef}
         className={styles.screen}
@@ -72,10 +72,10 @@ export default function BinderScreen({ collectedCount, onClose, detail, onCloseD
         <div className={`${styles.scroll} ${hasDetail ? styles.hidden : ""}`}>
           <div className={styles.content}>
             <header className={styles.header}>
-              <img src="/elements/binder.webp" alt="" className={styles.icon} draggable={false} />
               <h2 className={styles.title}>DIGITAL CARD BINDER</h2>
-              <p className={styles.subtitle}>Your collection from across the Heartverse.</p>
+              <div className={styles.line} aria-hidden />
               <p className={styles.count}>CARDS COLLECTED: {collectedCount}</p>
+              <p className={styles.subtitle}>Your collection from across the Heartverse.</p>
             </header>
             {children}
           </div>

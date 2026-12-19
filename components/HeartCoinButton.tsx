@@ -5,6 +5,7 @@ import { sfx } from "@/lib/sfx";
 import Image from "next/image";
 import { useProfile } from '@/contexts/ProfileContext';
 import { useHeartcoinBalance } from '@/providers/HeartcoinBalanceProvider';
+import { fetchPublicCards } from '@/lib/publicCards';
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { useBonusQuests } from '@/hooks/useBonusQuests';
 import { useElementOfDayClaim } from '@/hooks/useElementOfDayClaim';
@@ -469,6 +470,14 @@ type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   onBeamColorChange?: (color: string) => void;
 };
 
+// The sound each element makes when its card category is picked
+const ELEMENT_SOUNDS: Record<string, string> = {
+  lightning: 'lightning-spark',
+  darkness: 'shadow-glow',
+  water: 'water-ripple',
+  heart: 'heart-pulse',
+};
+
 export default function HeartCoinButton({ asChild = false, children, onClick, onHoverSound, onCloseBlueDisplay, onOpenBlueDisplay, onOpenJournal, onOpenBinder, heartCoins: externalHeartCoins = 0, onHeartCoinsChange, isActive = false, journalCompleted = false, onJournalCompleted, onClose, onBeamColorChange, ...restProps }: Props) {
   const { profile, refreshProfile, setIsJournalOpen } = useProfile();
   // Use centralized balance state from HeartcoinBalanceProvider for real-time updates
@@ -598,9 +607,6 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   const [selectedRarity, setSelectedRarity] = useState<string>('');
   const [isLoadingCards, setIsLoadingCards] = useState(false);
   const cardsFetchPromiseRef = useRef<Promise<void> | null>(null);
-  const [elementCardCounts, setElementCardCounts] = useState<Record<string, number>>({ lightning: 0, darkness: 0, water: 0, heart: 0 });
-  const [isLoadingElementCardCounts, setIsLoadingElementCardCounts] = useState(false);
-  const elementCountsFetchPromiseRef = useRef<Promise<void> | null>(null);
 
   // Update journal completion state when external prop changes
   useEffect(() => {
@@ -708,8 +714,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   // This prevents the element-change effect from resetting currentCardIndex after navigation
   const navigationCompleteRef = useRef(false);
 
-  // State for toggling HeartCoins description text
+  // The HeartCoins description, shown only by clicking the title. Opening or closing the window clears it.
   const [showHeartCoinsInfo, setShowHeartCoinsInfo] = useState(false);
+  useEffect(() => { setShowHeartCoinsInfo(false); }, [open]);
   
   useEffect(() => {
     if (typeof window !== 'undefined' && (window as any).priceHeartCoinsInitialTab) {
@@ -877,12 +884,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
     const request = (async () => {
       try {
         // Select all to avoid column-mismatch errors if gating columns are missing
-        const { data, error } = await supabaseBrowser
-          .from('cards')
-          .select('*')
-          .order('card_name');
-
-        if (error) throw error;
+        const data = await fetchPublicCards();
 
         // Normalize records: provide safe defaults for optional/gating fields
         const cardsWithCosts = (data || []).map((card: any) => ({
@@ -1232,41 +1234,15 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
     return false;
   };
 
-  // Get card counts for each element
-  const getElementCardCounts = () => {
-    return elementCardCounts;
-  };
-
-  // Load compact count data separately so the element chooser does not wait
-  // for the full card catalog and all its metadata.
-  const fetchElementCardCounts = useCallback(async () => {
-    if (elementCountsFetchPromiseRef.current) return elementCountsFetchPromiseRef.current;
-    setIsLoadingElementCardCounts(true);
-    const request = (async () => {
-      try {
-        const { data, error } = await supabaseBrowser.from('cards').select('element');
-        if (error) throw error;
-        const counts: Record<string, number> = { lightning: 0, darkness: 0, water: 0, heart: 0 };
-        (data || []).forEach((row: any) => {
-          const element = String(row?.element || '').toLowerCase();
-          if (Object.prototype.hasOwnProperty.call(counts, element)) counts[element] += 1;
-        });
-        setElementCardCounts(counts);
-      } catch (error) {
-        console.error('Error fetching element card counts:', error);
-      } finally {
-        setIsLoadingElementCardCounts(false);
-      }
-    })();
-    elementCountsFetchPromiseRef.current = request;
-    try { await request; } finally {
-      if (elementCountsFetchPromiseRef.current === request) elementCountsFetchPromiseRef.current = null;
+  // Cards per element, counted from the catalog loaded when the window opens
+  const elementCardCounts = useMemo(() => {
+    const counts: Record<string, number> = { lightning: 0, darkness: 0, water: 0, heart: 0 };
+    for (const card of cards) {
+      const element = String(card?.element || '').toLowerCase();
+      if (element in counts) counts[element] += 1;
     }
-  }, []);
-
-  useEffect(() => {
-    if (open) fetchElementCardCounts();
-  }, [open, fetchElementCardCounts]);
+    return counts;
+  }, [cards]);
 
   // Helper: after coin-related changes, refresh profile from server
   const updateHeartCoins = async (_newAmount: number) => {
@@ -2959,12 +2935,13 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   };
 
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
+    // Played first: the profile bar's onClick opens the shared display and stops this handler early
+    try { sfx.play('heart-coin', 0.8); } catch {}
     // Ensure the profile popover closes before opening HeartCoin display
     try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('closeProfilePopover')); } catch {}
     try { onClick?.(e); } catch {}
     if (!e.defaultPrevented) {
       e.preventDefault();
-      try { sfx.play('button', 0.8); } catch {}
       try { onBeamColorChange?.('white'); } catch {}
       try { onCloseBlueDisplay?.(); } catch {}
       setOpen(true);
@@ -3027,7 +3004,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
           <div
             className="heartcoin-hologram-container pointer-events-auto flex flex-col"
             style={{
-              width: 'min(92vw, 550px)',
+              width: 'min(95vw, 700px)',
               height: '100%',
               maxHeight: '100%',
               padding: '10px 14px 14px 14px',
@@ -3142,7 +3119,10 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
             </span>
             
             {/* Tabs arranged in a 2x2 grid: EARN/USE (top), MERCH/CARDS (bottom) */}
-            <div className="grid grid-cols-2 gap-1 pl-1 pr-4">
+            <div
+              // Picking any tab, even the current one, goes back to its content
+              onClickCapture={() => setShowHeartCoinsInfo(false)}
+              className="grid grid-cols-2 gap-1 pl-1 pr-4">
               {/* EARN */}
               <button
                 data-tour-id="heartcoins-earn-tab"
@@ -4725,8 +4705,18 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     }
                                     return null;
                                   })()}
-                                  <div className="relative flex items-center justify-center">
+                                  {/* Size container: artwork grows to fill the space between the title and dots */}
+                                  <div
+                                    className="flex w-full flex-1 items-center justify-center gap-2"
+                                    style={{ containerType: 'size', minHeight: '13rem' }}
+                                  >
                                     <div
+                                      style={{
+                                        // Reserve 5.5rem of width for the arrows and gaps; posters render slightly smaller
+                                        width: PHYSICAL_ITEMS[currentMerchIndex].title.toLowerCase().includes('poster')
+                                          ? 'calc(min(100cqw - 5.5rem, 100cqh) * 0.8)'
+                                          : 'min(100cqw - 5.5rem, 100cqh)'
+                                      }}
                                       className={(() => {
                                         const item = PHYSICAL_ITEMS[currentMerchIndex];
                                         const variants = getVariantOptions(item);
@@ -4736,9 +4726,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                           selectedVariantValue,
                                           userJourney: profile?.journey
                                         });
-                                        const isPoster = item.title.toLowerCase().includes('poster');
-                                        const artworkSize = isPoster ? 'w-40 h-40' : 'w-52 h-52';
-                                        return `${artworkSize} -mt-1 flex-shrink-0 transition-transform duration-200 ${
+                                        return `aspect-square flex-shrink-0 transition-transform duration-200 ${
                                           isLocked
                                             ? 'cursor-not-allowed opacity-60'
                                             : 'cursor-pointer hover:scale-105'
@@ -4785,7 +4773,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                         className="w-full h-full object-cover rounded"
                                       />
                                     </div>
-                                    {/* Navigation arrows - positioned independently */}
+                                    {/* Navigation arrows - flex items on either side of the artwork */}
                                     {/* Disabled while purchase is in progress */}
                                     <button
                                       onClick={(e) => {
@@ -4796,7 +4784,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                       }}
                                       onMouseEnter={(e) => { e.stopPropagation(); playHoverSfx(0.3) }}
                                       disabled={isPurchasing}
-                                      className={`absolute left-[-40px] top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full border border-white/60 bg-white/10 hover:bg-white/20 hover:scale-125 transition-all duration-200 ${isPurchasing ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                      className={`order-first flex flex-shrink-0 items-center justify-center w-8 h-8 rounded-full border border-white/60 bg-white/10 hover:bg-white/20 hover:scale-125 transition-all duration-200 ${isPurchasing ? 'opacity-50 cursor-not-allowed' : ''}`}
                                       style={{ boxShadow: '0 0 8px rgba(255,255,255,0.3)' }}
                                       aria-label="Previous item"
                                     >
@@ -4811,7 +4799,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                       }}
                                       onMouseEnter={(e) => { e.stopPropagation(); playHoverSfx(0.3) }}
                                       disabled={isPurchasing}
-                                      className={`absolute right-[-40px] top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 rounded-full border border-white/60 bg-white/10 hover:bg-white/20 hover:scale-125 transition-all duration-200 ${isPurchasing ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                      className={`flex flex-shrink-0 items-center justify-center w-8 h-8 rounded-full border border-white/60 bg-white/10 hover:bg-white/20 hover:scale-125 transition-all duration-200 ${isPurchasing ? 'opacity-50 cursor-not-allowed' : ''}`}
                                       style={{ boxShadow: '0 0 8px rgba(255,255,255,0.3)' }}
                                       aria-label="Next item"
                                     >
@@ -4928,22 +4916,21 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             SELECT AN ELEMENT TO VIEW CARDS
                           </div>
 
-                          {isLoadingElementCardCounts && (
+                          {isLoadingCards && cards.length === 0 && (
                             <div className="py-2 text-center text-xs text-white/60">Loading card counts…</div>
                           )}
-                          <div className="heartcoin-element-card-grid grid gap-1 justify-center place-items-center mx-auto" style={{ marginTop: '0px' }}>
+                          <div className="heartcoin-element-card-grid mx-auto mt-2 grid place-items-center gap-3">
                               {['lightning', 'darkness', 'water', 'heart'].map((element, index) => {
-                                const elementCounts = getElementCardCounts();
-                                const count = elementCounts[element] || 0;
+                                const count = elementCardCounts[element] || 0;
                                 return (
                                   <div
                                     key={element}
-                                    className="text-center cursor-pointer group w-[104px]"
+                                    className="group w-full cursor-pointer text-center"
                                     onMouseEnter={() => {
                                       try { sfx.play('change-channel', 0.5); } catch {}
                                     }}
                                     onClick={() => {
-                                      try { sfx.play('click', 0.7); } catch {}
+                                      try { sfx.play(ELEMENT_SOUNDS[element], 0.7); } catch {}
                                       setSelectedCardElement(element.toUpperCase());
                                       // Filter to show the element card (e.g., "Lightning" card for lightning element)
                                       const elementCardName = element.charAt(0).toUpperCase() + element.slice(1).toLowerCase();
@@ -4953,7 +4940,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     }}
                                   >
                                     <div
-                                      className={`w-full h-[104px] rounded-lg relative overflow-hidden transition-all duration-300 group-hover:scale-105`}
+                                      className="relative aspect-square w-full overflow-hidden rounded-lg transition-all duration-300 group-hover:scale-105"
                                     >
                                       <img
                                         src={`/elements/${element}.webp`}
@@ -4961,7 +4948,8 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                         className="w-full h-full object-cover rounded-lg"
                                         draggable={false}
                                       />
-                                      {/* Show card count for this element */}
+                                      {/* Card count, once it's known */}
+                                      {cards.length > 0 &&
                                       <div
                                         className="absolute top-1 right-1 bg-black/70 rounded px-1 py-0.5"
                                         style={{
@@ -4972,7 +4960,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                         }}
                                       >
                                         {count}
-                                      </div>
+                                      </div>}
                                     </div>
                                   </div>
                                 );
@@ -5058,7 +5046,8 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             <div key={card.id} className="flex flex-1 min-h-0 flex-col items-center text-center max-w-full w-full" onMouseEnter={() => { playHoverSfx(0.3) }}>
 
                               {/* Card Image with Navigation Arrows */}
-                              <div className="flex items-center justify-center gap-4 mb-4">
+                              {/* Size container, like MERCH: the card grows to fill the space between the menu and dots */}
+                              <div className="mb-3 flex w-full flex-1 items-center justify-center gap-2" style={{ containerType: 'size', minHeight: '11rem' }}>
                                 {/* Left Arrow - Always visible */}
                                 <button
                                   onClick={() => {
@@ -5068,7 +5057,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     );
                                   }}
                                   onMouseEnter={() => { playHoverSfx(0.3) }}
-                                  className={`w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm flex items-center justify-center transition-all duration-200 border-2 ${
+                                  className={`w-10 h-10 shrink-0 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm flex items-center justify-center transition-all duration-200 border-2 ${
                                     filteredCards.length > 1
                                       ? 'text-white hover:text-yellow-400 border-white/30 hover:border-yellow-400/60 hover:scale-125'
                                       : 'text-white/30 border-white/10 cursor-default'
@@ -5083,8 +5072,13 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 
                                 {/* Card Image */}
                                 <div
-                                  className="h-44 border-2 border-yellow-500/80 overflow-hidden relative cursor-pointer hover:border-yellow-400/90 transition-all duration-200 hover:scale-105"
-                                  style={{ aspectRatio: CARD_ASPECT_RATIO, borderRadius: CARD_CORNER_RADIUS }}
+                                  className="shrink-0 border-2 border-yellow-500/80 overflow-hidden relative cursor-pointer hover:border-yellow-400/90 transition-all duration-200 hover:scale-105"
+                                  style={{
+                                    // 6rem of width is kept for the arrows and gaps; 95% height leaves room for the hover zoom
+                                    width: 'min(100cqw - 6rem, 95cqh * 63 / 88)',
+                                    aspectRatio: CARD_ASPECT_RATIO,
+                                    borderRadius: CARD_CORNER_RADIUS
+                                  }}
                                   onMouseEnter={() => { playHoverSfx(0.3) }}
                                 >
                                 <img
@@ -5117,7 +5111,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                   );
                                 }}
                                 onMouseEnter={() => { playHoverSfx(0.3) }}
-                                className={`w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm flex items-center justify-center transition-all duration-200 border-2 ${
+                                className={`w-10 h-10 shrink-0 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm flex items-center justify-center transition-all duration-200 border-2 ${
                                   filteredCards.length > 1
                                     ? 'text-white hover:text-yellow-400 border-white/30 hover:border-yellow-400/60 hover:scale-125'
                                     : 'text-white/30 border-white/10 cursor-default'
@@ -5151,7 +5145,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                               </div>
 
                               {/* Card Details - Below Image */}
-                              <div className="w-full max-w-md flex-1 flex flex-col justify-end">
+                              <div className="w-full max-w-md shrink-0 flex flex-col justify-end">
                                 {/* Description - only show when no form is active */}
                                 {!showPhysicalForm && !showDigitalForm && !showPhysicalConfirm && (
                                   <p
@@ -5539,7 +5533,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
           {/* Enlarged Card Modal - positioned within heart coin modal */}
           {enlargedCard && (
             <div
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center z-50 rounded-lg py-2"
+              className="absolute inset-0 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center z-50 rounded-lg py-2"
               onClick={() => {
                 setEnlargedCard(null);
                 setCardRotation(0);
@@ -5567,14 +5561,17 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 </button>
               )}
 
-              {/* Spacer to push content to center */}
-              <div className="flex-1" />
-
               {/* Card stays centered, with purchase options underneath. */}
-              <div className="flex w-full flex-col items-center gap-3 px-2">
+              <div className="flex w-full flex-col items-center gap-5 px-2">
                 <div className="flex w-full items-center justify-center">
                 <div
-                  className="relative w-56 flex flex-col items-center"
+                  className="relative flex flex-col items-center"
+                  style={{
+                    // The card is as big as the window allows, with room left for the buttons under it
+                    width: showCardConfirm
+                      ? '14rem'
+                      : 'min(78vw, 26rem, calc((100dvh - var(--profile-bar-boundary, 64px) - 8rem) * 63 / 88))',
+                  }}
                   onClick={(e) => e.stopPropagation()}
                 >
                 {/* Show confirmation view or normal view */}
@@ -5872,8 +5869,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 ) : (
                   /* Normal View - Card only (buttons are positioned absolutely in modal) */
                   <TiltSpinCard
-                    style={{ animation: 'cardPulse 2s ease-in-out infinite' }}
-                    className="relative w-full h-[320px]"
+                    style={{ animation: 'cardPulse 2s ease-in-out infinite', aspectRatio: '63 / 88' }}
+                    className="relative w-full"
+                    perspective={2000}
                     maxRotateX={10}
                     sensitivity={0.3}
                     returnDuration={400}

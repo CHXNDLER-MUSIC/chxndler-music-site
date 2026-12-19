@@ -162,6 +162,9 @@
   /* Slightly widen the minimum blue display width on small screens */
   /* Wider to extend closer to screen edges */
   --display-width: max(160px, min(420px, calc((100vw - 16px) * 0.92)));
+  /* One width for the blue music, yellow comms and pink livestream displays, and their light beam:
+     edge to edge on phones and small windows. */
+  --main-display-width: max(calc(var(--display-width) + 32px), min(calc(100vw - 24px), 700px));
   /* Responsive width for the pink display - scales with viewport, min 260px, max 900px */
   --pink-display-width: max(260px, min(900px, 55vw));
   --display-border-radius: 12px;
@@ -2803,13 +2806,14 @@ button:hover > .heart-coin-glow,
 
   .hud-console-layout .hud-song-dropdown-pos-console {
     position: absolute !important;
-    width: min(92%, 520px) !important;
+    width: min(96%, 660px) !important;
     min-width: 0 !important;
     max-width: none !important;
     margin: 0 !important;
   }
 
-  .hud-console-layout .hud-song-dropdown-pos-console > div {
+  /* The seek bar lives in here too, but is sized by its own left and right edges. */
+  .hud-console-layout .hud-song-dropdown-pos-console > div:not(.hud-track-bar-console) {
     width: 100% !important;
     min-width: 0 !important;
     margin-top: 0 !important;
@@ -3039,18 +3043,24 @@ button:hover > .heart-coin-glow,
 }
 .hud-console-layout .songs-label-music {
   display: inline-flex !important;
+  /* Let the neon glow spread past the letters. */
+  overflow: visible !important;
+  line-height: 1.15 !important;
   align-items: center !important;
   justify-content: center !important;
   height: auto !important;
   text-align: center !important;
 }
 
+/* Icons grow with the window, but both rows still fit on a short screen. */
 .heartcoin-element-card-grid {
+  width: min(100%, 26rem, 55vh);
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
 
 @media (min-width: 1201px) and (orientation: landscape) {
   .heartcoin-element-card-grid {
+    width: min(100%, 48rem);
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
@@ -3077,7 +3087,9 @@ button:hover > .heart-coin-glow,
 
 /* ── About modal: Elements tab ─────────────────────────── */
 /* Glow layers and content share one grid cell, so nothing needs absolute positioning. */
+/* Everything below is sized in em from this one font size, which follows the panel's own width and height. */
 .about-elements {
+  font-size: clamp(0.8rem, min(4.7cqw, 3.2cqh), 1.6rem);
   display: grid;
   min-height: 100%;
   overflow: hidden;
@@ -3097,12 +3109,12 @@ button:hover > .heart-coin-glow,
   flex-direction: column;
   align-items: center;
   justify-content: space-evenly;
-  gap: clamp(0.4rem, 1.4vh, 1.5rem);
-  padding: clamp(0.5rem, 1.4vh, 1.5rem) 0.5rem 0.25rem;
+  gap: 0.5em;
+  padding: 0.5em 0.25em 0.25em;
 }
 .about-elements-intro h2 {
   margin: 0;
-  font-size: clamp(1.05rem, 2.6vh, 1.75rem);
+  font-size: 1.25em;
   font-weight: 700;
   line-height: 1.25;
 }
@@ -3110,7 +3122,7 @@ button:hover > .heart-coin-glow,
   max-width: 60rem;
   margin: 0.25rem auto 0;
   text-wrap: balance;
-  font-size: clamp(0.8rem, 1.8vh, 1.05rem);
+  font-size: 1em;
   line-height: 1.4;
   color: rgba(255, 255, 255, 0.78);
 }
@@ -3118,22 +3130,22 @@ button:hover > .heart-coin-glow,
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   width: 100%;
-  max-width: 44rem;
+  max-width: 36em;
 }
 .about-elements-button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.35em;
   min-width: 0;
-  padding: 0.35rem 0;
+  padding: 0.35em 0;
   border-radius: 0.75rem;
   background: none;
   cursor: pointer;
   transition: opacity 350ms ease;
 }
 .about-elements-button img {
-  width: clamp(3rem, 9vh, 6rem);
+  width: min(4.5em, 90%);
   height: auto;
   aspect-ratio: 1;
   object-fit: contain;
@@ -3141,7 +3153,7 @@ button:hover > .heart-coin-glow,
   transition: transform 350ms ease, filter 350ms ease;
 }
 .about-elements-name {
-  font-size: clamp(0.65rem, 1.6vh, 0.9rem);
+  font-size: 0.8em;
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: 1.2;
@@ -3189,36 +3201,27 @@ button:hover > .heart-coin-glow,
   visibility: visible;
   transition: opacity 400ms ease 140ms, visibility 0s linear 140ms;
 }
-.about-elements-hint { align-self: center; font-size: clamp(0.85rem, 2vh, 1.1rem); color: rgba(255, 255, 255, 0.78); }
+.about-elements-hint { align-self: center; font-size: 1.1em; color: rgba(255, 255, 255, 0.78); }
 .about-elements-panel h3 {
   margin: 0;
-  font-size: clamp(0.9rem, 2.1vh, 1.2rem);
+  font-size: 1.4em;
   font-weight: 700;
   letter-spacing: 0.1em;
   line-height: 1.25;
   color: var(--element-text);
 }
-.about-elements-phrase { margin: 0.1rem 0 0; font-size: clamp(0.9rem, 2.1vh, 1.2rem); font-weight: 600; line-height: 1.3; }
-.about-elements-description { margin: 0.25rem 0 0; text-wrap: balance; font-size: clamp(0.8rem, 1.8vh, 1.05rem); line-height: 1.4; color: rgba(255, 255, 255, 0.85); }
+.about-elements-phrase { margin: 0.1rem 0 0; font-size: 1.15em; font-weight: 600; line-height: 1.3; }
+.about-elements-description { margin: 0.25rem 0 0; text-wrap: balance; font-size: 1em; line-height: 1.4; color: rgba(255, 255, 255, 0.85); }
 .about-elements-explore {
   min-height: 2.5rem;
   padding: 0 1rem;
   border-radius: 0.5rem;
   background: none;
-  font-size: clamp(0.75rem, 1.7vh, 0.9rem);
+  font-size: 0.95em;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--element-text);
   cursor: pointer;
-}
-/* Phones: the panel is short and the text wraps more, so tighten it to keep the link in view. */
-@media (max-width: 640px) {
-  .about-elements-content { gap: 0.25rem; padding: 0.4rem 0 0; }
-  .about-elements-intro h2 { font-size: 1rem; }
-  .about-elements-intro p, .about-elements-description { font-size: 0.75rem; line-height: 1.3; }
-  .about-elements-button { gap: 0.2rem; padding: 0.25rem 0; }
-  .about-elements-button img { width: clamp(2.75rem, 6.5vh, 4rem); }
-  .about-elements-panel h3, .about-elements-phrase { font-size: 0.875rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .about-elements *, .about-elements-panel[data-active="true"] { transition: none; }

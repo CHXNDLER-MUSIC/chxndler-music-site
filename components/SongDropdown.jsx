@@ -35,6 +35,15 @@ function ElementIcon({ name }) {
   );
 }
 
+// Deep-space glass for the player box and the song list: cyan, violet and pink light over
+// see-through navy. `alpha` is how solid the navy is.
+const nebulaBackground = (alpha) => [
+  'radial-gradient(90% 60% at 0% 0%, rgba(25,227,255,0.30), transparent 70%)',
+  'radial-gradient(80% 55% at 100% 35%, rgba(124,92,255,0.28), transparent 70%)',
+  'radial-gradient(90% 50% at 15% 100%, rgba(252,84,175,0.22), transparent 70%)',
+  `linear-gradient(160deg, rgba(10,34,58,${alpha}), rgba(14,16,44,${alpha}))`,
+].join(', ');
+
 const songElementColor = (element) => {
   const key = String(element || '').toLowerCase();
   if (key.includes('heart')) return '#FC54AF';
@@ -96,7 +105,8 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
   const userJourneyRaw = (profile?.journey || profile?.tier || 'wanderer');
   const userJourney = typeof userJourneyRaw === 'string' ? userJourneyRaw.toLowerCase() : String(userJourneyRaw || 'wanderer');
   const isAdmin = isAdminEmail(authUser?.email) || isAdminEmail(profile?.email);
-  const hasEarlyAccess = userJourney === 'dreamer' || userJourney === 'lover' || isAdmin;
+  // Same 5-coin threshold the Journey screen uses, so both always agree on who is a DREAMER or LOVER.
+  const hasEarlyAccess = ['dreamer', 'lover', 'guide'].includes(userJourney) || (profile?.heartcoin_total ?? 0) >= 5 || isAdmin;
 
   // Next-drop countdown (ticks only while dropdown is open and nextDrop exists)
   const [dropCountdown, setDropCountdown] = useState(0);
@@ -351,46 +361,52 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
       try { sfx.play('join', 0.75); } catch {}; try { const a = clickRef.current; if (a) { a.currentTime = 0; a.volume = 0.75; a.play().catch(()=>{}); } } catch {}; setOpen((v) => { const nv = !v; try { setTimeout(() => playerStore.getState().setHover(nv ? (displayItems[highlight]?.id || null) : null), 0); } catch {}; return nv; }); 
         }}
         onKeyDown={onTriggerKeyDown}
-        className={`songs-trigger relative w-full flex items-center ${inConsole && currentId && triggerElementIcon ? 'justify-start gap-2' : 'justify-between gap-3'} px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus:ring-2 focus:ring-cyan-400 min-w-[240px]`}
+        className={`songs-trigger relative w-full flex items-center ${inConsole && currentId && triggerElementIcon ? 'justify-start gap-2' : 'justify-between gap-3'} px-3 py-3 rounded-[10px] border-2 border-[#19E3FF]/80 bg-cyan-400/10 backdrop-blur-xl shadow-[0_0_18px_rgba(25,227,255,0.35)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 min-w-[240px]`}
         style={{
-          '--console-song-trigger-height': `${inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 120 : 90) : 128}px`,
-          height: inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 120 : 90) : 128,
-          minHeight: inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 120 : 90) : 128,
-          ...(inConsole ? { backgroundColor: 'rgba(38, 88, 102, 0.92)' } : {})
+          '--console-song-trigger-height': `${inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 110 : 90) : 128}px`,
+          height: inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 110 : 90) : 128,
+          minHeight: inConsole ? (currentOceanGirl ? 100 : showVersionControls ? 110 : 90) : 128,
+          // Blur is invisible behind this near-solid fill, and Safari draws it with square corners.
+          ...(inConsole ? { background: nebulaBackground(0.9), backdropFilter: 'none', WebkitBackdropFilter: 'none' } : {})
         }}
       >
-        {currentId && triggerElementIcon && (
-          <span className={`${inConsole ? 'absolute left-4 top-3 shrink-0' : 'absolute left-5 top-1/2 -translate-y-1/2'} flex items-center justify-center`} aria-hidden="true">
+        {!inConsole && currentId && triggerElementIcon && (
+          <span className={`absolute left-5 top-1/2 -translate-y-1/2 flex items-center justify-center`} aria-hidden="true">
             <ElementIcon name={triggerElementIcon} />
           </span>
         )}
         <span
-          className={`flex min-w-0 flex-col ${inConsole && currentId && triggerElementIcon ? 'flex-1 items-start text-left' : 'items-center text-center flex-1'} ${showVersionControls ? 'justify-start pt-2' : currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'} ${inConsole && !currentId ? 'self-start' : ''}`}
+          className={`flex min-w-0 ${inConsole && currentId && triggerElementIcon ? 'flex-1 flex-row items-center text-left' : 'flex-col items-center text-center flex-1'} ${showVersionControls ? 'justify-start pt-2' : currentOceanGirl ? 'justify-start pt-1' : 'justify-center gap-2'} ${inConsole && !currentId ? 'self-start' : ''}`}
           style={inConsole && currentId && triggerElementIcon ? {
             position: 'absolute',
-            left: 64,
+            left: '1.25rem',
             right: 38,
-            top: 12,
+            top: 4,
+            gap: '0.375rem',
             margin: 0,
             padding: 0,
             maxWidth: 'none',
             transform: 'none',
           } : undefined}
         >
+            {/* Same row as the title, so the two stay centered on each other */}
+            {inConsole && currentId && triggerElementIcon && <span aria-hidden="true" className="flex shrink-0"><ElementIcon name={triggerElementIcon} /></span>}
             <span
               className={`songs-label block w-full truncate text-[17px] font-semibold tracking-wide whitespace-nowrap ${!currentId ? 'songs-label-music' : ''}`}
               style={!currentId ? {
                 color: '#ffffff',
+                fontSize: '1.65rem',
+                fontWeight: 800,
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 8,
-                // Tight, close white glow around the letters (no halo)
-                textShadow: '0 0 2px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.65)'
+                // Neon sign: white letters stay readable, and the blue is all in the glow
+                textShadow: '0 0 3px #19E3FF, 0 0 10px #19E3FF, 0 0 22px #38B6FF'
               } : { color: songLabelColor }}
             >
               {(() => {
-                if (!currentId) return <><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>MUSIC</span></>;
+                if (!currentId) return <><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" style={{ filter: 'drop-shadow(0 0 2px #19E3FF) drop-shadow(0 0 7px #19E3FF)' }}><path d="M8 18V5.5L20 3v13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/><path d="M8 5.5 20 3v3.5L8 9z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/><circle cx="5.5" cy="18" r="3.5"/><circle cx="17.5" cy="16" r="3.5"/></svg><span>MUSIC</span></>;
                 if (isElementWarp) return elementDisplayName;
                 // Real song titles first — the dropdown list only holds released songs, so look
                 // early-access/unreleased songs up in allItems. Slug-derived names (audio player /
@@ -549,8 +565,9 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
             } catch {}
           }}
           ref={listRef}
-          className="fixed z-[100000] overflow-y-auto overflow-x-hidden rounded-[8px] border border-[#19E3FF]/60 bg-[rgba(38,88,102,0.84)] backdrop-blur-xl shadow-[0_6px_18px_rgba(0,0,0,0.45)] holo-scrollbar"
+          className="fixed z-[100000] overflow-y-auto overflow-x-hidden rounded-[8px] border border-[#19E3FF]/60 backdrop-blur-xl shadow-[0_6px_18px_rgba(0,0,0,0.45)] holo-scrollbar"
           style={{
+            background: nebulaBackground(0.66),
             position: 'fixed',
             top: triggerRect.bottom + 2,
             bottom: 0,
@@ -594,7 +611,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
               <div
                 role="option"
                 aria-disabled={isNextDropLocked}
-                className={`opt next-drop-row flex items-start gap-1 px-3 py-2 text-sm transition-all duration-200 w-full ${
+                className={`opt next-drop-row flex items-center gap-1.5 px-3 py-1 text-sm transition-all duration-200 w-full ${
                   isNextDropLocked
                     ? "cursor-not-allowed"
                     : "cursor-pointer text-cyan-200/90 hover:bg-cyan-400/10 hover:text-cyan-100"
@@ -682,52 +699,43 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                   } catch {}
                 }}
               >
-                {/* Left: element icon with hint text below, constrain column width; nudge slightly left */}
-                <span className="shrink-0 flex flex-col items-start" style={{ width: 28, marginLeft: '-2px' }}>
-                  <ElementIcon name={nextDropIcon} />
-                  <span style={{
-                    marginTop: '6px',
+                <span className="-ml-1 flex shrink-0"><ElementIcon name={nextDropIcon} /></span>
+                {/* Title, with the access hint under it only when there's one to show */}
+                <span className="flex min-w-0 flex-1 flex-col items-start text-left">
+                  <span className="song-title w-full truncate font-semibold text-[#9EEBFF]">{nextDrop.title}</span>
+                  {(!baseLocked || nextDropAccessExpanded) && <span style={{
                     fontSize: '9px',
-                    lineHeight: 1.2,
+                    lineHeight: 1.3,
                     fontFamily: "'SF Mono', 'Fira Code', monospace",
                     letterSpacing: '0.05em',
-                    whiteSpace: 'nowrap',
                   }}>
-                    {baseLocked ? (nextDropAccessExpanded ? (
+                    {baseLocked ? (
                       <>
                         <span style={{ color: '#FFFFFF' }}>Signal unlocked for </span>
                         <span style={{ color: '#F2EF1D' }}>DREAMERS</span>
                         <span style={{ color: '#FFFFFF' }}> & </span>
                         <span style={{ color: '#FC54AF' }}>LOVERS</span>
                       </>
-                    ) : null) : (
+                    ) : (
                       <span style={{ color: '#00FFFF', textShadow: '0 0 6px rgba(0,255,255,0.5)' }}>[ OUT NOW ]</span>
                     )}
-                  </span>
+                  </span>}
                 </span>
-                {/* Middle: title block, left-aligned and closer to icon */}
-                <span className="flex-1 min-w-0 flex flex-col items-start text-left" style={{ marginLeft: '-2px' }}>
-                  <span className="flex items-center gap-1.5 min-w-0" style={{ marginTop: '-14px' }}>
-                    <span className={`song-title truncate font-semibold text-[#9EEBFF] min-w-0`}>
-                      {nextDrop.title}
-                    </span>
-                  </span>
-                  {/* Hint moved under element icon */}
-                </span>
-                {/* Right column: countdown + lock aligned to far right of entire row */}
-                {baseLocked && countdownStr ? (
-                  <span className="ml-auto shrink-0 flex flex-col-reverse items-center gap-1">
-                    <span style={{
+                {/* Countdown and lock side by side at the far right */}
+                {baseLocked && (countdownStr || !isNextDropLocked) ? (
+                  <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                    {countdownStr && <span style={{
                       fontSize: '11px',
                       fontFamily: "'SF Mono', 'Fira Code', monospace",
                       color: '#FFFFFF',
                       letterSpacing: '0.05em',
                     }}>
                       {countdownStr}
-                    </span>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    </span>}
+                    {/* Neon red while locked; an open neon green lock once this listener's journey unlocks it early */}
+                    <svg role="img" aria-label={isNextDropLocked ? 'Locked' : 'Unlocked'} className="next-drop-lock" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ overflow: 'visible', color: isNextDropLocked ? '#FF3131' : '#39FF14' }}>
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                      <path d="M7 11V7a 5 5 0 0 1 10 0v4" />
+                      <path d={isNextDropLocked ? 'M7 11V7a5 5 0 0 1 10 0v4' : 'M7 11V7a5 5 0 0 1 9.9-1'} />
                     </svg>
                   </span>
                 ) : null}
@@ -736,8 +744,8 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           })()}
 
           {/* Element filters */}
-          <div className="px-1.5 pt-2 pb-1">
-            <div className="flex items-center justify-between w-full shrink-0 gap-1">
+          <div className="px-1.5 pb-1 pt-0.5">
+            <div className="flex items-stretch justify-between w-full shrink-0 gap-1">
             <button
               type="button"
               onMouseEnter={() => {
@@ -756,7 +764,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                 setHighlight(0);
                 try { sfx.play('change', 0.35); } catch {}
               }}
-              className={`filter-pill flex flex-1 min-w-0 h-[58px] items-center justify-center px-1 rounded-md border text-xs font-semibold tracking-wide transition-all duration-200 ${
+              className={`filter-pill flex flex-1 min-w-0 items-center justify-center px-1 rounded-md border text-xs font-semibold tracking-wide transition-all duration-200 ${
                 !activeElement
                   ? 'bg-[#19E3FF]/30 text-[#CFF7FF] border-[#19E3FF]/60'
                   : 'border-[#19E3FF]/40 text-[#CFF7FF] hover:bg-cyan-400/10'
@@ -816,14 +824,14 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                       setHighlight(0);
                       try { sfx.play('change', 0.35); } catch {}
                     }}
-                    className={`filter-pill inline-flex flex-1 min-w-0 flex-col items-center justify-center gap-0.5 p-1 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
+                    className={`filter-pill inline-flex flex-1 min-w-0 flex-col items-center justify-center px-1 py-0.5 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
                       active 
                         ? '' 
                         : 'hover:bg-cyan-400/10'
                     }`}
                     aria-pressed={active}
                   >
-                    <OptimizedElementIcon name={el} alt={el} className={`element-filter-icon element-filter-icon-${el} w-10 h-10 object-contain`} width={40} height={40} />
+                    <OptimizedElementIcon name={el} alt={el} className={`element-filter-icon element-filter-icon-${el} w-9 h-9 object-contain`} width={36} height={36} />
                     <span aria-hidden="true" style={{ color: elementLabelColor, fontSize: 8, lineHeight: '10px', fontWeight: 800, letterSpacing: '.08em', textShadow: `0 0 4px ${elementLabelColor}88` }}>{elementLabel}</span>
                   </button>
                 );
@@ -832,7 +840,8 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           </div>
           {/* Songs list */}
           {displayItems.map((s, i) => {
-            const isActive = s.id === activeId;
+            // With no song chosen, activeId is just the first in the list, so nothing should look selected.
+            const isActive = !!currentId && s.id === activeId;
             const isHighlight = i === highlight;
             const isLocked = !!s.locked && !isAdmin;
 
@@ -879,8 +888,8 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                 || (mode === 'electric' && !/\((?:acoustic|remix)\)/i.test(String(s.title || '')) ? s : null)
                 || allItems.find(item => String(item.slug || item.id || '').toLowerCase().replace(/_/g, '-') === title.replace(/ /g, '-'));
             };
-            const currentRowSongId = normalizeSlug(currentId || activeId);
-            const isCurrentSongRow = normalizeSlug(s.id) === currentRowSongId;
+            const currentRowSongId = normalizeSlug(currentId);
+            const isCurrentSongRow = !!currentRowSongId && normalizeSlug(s.id) === currentRowSongId;
 
             return (
               <div
@@ -893,6 +902,8 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                     ? "cursor-not-allowed opacity-50"
                     : `cursor-pointer ${isHighlight ? "bg-cyan-400/20 text-cyan-100" : "text-cyan-200/90 hover:bg-cyan-400/10 hover:text-cyan-100"}`
                 }`}
+                // Same color as the title; .opt uses it for the border and hover glow
+                style={{ '--row-color': songTitleColor(s.icon) }}
                 onMouseEnter={() => {
                   setHighlight(i);
                   if (!isLocked) {
@@ -1089,8 +1100,9 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         /* List options: add subtle rim + glow on hover */
         .opt{ 
           border-radius:12px; 
-          background: rgba(8,26,32,0.45); 
-          border:1px solid rgba(25,227,255,0.18); 
+          background: rgba(8,26,32,0.18); 
+          border:1px solid rgba(25,227,255,0.3); 
+          border-color: color-mix(in srgb, var(--row-color, #19E3FF) 60%, transparent);
           margin-bottom: 4px; 
           width: 100%;
           min-height: 44px;
@@ -1099,12 +1111,12 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           pointer-events: auto;
         }
         .opt:hover{ 
-          border-color: rgba(25,227,255,0.8); 
-          background: rgba(25, 227, 255, 0.3);
+          border-color: var(--row-color, #19E3FF);
+          background: color-mix(in srgb, var(--row-color, #19E3FF) 22%, transparent);
           box-shadow: 
-            0 0 20px rgba(25,227,255,.4), 
-            0 0 40px rgba(25,227,255,.2),
-            inset 0 0 15px rgba(25,227,255,.2); 
+            0 0 20px color-mix(in srgb, var(--row-color, #19E3FF) 40%, transparent),
+            0 0 40px color-mix(in srgb, var(--row-color, #19E3FF) 20%, transparent),
+            inset 0 0 15px color-mix(in srgb, var(--row-color, #19E3FF) 25%, transparent);
           /* Remove scale to prevent option height jitter */
           transform: none;
           color: rgba(255, 255, 255, 1) !important;
@@ -1116,12 +1128,21 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           box-shadow: 0 0 28px rgba(25,227,255,0.35), 0 0 64px rgba(25,227,255,0.25), inset 0 0 24px rgba(25,227,255,0.25) !important;
           background: linear-gradient(135deg, rgba(25, 227, 255, 0.12) 0%, rgba(25, 227, 255, 0.06) 100%) !important;
         }
+        .opt[aria-selected="true"]{ border-color: var(--row-color, #19E3FF); }
         /* Fill the inside on hover like the other song rows (.opt:hover), keeping its stronger outer glow */
         .next-drop-row:hover{
           background: rgba(25, 227, 255, 0.3) !important;
           box-shadow: 0 0 28px rgba(25,227,255,0.45), 0 0 64px rgba(25,227,255,0.3), inset 0 0 15px rgba(25,227,255,0.2) !important;
           border-color: rgba(25,227,255,0.85) !important;
         }
+        .next-drop-lock{
+          filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 7px currentColor);
+          animation: nextDropLockGlow 2.2s ease-in-out infinite;
+        }
+        @keyframes nextDropLockGlow {
+          50%{ filter: brightness(1.2) drop-shadow(0 0 3px currentColor) drop-shadow(0 0 12px currentColor); }
+        }
+        @media (prefers-reduced-motion: reduce){ .next-drop-lock{ animation: none; } }
         .holo-icon{ display:inline-flex; will-change: transform; }
         @keyframes holoPulse { 0%,100%{ transform: scale(1);} 50%{ transform: scale(1.06);} }
         .songs-icon{ display:inline-flex; align-items:center; 
@@ -1224,10 +1245,6 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
         .filter-pill { 
           transition: all .2s ease;
         }
-        .element-filter-icon-heart { filter: drop-shadow(0 0 4px rgba(252,84,175,.95)) drop-shadow(0 0 10px rgba(252,84,175,.7)); }
-        .element-filter-icon-water { filter: drop-shadow(0 0 4px rgba(56,182,255,.95)) drop-shadow(0 0 10px rgba(56,182,255,.7)); }
-        .element-filter-icon-lightning { filter: drop-shadow(0 0 4px rgba(242,239,29,.95)) drop-shadow(0 0 10px rgba(242,239,29,.7)); }
-        .element-filter-icon-darkness { filter: drop-shadow(0 0 4px rgba(255,255,255,.95)) drop-shadow(0 0 10px rgba(255,255,255,.65)); }
         .filter-pill:hover {
           outline: none;
         }
@@ -1265,16 +1282,17 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           background: transparent !important;
           box-shadow: none !important;
         }
-        .filter-pill[data-element="heart"]:is(:hover, [aria-pressed="true"]) .element-filter-icon-heart {
+        /* :global because the icon is drawn by another component, so scoped styles never reach it */
+        .filter-pill[data-element="heart"]:is(:hover, [aria-pressed="true"]) :global(.element-filter-icon-heart) {
           filter: brightness(1.35) saturate(1.25) drop-shadow(0 0 2px rgba(252,84,175,1)) drop-shadow(0 0 7px rgba(252,84,175,.95)) drop-shadow(0 0 13px rgba(252,84,175,.7)) !important;
         }
-        .filter-pill[data-element="water"]:is(:hover, [aria-pressed="true"]) .element-filter-icon-water {
+        .filter-pill[data-element="water"]:is(:hover, [aria-pressed="true"]) :global(.element-filter-icon-water) {
           filter: brightness(1.35) saturate(1.25) drop-shadow(0 0 2px rgba(56,182,255,1)) drop-shadow(0 0 7px rgba(56,182,255,.95)) drop-shadow(0 0 13px rgba(56,182,255,.7)) !important;
         }
-        .filter-pill[data-element="lightning"]:is(:hover, [aria-pressed="true"]) .element-filter-icon-lightning {
+        .filter-pill[data-element="lightning"]:is(:hover, [aria-pressed="true"]) :global(.element-filter-icon-lightning) {
           filter: brightness(1.35) saturate(1.25) drop-shadow(0 0 2px rgba(242,239,29,1)) drop-shadow(0 0 7px rgba(242,239,29,.95)) drop-shadow(0 0 13px rgba(242,239,29,.7)) !important;
         }
-        .filter-pill[data-element="darkness"]:is(:hover, [aria-pressed="true"]) .element-filter-icon-darkness {
+        .filter-pill[data-element="darkness"]:is(:hover, [aria-pressed="true"]) :global(.element-filter-icon-darkness) {
           filter: brightness(1.35) saturate(1.25) drop-shadow(0 0 2px rgba(255,255,255,1)) drop-shadow(0 0 7px rgba(255,255,255,.95)) drop-shadow(0 0 13px rgba(255,255,255,.7)) !important;
         }
         .filter-pill[data-element]:hover span[aria-hidden="true"],

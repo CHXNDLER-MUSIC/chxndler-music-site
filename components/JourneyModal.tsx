@@ -137,7 +137,7 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
       <div
         className="fixed z-[100005] flex justify-center items-stretch"
         style={{
-          top: '70px',
+          top: 'var(--profile-bar-boundary, 64px)',
           left: 0,
           right: 0,
           bottom: 0,
@@ -156,9 +156,10 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
         <div
           className="journey-container"
           style={{
-            width: '100%',
+            // Same width as the Badges display
+            width: 'min(95vw, 700px)',
             height: '100%',
-            padding: '1rem clamp(0.75rem, 3vw, 4rem)',
+            padding: '1rem clamp(0.75rem, 3vw, 1.5rem)',
             overflow: 'auto',
             borderRadius: 15,
             background: 'rgba(0,0,0,0.7)',
@@ -267,7 +268,7 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
         </div>
         
         {/* Three Tier Buttons */}
-        <div className="flex justify-center h-3/4" style={{ gap: 'clamp(0.5rem, 2vw, 2.5rem)' }}>
+        <div className="flex justify-center h-3/4" style={{ gap: 'clamp(0.5rem, 2vw, 1rem)' }}>
           {(Object.keys(tierData) as TierType[]).map((tier) => {
             const data = tierData[tier];
             const isFlipped = flippedTier === tier;
@@ -320,7 +321,9 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
                       textShadow: `0 0 15px ${data.glowColor}`,
                       boxShadow: `0 0 30px ${data.glowColor}, inset 0 0 30px rgba(255,255,255,0.1)`,
                       transition: 'all 0.3s ease',
-                      padding: '15px'
+                      padding: 'clamp(6px, 8%, 15px)',
+                      // Icons and text below are sized in cqw, so they grow with the panel
+                      containerType: 'inline-size'
                     }}
                     onMouseEnter={(e) => {
                       if (!isFlipped) {
@@ -340,14 +343,14 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
                       src={data.image}
                       alt={data.name}
                       style={{
-                        width: '60px',
-                        height: '60px',
+                        width: 'clamp(3.75rem, 62cqw, 7rem)',
+                        height: 'clamp(3.75rem, 62cqw, 7rem)',
                         objectFit: 'contain',
-                        marginBottom: '10px',
+                        marginBottom: '0.75rem',
                         filter: `drop-shadow(0 0 15px ${data.glowColor})`
                       }}
                     />
-                    {data.name}
+                    <span style={{ fontSize: 'clamp(0.7rem, 15.5cqw, 1.75rem)', lineHeight: 1.2 }}>{data.name}</span>
                     <div 
                       style={{
                         display: 'flex',
@@ -362,9 +365,10 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: '18px',
+                          fontSize: 'clamp(0.95rem, 17.5cqw, 1.9rem)',
+                          lineHeight: 1.2,
                           color: data.color,
-                          marginBottom: '6px',
+                          marginBottom: '0.6rem',
                           textShadow: `0 0 15px ${data.glowColor}`,
                           fontWeight: 'bold'
                         }}
@@ -375,8 +379,8 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
                         src="/elements/heart-coin.webp"
                         alt="Heart Coin"
                         style={{
-                          width: '48px',
-                          height: '48px',
+                          width: 'clamp(3rem, 46cqw, 5rem)',
+                          height: 'clamp(3rem, 46cqw, 5rem)',
                           objectFit: 'contain',
                           filter: 'drop-shadow(0 0 12px rgba(255,255,255,0.9))'
                         }}
@@ -396,43 +400,46 @@ export default function JourneyModal({ open, onClose, onBeamColorChange }: Journ
                       background: 'rgba(0,0,0,0.9)',
                       border: `2px solid ${data.color}`,
                       borderRadius: '15px',
-                      padding: '20px 15px 20px 15px',
+                      padding: 'clamp(0.75rem, 7%, 1.5rem) clamp(0.4rem, 6%, 1.5rem)',
                       display: 'flex',
                       flexDirection: 'column',
-                      justifyContent: 'center',
-                      alignItems: 'flex-start',
+                      justifyContent: 'space-evenly',
+                      alignItems: 'center',
+                      overflowY: 'auto',
+                      // Text below is sized in cqw/cqh, so it grows to fill the tile
+                      containerType: 'size',
                       boxShadow: `0 0 30px ${data.glowColor}, inset 0 0 30px rgba(255,255,255,0.1)`
                     }}
                   >
                     <div
                       style={{
-                        fontSize: '12px',
+                        fontSize: 'clamp(0.8rem, min(14cqw, 5.5cqh), 1.75rem)',
                         fontWeight: 'bold',
                         color: data.color,
                         textShadow: `0 0 6px ${data.glowColor}, 0 0 12px ${data.glowColor}`,
-                        marginTop: '8px',
-                        marginBottom: '15px',
                         textAlign: 'center',
                         width: '100%',
-                        lineHeight: '1.3',
-                        letterSpacing: '0.5px'
+                        lineHeight: '1.3'
                       }}
                     >
                       {data.backMessage}
                     </div>
                     <div
                       style={{
-                        fontSize: '11px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 'clamp(0.75rem, 6cqh, 2rem)',
+                        fontSize: 'clamp(0.7rem, min(12cqw, 4.5cqh), 1.4rem)',
                         color: '#F0F8FF',
                         fontWeight: 'bold',
                         lineHeight: '1.3',
                         textAlign: 'left',
-                        width: '100%',
+                        maxWidth: '100%',
                         textShadow: '0 0 4px rgba(240,248,255,1), 0 0 8px rgba(240,248,255,0.8)'
                       }}
                     >
                       {data.benefits.map((benefit, index) => (
-                        <div key={index} style={{ marginBottom: '8px', display: 'flex', alignItems: 'flex-start', gap: 4 }}>
+                        <div key={index} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.35em' }}>
                           <span aria-hidden="true" style={{ flexShrink: 0, lineHeight: '1.3' }}>♡</span>
                           <span>{benefit.replace(/^♡\s*/, '')}</span>
                         </div>

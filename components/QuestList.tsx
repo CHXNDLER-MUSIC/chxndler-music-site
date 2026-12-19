@@ -445,11 +445,8 @@ export default function QuestList({ onBack, onOpenStore, onOpenBlueDisplay, onCl
         }
 
         // Load all quests when auth state changes
-        if (isAuth && session?.user?.id) {
-          await loadAllQuests(session.user.id);
-        } else {
-          await loadAllQuests(null);
-        }
+        // Requests made while this listener runs wait on the sign-in lock it's holding and never finish, so start them after it returns.
+        setTimeout(() => void loadAllQuests(session?.user?.id ?? null), 0);
       }
     );
 

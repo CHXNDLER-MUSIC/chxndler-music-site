@@ -1,18 +1,19 @@
-/* Full-screen Digital Card Binder. Everything below the main nav is opaque. */
+/* Digital Card Binder: the same glass panel as the Badges display, in pink. */
 
 .screen {
   --nav: var(--profile-bar-boundary, 64px);
   --pink: #fc54af;
-  --ink: #05060f;
+  --panel: min(95vw, 37.5rem);
   --gap: 0.75rem;
   --cols: 2;
   --rows: 3;
   /* Header + page indicator + padding: whatever height the cards cannot use. */
-  --chrome: 14.25rem;
-  --side: 2rem;
-  --min-card: 8rem;
+  --chrome: 12.25rem;
+  /* Two arrows, their gaps, and the edge padding. */
+  --side: 7.75rem;
+  --min-card: 6.25rem;
   --max-card: 14rem;
-  --fit-width: calc((100vw - var(--side) - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  --fit-width: calc((var(--panel) - var(--side) - (var(--cols) - 1) * var(--gap)) / var(--cols));
   --fit-height: calc(
     (100vh - var(--nav) - var(--chrome) - (var(--rows) - 1) * var(--gap)) / var(--rows) * 63 / 88
   );
@@ -23,20 +24,21 @@
   right: 0;
   bottom: 0;
   left: 0;
+  width: var(--panel);
+  margin-inline: auto;
   /* Above every cockpit layer, below celebrations (100000+) and the store. */
   z-index: 99990;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   color: #fff;
-  background:
-    radial-gradient(0.06rem 0.06rem at 12% 18%, rgba(255, 255, 255, 0.28), transparent),
-    radial-gradient(0.06rem 0.06rem at 83% 27%, rgba(255, 255, 255, 0.22), transparent),
-    radial-gradient(0.06rem 0.06rem at 7% 71%, rgba(255, 255, 255, 0.2), transparent),
-    radial-gradient(0.06rem 0.06rem at 92% 78%, rgba(255, 255, 255, 0.26), transparent),
-    radial-gradient(0.06rem 0.06rem at 28% 91%, rgba(255, 255, 255, 0.18), transparent),
-    radial-gradient(0.06rem 0.06rem at 68% 8%, rgba(255, 255, 255, 0.18), transparent),
-    radial-gradient(ellipse 70% 60% at 50% 45%, #0e1130 0%, transparent 75%),
-    var(--ink);
+  border: 1px solid rgba(252, 84, 175, 0.55);
+  border-radius: 0.875rem;
+  overflow: hidden;
+  box-shadow:
+    0 -8px 25px rgba(252, 84, 175, 0.4),
+    0 -4px 15px rgba(252, 84, 175, 0.25),
+    0 12px 30px rgba(0, 0, 0, 0.4),
+    0 0 24px rgba(252, 84, 175, 0.45);
   outline: none;
   overscroll-behavior: contain;
 }
@@ -49,15 +51,22 @@
   }
 }
 
-/* Solid strip behind the translucent nav so the cockpit can't show through it. */
-.navBacking {
+/* The glass sits on its own layer so the blur can't affect how the cards are positioned. */
+.screen::before {
+  content: "";
+  grid-area: 1 / 1;
+  z-index: -1;
+  background: rgba(0, 0, 0, 0.6);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+
+/* Clicking beside the panel closes it, as in Badges. */
+.backdrop {
   position: fixed;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: var(--profile-bar-boundary, 64px);
-  z-index: 304;
-  background: #05060f;
+  inset: var(--profile-bar-boundary, 64px) 0 0;
+  z-index: 99989;
+  cursor: pointer;
 }
 
 .scroll,
@@ -81,14 +90,12 @@
   visibility: hidden;
 }
 
-/* Auto margins centre the content when it fits and let it scroll when it doesn't. */
 .content {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  margin: auto;
 }
 
 .close {
@@ -103,7 +110,8 @@
   border: 1px solid rgba(252, 84, 175, 0.6);
   border-radius: 50%;
   color: #ff8fcb;
-  background: #0b0d1f;
+  background: rgba(252, 84, 175, 0.1);
+  box-shadow: 0 0 15px rgba(252, 84, 175, 0.8), 0 0 25px rgba(252, 84, 175, 0.5);
   transition: color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
@@ -111,23 +119,27 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
   text-align: center;
 }
 
-.icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  object-fit: contain;
-}
-
 .title {
-  margin: 0.125rem 0 0;
-  font-size: 1.25rem;
-  line-height: 1.3;
+  margin: 0;
+  /* Shrinks on phones so it stays clear of the close button. */
+  font-size: clamp(0.95rem, 4.5vw, 1.375rem);
+  line-height: 1.8rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--pink);
   text-shadow: 0 0 0.75rem rgba(252, 84, 175, 0.35);
+}
+
+.line {
+  width: 100%;
+  height: 1px;
+  margin: 0.5rem 0 0.75rem;
+  background: linear-gradient(90deg, transparent, rgba(252, 84, 175, 0.8) 20%, var(--pink) 50%, rgba(252, 84, 175, 0.8) 80%, transparent);
+  box-shadow: 0 0 4px rgba(252, 84, 175, 0.6);
 }
 
 .hint {
@@ -138,11 +150,11 @@
 .hint {
   font-size: 0.8125rem;
   line-height: 1.4;
-  color: rgba(226, 229, 255, 0.68);
+  color: rgba(240, 235, 255, 0.85);
 }
 
 .count {
-  margin-top: 0.25rem;
+  margin: 0 0 0.25rem;
   font-size: 0.8125rem;
   line-height: 1.4;
   font-weight: 700;
@@ -152,29 +164,30 @@
 .book {
   display: grid;
   grid-template:
-    "cards cards cards" auto
-    "prev page next" auto / 1fr auto 1fr;
+    "prev cards next" auto
+    ". page ." auto / auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: center;
-  gap: 0.75rem 1.25rem;
+  /* Full panel width, so the arrows sit at its edges and the cards stay centered. */
+  width: 100%;
+  gap: 0.75rem 0.5rem;
 }
 
-/* Phones: the grid gets the full width, arrows and page number sit right under it. */
 .grid {
   grid-area: cards;
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--card));
+  justify-content: center;
   gap: var(--gap);
 }
 
 .prev {
   grid-area: prev;
-  justify-self: end;
+  justify-self: start;
 }
 
 .next {
   grid-area: next;
-  justify-self: start;
+  justify-self: end;
 }
 
 .turnNext {
@@ -226,12 +239,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border: 1px solid rgba(252, 84, 175, 0.24);
-  background: linear-gradient(160deg, #0d1024 0%, #080a18 100%);
-  color: rgba(255, 170, 214, 0.62);
+  border: 1px solid rgba(252, 84, 175, 0.45);
+  background: rgba(8, 10, 24, 0.55);
+  color: rgba(255, 190, 224, 0.85);
   font-size: clamp(0.625rem, calc(var(--card) * 0.065), 0.875rem);
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: clamp(0.02em, calc((var(--card) - 6.5rem) * 0.06), 0.1em);
 }
 
 .lock {
@@ -255,8 +268,6 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-height: 0;
   padding: 1rem;
-  background: var(--ink);
-  background-image: radial-gradient(ellipse 60% 60% at 50% 50%, #121539 0%, transparent 75%);
   overflow: hidden;
 }
 
@@ -302,21 +313,13 @@
     --gap: clamp(0.75rem, 1.4vw, 1.25rem);
     --cols: 3;
     --rows: 2;
-    --chrome: 14.5rem;
-    /* Two arrows, their gaps, and the edge padding. */
+    --chrome: 13.5rem;
     --side: 10rem;
     --max-card: 22rem;
   }
 
   .book {
-    grid-template:
-      "prev cards next" auto
-      ". page ." auto / auto auto auto;
     gap: 0.75rem clamp(0.75rem, 2vw, 2rem);
-  }
-
-  .title {
-    font-size: 1.625rem;
   }
 
   .subtitle,

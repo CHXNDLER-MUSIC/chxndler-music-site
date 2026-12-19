@@ -463,7 +463,6 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
   }, [showElementsPopover]);
   const elementBtnRef = useRef<HTMLButtonElement | null>(null);
   const [elementsPopoverPos, setElementsPopoverPos] = useState<{ left: number; top: number; width?: number } | null>(null);
-  const closeCoverRef = useRef(null);
   // Plays when opening the card from the cover art
   const openDingRef = useRef(null);
   // Plays when flipping the card front/back
@@ -480,7 +479,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
     const warmUp = () => {
       if (coverWarmedUp.current) return;
       coverWarmedUp.current = true;
-      const refs = [closeCoverRef, openDingRef, flipCoverRef, scrollAudioRef, chimeAudioRef];
+      const refs = [openDingRef, flipCoverRef, scrollAudioRef, chimeAudioRef];
       let count = 0;
       refs.forEach(ref => {
         try { const el = ref.current as HTMLAudioElement | null; if (el) { el.load(); count++; } } catch {}
@@ -731,7 +730,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
                 }),
           }}
           onClick={() => {
-            try { const a = closeCoverRef.current; if (a && a.readyState >= 2) { a.currentTime = 0; a.volume = 0.6; a.play().catch(()=>{}); } } catch {}
+            try { sfx.play('close', 0.6); } catch {}
             setShowCard(false);
           }}
         >
@@ -754,7 +753,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
               {/* Close Button */}
               <button
                 onClick={() => {
-                  try { const a = closeCoverRef.current; if (a && a.readyState >= 2) { a.currentTime = 0; a.volume = 0.6; a.play().catch(()=>{}); } } catch {}
+                  try { sfx.play('close', 0.6); } catch {}
                   setShowCard(false);
                 }}
                 onMouseEnter={() => { try { sfx.play('hover', 0.45); } catch {} }}
@@ -833,16 +832,18 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
 
               {/* Card Image */}
               {!(slug === 'chxndler_home' && showShipping) && <div
+                className="grid w-full place-items-center"
+                style={{ flex: '1 1 0', minHeight: 0, containerType: 'size' }}
+              >
+                <div
                 className="relative card-float-animation"
                 style={{
-                  width: 'auto',
-                  maxWidth: '100%',
+                  // The near edge grows as the card turns, so leave it some height to grow into.
+                  // Never clip this box, or the turning card gets cut off.
+                  width: 'min(100cqw, calc(88cqh * 63 / 88))',
                   // Real trading-card proportions (63×88mm) — matches the 716×1000 card art,
                   // so the rounded corners land on the card itself, not on letterbox space
                   aspectRatio: CARD_ASPECT_RATIO,
-                  flex: '1 1 0',
-                  minHeight: 0,
-                  overflow: 'hidden',
                 }}
               >
                 <TiltSpinCard
@@ -852,6 +853,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
                   returnDuration={400}
                   enableSpin={true}
                   spinSensitivity={0.8}
+                  perspective={3000}
                   onRotationChange={setCardRotation}
                   onClick={() => {
                     try {
@@ -900,6 +902,7 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
                     }}
                   />
                 </TiltSpinCard>
+                </div>
               </div>}
 
               {/* Shipping mode - form only, no card image (homepage only) */}
@@ -1593,7 +1596,6 @@ Together, they form the emotional ecosystem of the HEARTVERSE.`;
         }
       `}</style>
 
-      <audio ref={closeCoverRef} src="/audio/close.mp3" preload="none" />
       <audio ref={openDingRef} src="/audio/card-ding.mp3" preload="none" />
       <audio ref={flipCoverRef} src="/audio/flip.mp3" preload="none" />
       <audio ref={scrollAudioRef} src="/audio/scroll.mp3" preload="none" />

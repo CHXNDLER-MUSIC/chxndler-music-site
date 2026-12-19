@@ -36,6 +36,8 @@ interface TiltSpinCardProps {
   returnDuration?: number;
   enableSpin?: boolean;
   spinSensitivity?: number;
+  /** Viewing distance in px. Raise it for large cards so the near edge doesn't swing past its space. */
+  perspective?: number;
   onRotationChange?: (rotation: number) => void;
   className?: string;
   style?: React.CSSProperties;
@@ -71,6 +73,7 @@ export const TiltSpinCard = forwardRef<HTMLDivElement, TiltSpinCardProps>(
       returnDuration = 400,
       enableSpin = false,
       spinSensitivity = 0.5,
+      perspective,
       onRotationChange,
       className = "",
       style: externalStyle,
@@ -99,6 +102,7 @@ export const TiltSpinCard = forwardRef<HTMLDivElement, TiltSpinCardProps>(
       returnDuration,
       enableSpin,
       spinSensitivity,
+      perspective,
       onRotationChange,
       onTap: handleTap, // Pass wrapped handler for reliable tap detection
     });

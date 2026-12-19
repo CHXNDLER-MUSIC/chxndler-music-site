@@ -80,25 +80,25 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
       {/* CHXNDLER Modal - holographic popup with image */}
       {open && (
         <div
-          className="fixed z-[100005] flex flex-col items-stretch"
+          // Same frame as the Badges display: from the profile bar to the bottom of the screen
+          className="fixed z-[100005] flex justify-center"
           style={{
-            top: 0,
+            top: 'var(--profile-bar-boundary, 64px)',
             left: 0,
             right: 0,
-            bottom: 'calc(var(--light-beam-boundary, 120px) + var(--beam-height, 68px))',
-            paddingTop: '80px',
-            paddingBottom: 0
+            bottom: 0,
+            padding: '0 8px'
           }}
         >
           <div
             className="chxndler-hologram-container relative flex flex-col"
             style={{
-              width: '100%',
+              width: 'min(95vw, 600px)',
               minWidth: 0,
-              flex: 1,
+              height: '100%',
               minHeight: 0,
               padding: '20px 14px 14px 14px',
-              borderRadius: 0,
+              borderRadius: 14,
               background: 'rgba(0,0,0,0.8)',
               border: '1px solid rgba(252,84,175,0.6)',
               boxShadow: '0 -8px 25px rgba(252,84,175,0.4), 0 -4px 15px rgba(252,84,175,0.25), 0 12px 30px rgba(0,0,0,0.4), 0 0 24px rgba(252,84,175,0.45)',
@@ -259,18 +259,20 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
             />
 
             {/* Tab Content (scrolls if needed) */}
-            <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto pr-1" style={{ containerType: 'size' }}>
             {activeTab === "CHXNDLER" && (
               <>
                 {/* Description */}
                 <div 
                   className="text-center mt-4"
                   style={{ 
-                    fontSize: '18px', 
+                    /* Same size as the WE BELIEVE tab */
+                    fontSize: 'clamp(1.375rem, min(6vw, 5vh), 2.5rem)',
                     color: '#FFFFFF !important', 
                     textShadow: 'none',
                     background: 'transparent',
-                    lineHeight: '1.6'
+                    lineHeight: 1.45,
+                    textWrap: 'pretty'
                   }}
                 >
                   CHXNDLER is an alien from the Heartverse, exploring Earth in search of love. They create dreamy electronic pop to understand what it means to be human. Their music becomes a signal carried through the cosmos, guiding wanderers, dreamers, and lovers toward a place to call home.
@@ -282,10 +284,10 @@ export default function ChxndlerButton({ open: externalOpen, onOpenChange, onOpe
               <>
                 {/* We Believe Content */}
                 <div
-                  className="text-left space-y-2 pl-2"
+                  className="text-left space-y-6 pl-2"
                   style={{
-                    /* Slightly larger while remaining responsive */
-                    fontSize: 'clamp(15px, 2.2vw, 22px)',
+                    /* Large enough to fill the panel; scales with the screen */
+                    fontSize: 'clamp(1.375rem, min(6vw, 5vh), 2.5rem)',
                     lineHeight: 1.35,
                     color: '#FFFFFF !important',
                     background: 'transparent',

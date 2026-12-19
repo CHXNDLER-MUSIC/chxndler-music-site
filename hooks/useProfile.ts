@@ -161,7 +161,8 @@ export function useProfile(): UseProfileReturn {
     const { data: { subscription } } = supabaseBrowser.auth.onAuthStateChange(
       async (event, session) => {
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          await fetchProfile();
+          // Requests made while this listener runs wait on the sign-in lock it's holding and never finish, so start them after it returns.
+          setTimeout(() => void fetchProfile(), 0);
         } else if (event === 'SIGNED_OUT') {
           setUser(null);
           setProfile(null);

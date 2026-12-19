@@ -38,6 +38,14 @@ type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   isActive?: boolean;
 };
 
+// A category's name looks the same on the main screen and inside the category
+const categoryTextColor = (category: { id: string; color: string }) =>
+  category.id === 'listening' ? '#38B6FF' : category.id === 'collector' ? '#FFFFFF' : category.color;
+const neonText = (color: string) => ({
+  color,
+  textShadow: `0 0 4px ${color}, 0 0 12px ${color}, 0 0 24px ${color}80`,
+});
+
 export default function BadgesButton({ asChild = false, children, onClick, onHoverSound, onCloseBlueDisplay, onOpenBlueDisplay, onBeamColorChange, isActive = false, ...rest }: Props) {
   // Remove internal open state - now controlled by parent
   // const [open, setOpen] = useState(false);
@@ -455,7 +463,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
             </button>
             
             {/* Header */}
-            <div className="flex justify-between items-center mb-2 pt-1">
+            <div className="mb-2 flex min-h-10 items-center justify-between">
               {selectedCategory && (
                 <button
                   onClick={() => {
@@ -776,10 +784,10 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
             )}
 
             {/* Content */}
-            <div className="relative mt-1 flex-1 overflow-auto">
+            <div className="relative mt-1 min-h-0 flex-1 overflow-auto">
               {!selectedCategory && !selectedBadge ? (
                 // Main Categories View
-                <>
+                <div className="flex h-full flex-col">
                   <div className="text-center mb-2">
                     <span className="text-cyan-300 text-base font-bold uppercase tracking-wider">
                       BADGES CLAIMED: {profile?.badges_unlocked || badgesWithUnlocked.filter(badge => badge.unlocked).length}
@@ -799,13 +807,15 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                     Explore your badges and track your progress through the Heartverse.
                   </div>
                   
-                  <div className="flex flex-col items-center justify-center w-full">
-                    {/* Categories arranged in a centered grid */}
-                    <div className="grid grid-cols-3 gap-x-6 gap-y-4 place-items-center">
+                  {/* A size container, so the badges can grow to fill whatever space is left.
+                      Very short screens keep the minimum height and scroll. */}
+                  <div className="min-h-[22rem] w-full flex-1" style={{ containerType: 'size' }}>
+                    {/* Two across, three down */}
+                    <div className="mx-auto grid h-full max-w-[32rem] grid-cols-2 grid-rows-3 place-items-center">
                       {badgeCategories.slice(0, 6).map((category) => (
                         <div
                           key={category.id}
-                          className="text-center cursor-pointer group flex-shrink-0"
+                          className="group flex cursor-pointer flex-col items-center text-center"
                           onClick={() => {
                             try { sfx.play('click', 0.7); } catch {}
                             setSelectedCategory(category.id);
@@ -816,8 +826,11 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                           }}
                         >
                           <div 
-                            className="w-20 h-20 rounded-full border-2 border-cyan-400/60 hover:border-cyan-400/80 relative overflow-hidden transition-all duration-300 group-hover:scale-105 flex items-center justify-center"
+                            className="rounded-full border-2 border-cyan-400/60 hover:border-cyan-400/80 relative overflow-hidden transition-all duration-300 group-hover:scale-105 flex items-center justify-center"
                             style={{
+                              // As big as the column or the row allows, leaving room for the label
+                              width: 'min(38cqw, calc(33.3cqh - 2.75rem), 13rem)',
+                              aspectRatio: '1',
                               boxShadow: `0 0 15px ${category.color}40`,
                               background: `linear-gradient(135deg, ${category.color}20, rgba(252,84,175,0.1))`
                             }}
@@ -825,7 +838,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                             <img
                               src={getBadgeIcon(category.id)}
                               alt={category.name}
-                              className="w-16 h-16 object-cover rounded-full transition-all duration-300"
+                              className="h-4/5 w-4/5 object-cover rounded-full transition-all duration-300"
                               style={{
                                 filter: `drop-shadow(0 0 8px ${category.color})`
                               }}
@@ -834,11 +847,10 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                           </div>
                           
                           <div 
-                            className="text-xs mt-1 font-bold"
+                            className="mt-1.5 font-bold"
                             style={{ 
-                              color: category.name === 'LISTENING' ? '#38B6FF' : category.name === 'COLLECTOR' ? '#ffffff' : category.color, 
-                              textShadow: category.name === 'LISTENING' ? '0 0 4px rgba(56,182,255,0.8)' : category.name === 'COLLECTOR' ? '0 0 4px rgba(255,255,255,0.8)' : `0 0 4px ${category.color}80`,
-                              fontSize: '10px'
+                              ...neonText(categoryTextColor(category)),
+                              fontSize: 'clamp(0.75rem, 3cqw, 0.95rem)'
                             }}
                           >
                             {category.name}
@@ -847,7 +859,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                       ))}
                     </div>
                   </div>
-                </>
+                </div>
               ) : (
                 // Category Badges View
                 (() => {
@@ -855,7 +867,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                   if (!category) return null;
                   
                   return (
-                    <div className="space-y-4">
+                    <div className="flex h-full flex-col gap-4">
                       {category.id === 'elemental-streak' ? (
                         // Element circles for elemental streak
                         <div className="space-y-3">
@@ -863,10 +875,11 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                             <div
                               className="text-center"
                               style={{
-                                color: category.color,
-                                textShadow: `0 0 8px ${category.color}80`,
-                                fontSize: '14px',
-                                fontWeight: 'bold'
+                                ...neonText(categoryTextColor(category)),
+                                fontSize: 'clamp(1.1rem, 4.5vw, 1.4rem)',
+                                lineHeight: 1.2,
+                                letterSpacing: '0.06em',
+                                fontWeight: 800
                               }}
                             >
                               {category.name}
@@ -941,10 +954,11 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                         <div 
                           className="text-center"
                           style={{ 
-                            color: category.color, 
-                            textShadow: `0 0 8px ${category.color}80`,
-                            fontSize: '14px',
-                            fontWeight: 'bold'
+                            ...neonText(categoryTextColor(category)),
+                            fontSize: 'clamp(1.1rem, 4.5vw, 1.4rem)',
+                            lineHeight: 1.2,
+                            letterSpacing: '0.06em',
+                            fontWeight: 800
                           }}
                         >
                           {category.name}
@@ -953,10 +967,8 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                       
                       {/* Only show badges if not elemental-streak OR if element filter is selected */}
                       {(category.id !== 'elemental-streak' || elementFilter) && (
-                        <div className="space-y-4">
-
-                          {/* Current page badges - dynamically rendered grid */}
-                          <div className="space-y-3">
+                        <>
+                          {/* Current page badges, spread out to fill the display */}
                             {(() => {
                               const badges = filterBadgesByElement(category.badges);
                               // Sort by requirement count/target ascending, then by name
@@ -977,17 +989,27 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                                 );
                               }
                               
-                              // Group badges into rows of up to 5
-                              const rows = [];
-                              for (let i = 0; i < pageBadges.length; i += 5) {
-                                rows.push(pageBadges.slice(i, i + 5));
-                              }
-                              
-                              return rows.map((rowBadges, rowIndex) => (
-                                <div key={rowIndex} className="flex justify-center gap-4">
-                                  {rowBadges.map((badge, badgeIndex) => (
-                                    <div key={badgeIndex} className="flex flex-col items-center space-y-2">
-                                      <div className="relative">
+                              const columns = pageBadges.length <= 6 ? 2 : pageBadges.length <= 15 ? 3 : 4;
+                              const rowCount = Math.ceil(pageBadges.length / columns);
+
+                              return (
+                                // A size container, so badges grow with the free space. When there are too many
+                                // to fit, the minimum height takes over and the list scrolls.
+                                <div className="w-full flex-1" style={{ containerType: 'size', minHeight: `${rowCount * 7.5}rem` }}>
+                                <div className="flex h-full flex-wrap justify-center">
+                                  {pageBadges.map((badge) => (
+                                    <div
+                                      key={badge.id}
+                                      className="flex flex-col items-center justify-center gap-1.5 px-1"
+                                      style={{ width: `${100 / columns}%`, height: `${100 / rowCount}%` }}
+                                    >
+                                      <div
+                                        className="relative"
+                                        style={{
+                                          width: `clamp(3rem, min(${76 / columns}cqw, calc(${100 / rowCount}cqh - 4rem)), 11rem)`,
+                                          aspectRatio: '1',
+                                        }}
+                                      >
                                         <button
                                           onClick={() => {
                                             try { sfx.play('click', 0.6); } catch {}
@@ -996,7 +1018,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                                           onMouseEnter={() => {
                                             try { sfx.play('hover', 0.4); } catch {}
                                           }}
-                                          className="relative w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-white/40 transition-all duration-200 hover:scale-105 flex items-center justify-center group overflow-hidden"
+                                          className="relative w-full h-full rounded-full bg-black/60 border border-white/20 hover:border-white/40 transition-all duration-200 hover:scale-105 flex items-center justify-center group overflow-hidden"
                                           title={badge.description ? `${badge.badge_name}: ${badge.description}` : badge.badge_name}
                                           style={{
                                             opacity: isUnlocked(badge) ? 1 : 0.4,
@@ -1006,7 +1028,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                                           {/* Progress ring */}
                                           {badge.progress !== undefined && badge.progress < 100 && (
                                             <div className="absolute inset-0">
-                                              <svg className="w-12 h-12 transform -rotate-90" viewBox="0 0 48 48">
+                                              <svg className="w-full h-full transform -rotate-90" viewBox="0 0 48 48">
                                                 <circle
                                                   cx="24"
                                                   cy="24"
@@ -1088,16 +1110,16 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                                         )}
                                       </div>
                                       
-                                      <div className="text-white/80 text-xs text-center max-w-16 font-medium" style={{ textShadow: '0 0 4px rgba(255,255,255,0.3)' }}>
+                                      <div className="text-white/90 text-center font-medium" style={{ fontSize: 'clamp(0.75rem, 3cqw, 1rem)', lineHeight: 1.25, textShadow: '0 0 4px rgba(255,255,255,0.3)' }}>
                                         {badge.badge_name}
                                       </div>
                                     </div>
                                   ))}
                                 </div>
-                              ));
+                                </div>
+                              );
                             })()}
-                          </div>
-                        </div>
+                        </>
                       )}
                     </div>
                   );

@@ -41,6 +41,7 @@ class SFXBus {
     warp: "/audio/warp.mp3",
     flip: "/audio/flip.mp3",
     button: "/audio/button.mp3",
+    "heart-coin": "/audio/heart-coin.mp3",
     "coin-ding": "/audio/coin-ding.mp3",
     "card-ding": "/audio/card-ding.mp3",
     star: "/audio/star.mp3",
@@ -69,7 +70,7 @@ class SFXBus {
       this.preloaded = true;
       this.preload([
         "hover", "click", "close", "join", "select",
-        "button", "warp", "scroll", "volume",
+        "button", "warp", "scroll", "volume", "heart-coin",
       ]).catch(() => {});
     }
     return this.ctx;

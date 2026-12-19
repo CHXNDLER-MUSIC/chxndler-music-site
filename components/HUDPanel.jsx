@@ -2541,7 +2541,7 @@ const HUDPanel = React.memo(function HUDPanel({
             : 1;
           const selectorRect = dropdownRef.current?.querySelector('.songs-trigger')?.getBoundingClientRect();
           if (trackParentRect && selectorRect) {
-            const rightInset = (trackParentRect.right - selectorRect.right) / (trackParentScaleX || 1) + 52;
+            const rightInset = (trackParentRect.right - selectorRect.right) / (trackParentScaleX || 1) + 12;
             bar.style.setProperty('right', `${Math.max(0, rightInset)}px`, 'important');
           }
         }
@@ -2906,6 +2906,9 @@ const HUDPanel = React.memo(function HUDPanel({
               const element = currentSong?.icon || 'heart';
               const elementColor = TRACK_ELEMENT_COLORS[element] || '#38B6FF';
 
+              // Songs with ELECTRIC / ACOUSTIC buttons: sit just under them. The play button lives in the bar, so it follows.
+              const versionBarTop = inConsole && showSelectedSongVersionControls ? 72 : null;
+
               const trackBarNode = (
                 <div
                   ref={trackBarRef}
@@ -2915,10 +2918,10 @@ const HUDPanel = React.memo(function HUDPanel({
                     // Leave the aligned play control clear at the dropdown's left edge.
                     left: inConsole ? 40 : 40,
                     // Keep the console seek bar inside the song selector's bounds.
-                    right: inConsole ? 52 : oneLinerRight + 4,
-                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: 'auto', bottom: 14, transform: 'none', boxSizing: 'border-box' } : {}),
+                    right: inConsole ? 12 : oneLinerRight + 4,
+                    ...(inConsole ? { width: 'auto', maxWidth: '100%', top: versionBarTop ?? 'auto', transform: 'none', boxSizing: 'border-box' } : {}),
                     // Position dynamically so it sits directly under the controls container
-                    bottom: inConsole ? 14 : (trackBarBottom != null)
+                    bottom: inConsole ? (versionBarTop != null ? 'auto' : 14) : (trackBarBottom != null)
                       ? trackBarBottom
                       : Math.max(0, (typeof DROPDOWN_BOTTOM === 'number' ? (DROPDOWN_BOTTOM - 80) : (100 - 80)) - 8),
                     display: showPlanets ? 'none' : undefined,
@@ -3489,7 +3492,8 @@ const HUDPanel = React.memo(function HUDPanel({
             zIndex: inConsole ? 1200 : 99999,
             pointerEvents: 'auto', // Explicitly enable pointer events
             position: 'absolute', // Explicit positioning to avoid any layout conflicts
-            overflow: inConsole ? 'hidden' : 'visible'
+            // Clipping here cuts off the selector's border, rounded corners and glow.
+            overflow: 'visible'
           }}>
               {/* Song dropdown only (outer container removed) */}
               <SongDropdown

@@ -18,6 +18,7 @@ interface UseCardTiltSpinOptions {
   returnDuration?: number;
   enableSpin?: boolean; // Enable full 360 spin mode
   spinSensitivity?: number; // How fast the card spins when dragging
+  perspective?: number; // Viewing distance in px; larger = the near edge grows less as the card turns
   onRotationChange?: (rotation: number) => void; // Callback with current rotation
   onTap?: () => void; // Callback when user taps (not drags)
 }
@@ -49,6 +50,7 @@ export function useCardTiltSpin(options: UseCardTiltSpinOptions = {}): UseCardTi
     returnDuration = 400,
     enableSpin = false,
     spinSensitivity = 0.5,
+    perspective = 1000,
     onRotationChange,
     onTap,
   } = options;
@@ -326,9 +328,9 @@ export function useCardTiltSpin(options: UseCardTiltSpinOptions = {}): UseCardTi
     if (enableSpin) {
       // In spin mode, only apply perspective and vertical tilt (rotateX)
       // The Y rotation is handled by the child elements via onRotationChange
-      return `perspective(1000px) rotateX(${tiltState.rotateX}deg)`;
+      return `perspective(${perspective}px) rotateX(${tiltState.rotateX}deg)`;
     }
-    return `perspective(1000px) rotateX(${tiltState.rotateX}deg) rotateY(${tiltState.rotateY}deg)`;
+    return `perspective(${perspective}px) rotateX(${tiltState.rotateX}deg) rotateY(${tiltState.rotateY}deg)`;
   };
 
   const style: React.CSSProperties = {

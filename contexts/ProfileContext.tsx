@@ -915,14 +915,22 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
               timestamp: new Date().toISOString()
             });
           }
-          await fetchProfile();
-          await Promise.all([
-            loadJournalEntries(session.user.id),
-            fetchAllBadges(),
-            fetchUserBadges(session.user.id),
-          ]);
-          // Set up realtime subscription for user_badges changes
-          setupUserBadgesRealtime(session.user.id);
+          // Requests made while this listener runs wait on the sign-in lock it's holding and never finish, so start them after it returns.
+          const userId = session.user.id;
+          setTimeout(async () => {
+            try {
+              await fetchProfile();
+              await Promise.all([
+                loadJournalEntries(userId),
+                fetchAllBadges(),
+                fetchUserBadges(userId),
+              ]);
+              // Set up realtime subscription for user_badges changes
+              setupUserBadgesRealtime(userId);
+            } catch (error) {
+              console.error('Error loading profile after sign-in:', error);
+            }
+          }, 0);
         }
       } else if (!authUserRef.current) {
         // Only clear profile state when AuthProvider also agrees there's no

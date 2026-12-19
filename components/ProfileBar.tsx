@@ -428,9 +428,18 @@ export default function ProfileBar({
     return () => window.removeEventListener('openHeartverseCard', handleOpenHeartverseCard);
   }, []);
 
-  // Listen for closeChxndlerCardModal event (e.g., when Log In button is clicked)
+  // Set when another display takes over the light beam, so closing the card doesn't switch it off
+  const keepBeamOnCardCloseRef = useRef(false);
+  const cardOpenRef = useRef(false);
+  cardOpenRef.current = showCardModal;
+
+  // Listen for closeChxndlerCardModal event (e.g., when Log In or the livestream button is clicked)
   useEffect(() => {
-    const handleCloseChxndlerCardModal = () => setShowCardModal(false);
+    const handleCloseChxndlerCardModal = (event: Event) => {
+      if (!cardOpenRef.current) return;
+      keepBeamOnCardCloseRef.current = (event as CustomEvent).detail?.keepBeam === true;
+      setShowCardModal(false);
+    };
     window.addEventListener('closeChxndlerCardModal', handleCloseChxndlerCardModal);
     return () => window.removeEventListener('closeChxndlerCardModal', handleCloseChxndlerCardModal);
   }, []);
@@ -439,6 +448,8 @@ export default function ProfileBar({
   useEffect(() => {
     if (showCardModal) {
       try { onBeamColorChange?.('yellow-modal'); } catch {}
+    } else if (keepBeamOnCardCloseRef.current) {
+      keepBeamOnCardCloseRef.current = false;
     } else {
       try { onBeamColorChange?.('off'); } catch {}
     }

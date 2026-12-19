@@ -52,6 +52,17 @@ import GlowingHamburgerMenuWrapper from "@/components/GlowingHamburgerMenuWrappe
 import { useSongs } from "@/hooks/useSongs";
 import { useGoLiveOverride } from "@/hooks/useGoLiveOverride";
 
+const WELCOME_VOICE_TRACKS = [
+  '/tracks/welcome-to-the-heartverse.mp3',
+  '/tracks/Welcome-Back.mp3',
+  '/tracks/you-are-home.mp3',
+];
+
+// Play the welcome voiceover through the Web Audio SFX bus (unlocked by the START
+// click) rather than a second <audio> element, so it can't compete with the
+// post-warp music element for playback in Safari.
+const playWelcomeVoice = (path) => sfx.playAndWait(path, 0.9).catch(() => {});
+
 export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1360,6 +1371,8 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
       } else {
         // Switch to pink - close everything first, but do NOT enable the light beam
         setBeamTransitioning(true);
+        // Covers every way the livestream can open, including when it goes live on its own
+        window.dispatchEvent(new CustomEvent('closeChxndlerCardModal', { detail: { keepBeam: true } }));
         closeAllDisplays();
         // Wait until blue HUD + beam are fully hidden, then open pink panel without beam
         waitUntilBlueHidden(() => {
@@ -1654,6 +1667,8 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     startButtonWarpRef.current = true;
     buttonRevealTriggeredRef.current = false;
     try { sfx.setEnabled(true); } catch {}
+    // Decode the welcome voiceovers during the warp so they start right on landing
+    sfx.preload(WELCOME_VOICE_TRACKS).catch(() => {});
     try {
       const warpSoundPromise = sfx.playAndWait('warp', 0.7);
       if (typeof window !== 'undefined') {
@@ -2011,27 +2026,18 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
           }
 
           if (welcomeAudioPath) {
-            const welcomeAudio = new Audio(welcomeAudioPath);
-            welcomeAudio.volume = 0.9;
+            const welcomeDone = playWelcomeVoice(welcomeAudioPath);
             if (welcomeType === 'heartverse') {
               // Open modal immediately (simultaneously with audio start)
               try { setShowWelcomeHomeModal(true); } catch {}
               if (typeof window !== 'undefined') (window).__SHOW_WELCOME_HOME_AFTER_WARP = false;
-              welcomeAudio.addEventListener('ended', () => {
+              welcomeDone.then(() => {
                 // Beam-yellow + button.mp3 after welcome audio disabled — re-enable the lines below to restore
                 // try { sfx.play('button', 0.9); } catch {}
                 // try { setBeamColor('yellow'); } catch {}
                 // Auto-popup of claim card disabled — toggle back on by re-enabling the dispatch below
                 // try { window.dispatchEvent(new CustomEvent('openHeartverseCard')); } catch {}
               });
-              welcomeAudio.play().catch(() => {
-                setTimeout(() => {
-                  // try { setBeamColor('yellow'); } catch {}
-                  // try { window.dispatchEvent(new CustomEvent('openHeartverseCard')); } catch {}
-                }, 4000);
-              });
-            } else {
-              welcomeAudio.play().catch(() => {});
             }
           }
         } catch {}
@@ -2714,14 +2720,17 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
       left: '50%',
       bottom: 'var(--light-beam-boundary)',
       height: 'var(--beam-height)',
-      width: 'var(--display-width)',
+      // The beam is drawn 10% wider than this box, so its top edge meets the display's sides
+      width: joinAlienOpen || ['blue', 'yellow', 'pink'].includes(beamColor)
+        ? 'calc(var(--main-display-width) / 1.1)'
+        : 'var(--display-width)',
       transform: 'translate3d(-50%,0,0)',
       // Tie beam visibility to overlay UI being shown and Start having been pressed, and hide during warp
       // Also show beam when journal is open
       opacity: (cockpitVisible && (beamEnabled || showHUD || isJournalOpen) && !warpActive) ? (cardModalOpen ? 0.3 : 1) : 0,
       transition: 'opacity 400ms ease-in-out'
     };
-  }, [beamEnabled, showHUD, cardModalOpen, cockpitVisible, warpActive, isJournalOpen]);
+  }, [beamEnabled, showHUD, beamColor, joinAlienOpen, cardModalOpen, cockpitVisible, warpActive, isJournalOpen]);
 
   // Helper: decide if pink Live Signal should be preferred right now
   const preferPinkNow = React.useCallback(() => {
@@ -3021,27 +3030,18 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
               }
 
               if (welcomeAudioPath) {
-                const welcomeAudio = new Audio(welcomeAudioPath);
-                welcomeAudio.volume = 0.9;
+                const welcomeDone = playWelcomeVoice(welcomeAudioPath);
                 if (welcomeType === 'heartverse') {
                   // Open modal immediately (simultaneously with audio start)
                   try { setShowWelcomeHomeModal(true); } catch {}
                   if (typeof window !== 'undefined') (window).__SHOW_WELCOME_HOME_AFTER_WARP = false;
-                  welcomeAudio.addEventListener('ended', () => {
+                  welcomeDone.then(() => {
                     // Beam-yellow + button.mp3 after welcome audio disabled — re-enable the lines below to restore
                     // try { sfx.play('button', 0.9); } catch {}
                     // try { setBeamColor('yellow'); } catch {}
                     // Auto-popup of claim card disabled — toggle back on by re-enabling the dispatch below
                     // try { window.dispatchEvent(new CustomEvent('openHeartverseCard')); } catch {}
                   });
-                  welcomeAudio.play().catch(() => {
-                    setTimeout(() => {
-                      // try { setBeamColor('yellow'); } catch {}
-                      // try { window.dispatchEvent(new CustomEvent('openHeartverseCard')); } catch {}
-                    }, 4000);
-                  });
-                } else {
-                  welcomeAudio.play().catch((e) => { if (process.env.NODE_ENV !== "production") console.warn('Welcome audio failed:', e); });
                 }
               }
             }
@@ -3200,9 +3200,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
             welcomeAudioTypeRef.current = null;
             if (elementWelcomeType === 'back') {
               try {
-                const wb = new Audio('/tracks/Welcome-Back.mp3');
-                wb.volume = 0.9;
-                wb.play().catch(() => {});
+                playWelcomeVoice('/tracks/Welcome-Back.mp3');
               } catch {}
             }
           } else {
@@ -3551,6 +3549,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
         joinAlienOpen={joinAlienOpen}
         // Only show power as active when the blue display (HUD) is open
         blueActive={beamColor === 'blue' && !!(showHUD || beamEnabled)}
+        yellowBeamOn={beamColor === 'yellow' && beamEnabled}
         onJoinToggle={setJoinAlienOpen}
         onBeamColorChange={handleBeamToggle}
         closeAllSignal={uiCloseSignal}
@@ -3618,7 +3617,7 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
               bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))', // Align bottom with top of light beam boundary
               left: '50%',
               transform: 'translateX(-50%)',
-              width: 'calc(var(--display-width) + 32px)',
+              width: 'var(--main-display-width)',
               paddingTop: '0px',
               zIndex: 101,
               ['--hud-y']: `${hudYOffset}px`,

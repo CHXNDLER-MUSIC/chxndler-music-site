@@ -195,6 +195,9 @@ type HubItem = {
   size?: number; // optional per-item diameter (px)
 };
 
+const BEAM_LEAD_MS = 250; // head start for the beam's 400ms fade-in
+const BEAM_WAIT_MAX_MS = 1200;
+
 export default function HoloHubMenu({
   items = [],
   radius: _radius = 110,
@@ -208,6 +211,7 @@ export default function HoloHubMenu({
   anchorOffsetPx,
   closeSignal = 0,
   suspend = false,
+  beamOn = true,
 }: {
   items?: HubItem[];
   radius?: number;
@@ -225,8 +229,13 @@ export default function HoloHubMenu({
   closeSignal?: number;
   // Temporarily hide panel contents without changing open state
   suspend?: boolean;
+  // Whether the light beam under the panel is lit; the panel waits for it before appearing
+  beamOn?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Latches once the beam has lit, so the panel always appears after (never before) its beam
+  const [revealed, setRevealed] = useState(false);
+  const panelVisible = open && revealed && !suspend;
   const [inlineUrl, setInlineUrl] = useState<string | null>(null);
   const [inlineTitle, setInlineTitle] = useState<string>("");
   const [inlineCompact, setInlineCompact] = useState<boolean>(false);
@@ -253,6 +262,20 @@ export default function HoloHubMenu({
   const entries = useMemo(() => items.slice(0, 6), [items]);
 
   // Responsive radius logic was unused; removed effRadius state
+
+  // Reveal the panel once the beam has mostly faded in
+  useEffect(() => {
+    if (!open) { setRevealed(false); return; }
+    if (revealed) return;
+    // If the beam never lights, still show the panel rather than leaving it stuck hidden
+    const t = setTimeout(() => setRevealed(true), beamOn ? BEAM_LEAD_MS : BEAM_WAIT_MAX_MS);
+    return () => clearTimeout(t);
+  }, [open, beamOn, revealed]);
+
+  // Focus the first item once the panel is visible (hidden elements can't take focus)
+  useEffect(() => {
+    if (panelVisible) firstItemRef.current?.focus();
+  }, [panelVisible]);
 
   // Outside click closes the menu
   useEffect(() => {
@@ -321,12 +344,9 @@ export default function HoloHubMenu({
       if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
         window.requestAnimationFrame(() => {
           setOpen(true);
-          // After opening, focus first item
-          setTimeout(() => firstItemRef.current?.focus(), 0);
         });
       } else {
         setOpen(true);
-        setTimeout(() => firstItemRef.current?.focus(), 0);
       }
     } else {
       // When closing, hide the panel immediately, then notify parent to deactivate beam
@@ -538,7 +558,7 @@ export default function HoloHubMenu({
       {/* Centered yellow panel + items container */}
       <div
         className="panel-wrap"
-        aria-hidden={!open || suspend}
+        aria-hidden={!panelVisible}
         style={{
           // Bottom of yellow display should sit exactly on top of the light beam
           position: 'fixed',
@@ -546,16 +566,16 @@ export default function HoloHubMenu({
           // Center the yellow display perfectly on screen
           left: '50%',
           transform: 'translateX(-50%)',
-          // Slightly wider than blue/pink displays (grow evenly on both sides)
-          width: `calc(var(--display-width) + 32px)`,
+          // Same width as the blue and pink displays
+          width: 'var(--main-display-width)',
           // Height based on item size so the glass edge consistently meets the beam tip
           height: panelHeight,
-          pointerEvents: open && !suspend ? 'auto' : 'none',
+          pointerEvents: panelVisible ? 'auto' : 'none',
           // Render above the light beam (beam is z-95)
           zIndex: 98,
           borderRadius: `var(--display-border-radius)`,
           overflow: 'hidden',
-          opacity: open && !suspend ? 1 : 0,
+          opacity: panelVisible ? 1 : 0,
           transition: 'opacity 200ms ease, transform 220ms cubic-bezier(0.2,0.8,0.2,1)',
           // Hide inline instance; we will render via portal as a sibling overlay
           display: 'none'
@@ -631,22 +651,23 @@ export default function HoloHubMenu({
           <div
             ref={portalPanelRef}
             className="panel-wrap"
-            aria-hidden={!open || suspend}
+            aria-hidden={!panelVisible}
             onMouseDown={(e) => { e.stopPropagation(); }}
             style={{
               position: 'fixed',
               bottom: beamBottomCss,
               left: '50%',
               transform: 'translateX(-50%)',
-          width: `calc(var(--display-width) + 32px)`,
+              // Same width as the blue and pink displays
+              width: 'var(--main-display-width)',
               height: panelHeight,
-              pointerEvents: open && !suspend ? 'auto' : 'none',
+              pointerEvents: panelVisible ? 'auto' : 'none',
               // Ensure closed panel is not hit-testable or focusable
-              visibility: open && !suspend ? 'visible' : 'hidden',
+              visibility: panelVisible ? 'visible' : 'hidden',
               zIndex: 98,
               borderRadius: `var(--display-border-radius)`,
               overflow: 'visible',
-              opacity: open && !suspend ? 1 : 0,
+              opacity: panelVisible ? 1 : 0,
               transition: 'opacity 200ms ease, transform 220ms cubic-bezier(0.2,0.8,0.2,1)'
             } as React.CSSProperties}
           >

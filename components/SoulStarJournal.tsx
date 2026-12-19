@@ -926,10 +926,13 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
     <div
       className="fixed z-[250] flex items-stretch justify-center pointer-events-none"
       style={{
-        top: '64px',
+        top: 'var(--profile-bar-boundary, 64px)',
         left: 0,
         right: 0,
-        bottom: 0
+        bottom: 0,
+        // Same width as the Badges display
+        width: 'min(95vw, 700px)',
+        marginInline: 'auto'
       }}
     >
 

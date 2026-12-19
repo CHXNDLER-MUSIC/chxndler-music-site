@@ -230,7 +230,7 @@ const VIDEOS: Video[] = [
     youtubeUrl: "https://youtu.be/lFuXBbTa2Cg",
     type: "electric",
     releaseDate: "2026-03-21T12:00:00",
-    postDescription: "Setlist\n00:00 Heartverse\n00:18 MR. BRIGHTSIDE (The Killers)\n03:27 BE ME BEE\n07:33 CHEERLEADER\n10:39  LOVE ME\n14:17 AMERICAN DREAM\n18:09 WERE JUST FRIENDS",
+    postDescription: "Setlist\n00:00 Heartverse\n00:18 MR. BRIGHTSIDE (The Killers)\n03:27 BE MY BEE\n07:33 CHEERLEADER\n10:39  LOVE ME\n14:17 AMERICAN DREAM\n18:09 WE'RE JUST FRIENDS",
   },
   {
     id: "lsf-005",
@@ -238,7 +238,7 @@ const VIDEOS: Video[] = [
     youtubeUrl: "https://youtu.be/Gmdh0ZyfcZo",
     type: "electric",
     releaseDate: "2026-03-28T12:00:00",
-    postDescription: "Setlist\n00:00 Heartverse\n00:17 BABY\n02:13 ALWAYS ON MY MIND\n05:26 MAKE BELIEVE\n09:29 ALONE (ACOUSTIC)\n12:09 LITTLE BLACK HEART\n15:37 WERE JUST FRIENDS",
+    postDescription: "Setlist\n00:00 Heartverse\n00:17 BABY\n02:13 ALWAYS ON MY MIND\n05:26 MAKE BELIEVE\n09:29 ALONE (ACOUSTIC)\n12:09 LITTLE BLACK HEART\n15:37 WE'RE JUST FRIENDS",
   },
   {
     id: "lsf-006",
@@ -363,6 +363,20 @@ function writeFeaturedWatched(ids: Set<string>) {
   try {
     window.localStorage.setItem(FEATURED_WATCHED_KEY, JSON.stringify([...ids]));
   } catch {}
+}
+
+/** Setlist entries that are intros or promos rather than songs */
+const NON_SONG_ENTRIES = /^(heartverse|welcome aliens?|chxndler cards)$/i;
+
+/** Song names from a "Setlist" description, without timestamps or cover-artist credits */
+function getSetlistSongs(video: Video): string[] {
+  return (video.postDescription ?? "")
+    .split("\n")
+    .map((line) => line.match(/^\d+(?::\d{2})+\s+(.+)$/)?.[1])
+    .filter((name): name is string => !!name)
+    // Artist credits are mixed case ("(Blink 182)"); version tags are caps ("(REMIX)") and stay
+    .map((name) => name.replace(/\s*\([^)]*[a-z][^)]*\)/g, "").trim())
+    .filter((name) => !NON_SONG_ENTRIES.test(name));
 }
 
 /** Format a release date like "2/17/26 @ 8PM" */
@@ -886,6 +900,7 @@ export default function EpisodesLibrary({ isChatOpen = false, visible = true, on
                     const isNewest = video.id === newestId;
                     const isStartHere = !!video.featured && !locked && !featuredWatched.has(video.id);
                     const isReleased = !locked;
+                    const songs = locked ? [] : getSetlistSongs(video);
                     const borderDefault = isReleased
                       ? accentColor
                       : isElectric
@@ -967,6 +982,11 @@ export default function EpisodesLibrary({ isChatOpen = false, visible = true, on
                           }`}>
                             {video.title}
                           </span>
+                          {songs.length > 0 && (
+                            <span className="mt-0.5 text-[10px] leading-snug uppercase text-white/50 line-clamp-2">
+                              {songs.join(" • ")}
+                            </span>
+                          )}
                           {locked && video.releaseDate && (
                             <span
                               className="text-[10px] mt-0.5"

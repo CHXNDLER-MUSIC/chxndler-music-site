@@ -29,6 +29,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   uiUnlocked = false,
   joinAlienOpen = false,
   blueActive = false,
+  yellowBeamOn = true,
   onPowerToggle,
   onJoinToggle,
   onBeamColorChange,
@@ -44,6 +45,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   joinAlienOpen?: boolean;
   // True when the blue HUD or beam is currently active/visible
   blueActive?: boolean;
+  yellowBeamOn?: boolean;
   onPowerToggle?: () => void;
   onJoinToggle?: (showJoin: boolean) => void;
   onBeamColorChange?: (color: 'blue' | 'yellow' | 'pink' | 'off') => void;
@@ -181,6 +183,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
       try { window.dispatchEvent(new CustomEvent('closeAllModals')); } catch {}
       try { window.dispatchEvent(new CustomEvent('closeWelcomeHomeModal')); } catch {}
       try { window.dispatchEvent(new CustomEvent('closeProfilePopover')); } catch {}
+      try { window.dispatchEvent(new CustomEvent('closeChxndlerCardModal', { detail: { keepBeam: true } })); } catch {}
       // Allow close animations to begin before opening live stream to avoid overlap/flicker
       setTimeout(() => {
         // Open pink display with live stream
@@ -683,6 +686,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
                 anchorBottomPercent={buttonsBottomPercent}
                 anchorOffsetPx={buttonOffsetPx}
                 closeSignal={closeAllSignal}
+                beamOn={yellowBeamOn}
                 suspend={suspendUI || suspendYellowPanel || !isUIUnlocked}
                 onToggle={(isOpen) => {
                   if (!showUI || !isUIUnlocked) return;
@@ -788,8 +792,8 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
             {/* Join form panel */}
             <div
               style={{
-                // Match the blue display width (same formula as DashboardApp)
-                width: 'calc(var(--display-width) + 32px)',
+                // Same width as the blue and yellow displays
+                width: 'var(--main-display-width)',
                 height: '100%',
                 borderRadius: 'var(--display-border-radius)',
                 padding: 0,
