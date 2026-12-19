@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
 
-const categories = ["Software", "Merch", "Advertising"] as const;
+const categories = ["Software", "Merch", "Performance", "Advertising"] as const;
 const statuses = ["active", "needs_review", "planned", "cancelled", "ordered", "received", "running", "completed"] as const;
 const paymentStatuses = ["unknown", "unpaid", "paid"] as const;
 const frequencies = ["monthly", "annual", "one_time"] as const;
@@ -34,7 +34,7 @@ function cleanBody(body: Record<string, unknown>, partial = false) {
   const out: Record<string, unknown> = {};
   for (const field of fields) if (Object.hasOwn(body, field)) out[field] = body[field];
   if (!partial && (!categories.includes(out.category as typeof categories[number]) || typeof out.name !== "string" || !out.name.trim())) return { error: "Choose a category and enter an expense name." };
-  if ("category" in out && !categories.includes(out.category as typeof categories[number])) return { error: "Choose Software, Merch, or Advertising." };
+  if ("category" in out && !categories.includes(out.category as typeof categories[number])) return { error: "Choose Software, Merch, Performance, or Advertising." };
   if ("name" in out) {
     if (typeof out.name !== "string" || !out.name.trim()) return { error: "Enter an expense name." };
     out.name = out.name.trim().slice(0, 180);
@@ -71,7 +71,7 @@ function cleanBody(body: Record<string, unknown>, partial = false) {
   if ("related_song_id" in out && out.related_song_id !== null && out.related_song_id !== "") {
     if (typeof out.related_song_id !== "string" || !/^[0-9a-f-]{36}$/i.test(out.related_song_id)) return { error: "Choose a valid related song." };
   } else if ("related_song_id" in out) out.related_song_id = null;
-  if ("category" in out) out.record_type = out.category === "Software" ? "subscription" : out.category === "Merch" ? "merch_item" : "campaign";
+  if ("category" in out) out.record_type = out.category === "Software" ? "subscription" : out.category === "Merch" ? "merch_item" : out.category === "Performance" ? "expense" : "campaign";
   return { value: out };
 }
 
