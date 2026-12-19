@@ -20,7 +20,7 @@ const titleTypes: Array<[RegExp, TaskType]> = [
   [/^(create spotify canvas|animate vertical cover art)\b/i, "spotify"],
   [/^(create sky|animate horizontal cover art)\b/i, "sky"],
   [/^create chxndler card\b/i, "card"],
-  [/^((create|edit( full)?) music video|edit video after recording)\b/i, "video"],
+  [/^((create|record|edit( full)?) music video|finalize music video concept|edit video after recording)\b/i, "video"],
   [/\bplaylist\b/i, "playlist"],
   [/\bsync (placement|pitch|submission)\b/i, "sync"],
 ];

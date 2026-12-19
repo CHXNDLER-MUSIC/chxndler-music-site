@@ -20,6 +20,9 @@ import { sfx } from '@/lib/sfx';
 import { triggerWarpToSong } from '@/lib/warp';
 import { useAudio } from '@/app/providers/AudioProvider';
 import { useUIState } from '@/lib/use-ui-state';
+import { useJournalStars, type JournalStar } from '@/hooks/useJournalStars';
+import { addJournalStars, animateJournalStars, journalStarAt } from './journalStarSprites';
+import { JournalStarCard, JournalStarTooltip } from './JournalStarCard';
 
 // ============================================
 // HUD HOLOGRAM GRID CONFIGURATION (Tweakable)
@@ -148,6 +151,11 @@ export default function Pure3DPlanets({
   const [cardStarTooltip, setCardStarTooltip] = useState<{ x: number; y: number; name: string; date: string } | null>(null);
   const cardStarSpritesRef = useRef<Array<{ sprite: THREE.Sprite; order: CardOrder }>>([]);
   const cardStarGroupRef = useRef<THREE.Group | null>(null);
+
+  // Soul Star Journal entries, as gold stars around their element's planet
+  const journalStars = useJournalStars();
+  const [hoveredJournalStar, setHoveredJournalStar] = useState<{ star: JournalStar; x: number; y: number } | null>(null);
+  const [openJournalStar, setOpenJournalStar] = useState<JournalStar | null>(null);
 
   // Star fly-in animation (new order confirmation)
   const flyInSpriteRef = useRef<THREE.Sprite | null>(null);
@@ -1102,6 +1110,16 @@ export default function Pure3DPlanets({
       raycaster.setFromCamera(mouse, camera);
       const intersects = raycaster.intersectObjects(scene.children, true);
 
+      const journalHit = journalStarAt(intersects);
+      if (journalHit) {
+        try { sfx.play('star', 0.6); } catch {}
+        clearSelectionEffects();
+        setPlanetPopup(null);
+        setHoveredJournalStar(null);
+        setOpenJournalStar(journalHit.star);
+        return;
+      }
+
       if (intersects.length > 0) {
         const obj = intersects[0].object as any;
         const intersectionPoint = intersects[0].point;
@@ -1270,8 +1288,16 @@ export default function Pure3DPlanets({
         setCardStarTooltip(null);
       }
 
+      const journalHit = journalStarAt(intersects);
+      if (journalHit) {
+        const screenPos = projectToScreen(journalHit.object.getWorldPosition(new THREE.Vector3()));
+        setHoveredJournalStar({ star: journalHit.star, ...screenPos });
+      } else {
+        setHoveredJournalStar(null);
+      }
+
       // Update cursor style
-      container.style.cursor = (foundHover || foundStar) ? 'pointer' : 'default';
+      container.style.cursor = (foundHover || foundStar || journalHit) ? 'pointer' : 'default';
 
       // Update desired camera position for hover bias
       if (!isCinematicRef.current && restCameraPositionRef.current && restCameraTargetRef.current) {
@@ -1292,6 +1318,7 @@ export default function Pure3DPlanets({
     const handleMouseLeave = () => {
       setHoveredElement(null);
       setCardStarTooltip(null);
+      setHoveredJournalStar(null);
       container.style.cursor = 'default';
 
       // Return camera to rest position
@@ -1342,6 +1369,8 @@ export default function Pure3DPlanets({
       orbitGroups.forEach(og => {
         og.group.rotation.y = elapsed * og.speed;
       });
+
+      animateJournalStars(elementSpriteMapRef.current, elapsed);
 
       // Orbit songs around their element planets
       songOrbitGroups.forEach(sg => {
@@ -1854,6 +1883,12 @@ export default function Pure3DPlanets({
   // Only rebuild when songs are first loaded (length changes from 0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isClient, shouldRenderPlanets, quality, songs.length]);
+
+  // Same dependencies as the scene above, so the stars return whenever it is rebuilt
+  useEffect(() => {
+    if (!sceneRef.current || journalStars.length === 0) return;
+    return addJournalStars(journalStars, elementSpriteMapRef.current);
+  }, [journalStars, isClient, shouldRenderPlanets, quality, songs.length]);
 
   // Add/remove card order star sprites around the center planet whenever orders or scene readiness changes
   useEffect(() => {
@@ -2694,6 +2729,9 @@ export default function Pure3DPlanets({
         </div>,
         document.body
       )}
+
+      {hoveredJournalStar && !openJournalStar && <JournalStarTooltip {...hoveredJournalStar} />}
+      {openJournalStar && <JournalStarCard star={openJournalStar} onClose={() => setOpenJournalStar(null)} />}
 
       {/* Card order star hover tooltip */}
       {cardStarTooltip && typeof document !== 'undefined' && createPortal(

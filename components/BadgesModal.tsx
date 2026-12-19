@@ -336,8 +336,10 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
             onTouchMove={(e) => e.stopPropagation()}
           >
             <TiltSpinCard
-              className="relative w-40 h-40 cursor-grab active:cursor-grabbing"
+              className="relative cursor-grab active:cursor-grabbing"
               style={{
+                width: 'min(72vw, 38vh, 24rem)',
+                height: 'min(72vw, 38vh, 24rem)',
                 touchAction: 'none',
                 perspective: '1000px',
                 zIndex: 50,
@@ -383,7 +385,7 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
                       <img
                         src={selectedBadge.icon_url}
                         alt={selectedBadge.badge_name}
-                        className="w-32 h-32 object-contain"
+                        className="w-[85%] h-[85%] object-contain"
                         draggable={false}
                       />
                     ) : (
@@ -407,13 +409,13 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
                   {selectedBadge.unlocked ? (
                     <div className="flex flex-col items-center justify-center text-center px-3 space-y-1">
                       <div
-                        className="text-white font-bold text-xs uppercase tracking-wider"
+                        className="text-white font-bold text-2xl uppercase tracking-wider"
                         style={{ textShadow: '0 0 8px rgba(56,182,255,0.8)' }}
                       >
                         {profile?.display_name || profile?.name || 'Anonymous'}
                       </div>
                       <div
-                        className="text-[10px] uppercase tracking-wide"
+                        className="text-lg uppercase tracking-wide"
                         style={{ color: '#39FF14', textShadow: '0 0 8px #39FF14, 0 0 14px #39FF14' }}
                       >
                         CLAIMED {formatClaimedDate(selectedBadge.earned_at)}
@@ -425,7 +427,7 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
                         <img
                           src={selectedBadge.icon_url}
                           alt={selectedBadge.badge_name}
-                          className="w-32 h-32 object-contain"
+                          className="w-[85%] h-[85%] object-contain"
                           style={{ transform: 'scaleX(-1)' }}
                           draggable={false}
                         />
@@ -440,7 +442,7 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
           </div>
           
           {/* Badge name */}
-          <h2 className="text-white font-bold text-base text-center">
+          <h2 className="text-white font-bold text-3xl sm:text-4xl text-center">
             {selectedBadge.badge_name}
           </h2>
 
@@ -459,7 +461,7 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
 
           {/* Badge description - inline */}
           {selectedBadge.description && (
-            <p className="text-white/60 text-xs max-w-xs mx-auto">
+            <p className="text-white/80 text-lg max-w-lg mx-auto">
               {selectedBadge.description}
             </p>
           )}
@@ -1031,8 +1033,8 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
             {/* Badge Card */}
             <div
               style={{
-                width: 'min(160px, 40vw)',
-                height: 'min(160px, 40vw)',
+                width: 'min(82vw, 55vh, 30rem)',
+                height: 'min(82vw, 55vh, 30rem)',
               }}
             >
               <TiltSpinCard
@@ -1112,13 +1114,13 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
                     {enlargedBadge.unlocked ? (
                       <div className="flex flex-col items-center justify-center text-center px-3 space-y-1">
                         <div
-                          className="text-white font-bold text-xs uppercase tracking-wider"
+                          className="text-white font-bold text-2xl uppercase tracking-wider"
                           style={{ textShadow: '0 0 8px rgba(56,182,255,0.8)' }}
                         >
                           {profile?.display_name || profile?.name || 'Anonymous'}
                         </div>
                         <div
-                          className="text-[10px] uppercase tracking-wide"
+                          className="text-lg uppercase tracking-wide"
                           style={{ color: '#39FF14', textShadow: '0 0 8px #39FF14, 0 0 14px #39FF14' }}
                         >
                           CLAIMED {formatClaimedDate(enlargedBadge.earned_at)}
@@ -1146,7 +1148,7 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
 
             {/* Badge name and actions - positioned below badge, not overlapping */}
             <div className="mt-4 text-center pointer-events-auto">
-              <h3 className="text-white font-bold text-base mb-2" style={{ textShadow: '0 0 10px rgba(0,0,0,0.8)' }}>
+              <h3 className="text-white font-bold text-3xl sm:text-4xl mb-3" style={{ textShadow: '0 0 10px rgba(0,0,0,0.8)' }}>
                 {enlargedBadge.badge_name}
               </h3>
               <button
@@ -1156,7 +1158,7 @@ export default function BadgesModal({ open, onClose, embedded = false }: Props) 
                   setSelectedBadge(enlargedBadge);
                   setBadgeRotation(0);
                 }}
-                className="px-4 py-1 text-xs bg-[#38B6FF]/20 border border-[#38B6FF]/50 text-[#38B6FF] hover:bg-[#38B6FF]/30 transition-all rounded-full"
+                className="px-6 py-2 text-base bg-[#38B6FF]/20 border border-[#38B6FF]/50 text-[#38B6FF] hover:bg-[#38B6FF]/30 transition-all rounded-full"
               >
                 VIEW DETAILS
               </button>

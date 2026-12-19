@@ -28,7 +28,7 @@ export async function GET() {
   const denied = await gate();
   if (denied) return denied;
   const db = getSupabaseAdmin();
-  const { data: songs, error: songError } = await db.from("songs").select("id,title,slug,is_released,release_date").not("slug", "is", null);
+  const { data: songs, error: songError } = await db.from("songs").select("id,title,slug,is_released,release_date,youtube_music_video_url").not("slug", "is", null);
   if (songError) return NextResponse.json({ error: "Unable to load unreleased songs." }, { status: 500 });
   const songRows = songs || [];
   const pageSize = 1000;

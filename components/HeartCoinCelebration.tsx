@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { HEARTCOIN_CELEBRATION_EVENT, type HeartCoinCelebrationDetail } from '@/utils/heartcoinCelebration';
 import { isCelebrationAudioAllowed } from '@/utils/celebrationAudio';
+import { getCelebrationRoot } from '@/utils/celebrationRoot';
 
 export default function HeartCoinCelebration() {
   const [isVisible, setIsVisible] = useState(false);
@@ -11,21 +12,9 @@ export default function HeartCoinCelebration() {
   const [mounted, setMounted] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const hideTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const portalRootRef = useRef<HTMLDivElement | null>(null);
+  const portalRootRef = useRef<HTMLElement | null>(null);
 
-  // Create a dedicated portal root at the very end of <body> for guaranteed top-layer rendering.
-  // This ensures the celebration always paints above modals/journals regardless of stacking context.
   useEffect(() => {
-    const id = 'heartcoin-celebration-root';
-    let root = document.getElementById(id) as HTMLDivElement | null;
-    if (!root) {
-      root = document.createElement('div');
-      root.id = id;
-      root.style.position = 'relative';
-      root.style.zIndex = '2147483647';
-      document.body.appendChild(root);
-    }
-    portalRootRef.current = root;
     setMounted(true);
     return () => {
       setMounted(false);
@@ -58,6 +47,9 @@ export default function HeartCoinCelebration() {
         audioRef.current.play().catch(console.error);
       }
 
+      // Move to the end of <body> now, so it paints above displays opened since the last one
+      portalRootRef.current = getCelebrationRoot();
+
       // Show celebration
       setIsVisible(true);
 
@@ -87,7 +79,6 @@ export default function HeartCoinCelebration() {
   // Don't render on server or when not visible
   if (!mounted || !isVisible || !portalRootRef.current) return null;
 
-  // Render via portal to a dedicated root div at the end of <body> for guaranteed top-layer rendering
   const celebrationContent = (
     <div
       className="fixed inset-0 flex items-center justify-center pointer-events-none"

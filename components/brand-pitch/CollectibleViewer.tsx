@@ -26,6 +26,7 @@ export default function CollectibleViewer({
   onError,
   variants = [],
   activeVariantKey = "electric",
+  inline = false,
 }: {
   src: string;
   songTitle: string;
@@ -33,6 +34,8 @@ export default function CollectibleViewer({
   onError?: () => void;
   variants?: Array<{ key: string; label: string; src: string }>;
   activeVariantKey?: string;
+  /** Shows the card you can drag right on the page, with no popout. */
+  inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [cardRotation, setCardRotation] = useState(0);
@@ -67,6 +70,65 @@ export default function CollectibleViewer({
     tiltControlsRef.current?.addSpinRotation(180);
     setTimeout(() => setIsAnimatingFlip(false), 500);
   };
+
+  const versionTabs = variants.length > 1 && <nav className="relative z-20 flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/15 bg-black/70 p-1 backdrop-blur-md" aria-label="Collectible card version">
+    {variants.map(variant => {
+      const variantAccent = variant.key === "acoustic" ? "#38B6FF" : variant.key === "electric" || variant.key.startsWith("remix-") ? "#F2EF1D" : accent;
+      return <button key={variant.key} type="button" aria-pressed={modalVariantKey === variant.key} onClick={() => { setModalVariantKey(variant.key); setCardRotation(0); setIsAnimatingFlip(false); playClick(); }} onMouseEnter={playHover} className="shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-[0.65rem] font-extrabold uppercase tracking-wide transition-colors" style={modalVariantKey === variant.key ? { color: variantAccent, backgroundColor: `${variantAccent}24`, boxShadow: `inset 0 0 0 1px ${variantAccent}88` } : { color: "rgba(255,255,255,.72)" }}>{variant.label}</button>;
+    })}
+  </nav>;
+  const draggableCard = (width: string) => <div className="relative collectible-float" style={{ aspectRatio: CARD_ASPECT_RATIO, width }}>
+    <TiltSpinCard
+      className="relative w-full h-full"
+      style={{ backgroundColor: "transparent" }}
+      maxRotateX={10}
+      sensitivity={0.3}
+      returnDuration={400}
+      enableSpin
+      spinSensitivity={0.8}
+      onRotationChange={setCardRotation}
+      onClick={handleFlip}
+      controlsRef={tiltControlsRef}
+    >
+      <TradingCardFace
+        src={modalSrc}
+        alt={`${songTitle} ${variants.find(variant => variant.key === modalVariantKey)?.label || "Electric"} collectible card`}
+        rotation={cardRotation}
+        animating={isAnimatingFlip}
+      />
+      <TradingCardFace
+        src={getCardImageUrl("BACK")}
+        alt={`${songTitle} collectible card back`}
+        rotation={cardRotation + 180}
+        animating={isAnimatingFlip}
+      />
+    </TiltSpinCard>
+    <style jsx>{`
+      .collectible-float {
+        animation: collectibleCardFloat 3s ease-in-out infinite;
+      }
+      @keyframes collectibleCardFloat {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-8px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .collectible-float {
+          animation: none;
+        }
+      }
+    `}</style>
+  </div>;
+
+  // The height left over after the tabs, label and track bar around it.
+  if (inline) return <div className="flex w-full flex-col items-center gap-4">
+    {versionTabs}
+    {draggableCard("min(100%, 26rem, max(14rem, calc((100dvh - 19rem) * 63 / 88)))")}
+  </div>;
 
   return (
     <div className="w-full max-w-[22rem] sm:max-w-[26rem]">
@@ -115,57 +177,12 @@ export default function CollectibleViewer({
         {/* Version tabs sit left of the close button; the card takes the rest of the screen. */}
         <div className="flex h-[100dvh] flex-col px-4 pb-4">
         <div className="flex h-[4.5rem] shrink-0 items-center pr-12">
-        {variants.length > 1 && <nav className="relative z-20 flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/15 bg-black/70 p-1 backdrop-blur-md" aria-label="Collectible card version">
-          {variants.map(variant => {
-            const variantAccent = variant.key === "acoustic" ? "#38B6FF" : variant.key === "electric" || variant.key.startsWith("remix-") ? "#F2EF1D" : accent;
-            return <button key={variant.key} type="button" aria-pressed={modalVariantKey === variant.key} onClick={() => { setModalVariantKey(variant.key); setCardRotation(0); setIsAnimatingFlip(false); playClick(); }} onMouseEnter={playHover} className="shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-[0.65rem] font-extrabold uppercase tracking-wide transition-colors" style={modalVariantKey === variant.key ? { color: variantAccent, backgroundColor: `${variantAccent}24`, boxShadow: `inset 0 0 0 1px ${variantAccent}88` } : { color: "rgba(255,255,255,.72)" }}>{variant.label}</button>;
-          })}
-        </nav>}
+        {versionTabs}
         </div>
         <div className="grid min-h-0 flex-1 place-items-center">
-        <div className="relative collectible-float" style={{ aspectRatio: CARD_ASPECT_RATIO, width: "min(100%, calc((100dvh - 5.5rem) * 63 / 88))" }}>
-          <TiltSpinCard
-            className="relative w-full h-full"
-            style={{ backgroundColor: "transparent" }}
-            maxRotateX={10}
-            sensitivity={0.3}
-            returnDuration={400}
-            enableSpin
-            spinSensitivity={0.8}
-            onRotationChange={setCardRotation}
-            onClick={handleFlip}
-            controlsRef={tiltControlsRef}
-          >
-            <TradingCardFace
-              src={modalSrc}
-              alt={`${songTitle} ${variants.find(variant => variant.key === modalVariantKey)?.label || "Electric"} collectible card`}
-              rotation={cardRotation}
-              animating={isAnimatingFlip}
-            />
-            <TradingCardFace
-              src={getCardImageUrl("BACK")}
-              alt={`${songTitle} collectible card back`}
-              rotation={cardRotation + 180}
-              animating={isAnimatingFlip}
-            />
-          </TiltSpinCard>
+        {draggableCard("min(100%, calc((100dvh - 5.5rem) * 63 / 88))")}
         </div>
         </div>
-        </div>
-        <style jsx>{`
-          .collectible-float {
-            animation: collectibleCardFloat 3s ease-in-out infinite;
-          }
-          @keyframes collectibleCardFloat {
-            0%,
-            100% {
-              transform: translateY(0);
-            }
-            50% {
-              transform: translateY(-8px);
-            }
-          }
-        `}</style>
       </MediaViewerModal>
     </div>
   );

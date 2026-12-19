@@ -89,15 +89,13 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
       // If Welcome Home is open anywhere, close it first to avoid overlap
       try { window.dispatchEvent(new CustomEvent('closeWelcomeHomeModal')); } catch {}
       setWelcomeHomeOpen(false);
-      // Open through the same top-level HeartCoin display and MERCH tab used
-      // by the hamburger STORE item. This keeps it outside transformed panels.
+      // Uses the same top-level display as the hamburger STORE item, which keeps it
+      // outside transformed panels, but opens on EARN with the daily quests.
       if (typeof window !== 'undefined') {
         delete (window as any).priceHeartCoinsInitialTab;
         delete (window as any).priceHeartCoinsInitialUseTab;
         delete (window as any).priceHeartCoinsSelectedCard;
-        (window as any).priceHeartCoinsInitialTab = 'USE';
-        (window as any).priceHeartCoinsInitialUseTab = 'MERCH';
-        (window as any).priceHeartCoinsFromStore = true;
+        delete (window as any).priceHeartCoinsFromStore;
       }
       try { onBeamColorChange?.('white'); } catch {}
       // Small delay to ensure Welcome Home closes before opening HeartCoin
@@ -456,9 +454,10 @@ export default function GlowingHamburgerMenuWrapper({ hidden = false, onBeamColo
         onOpenWelcomeHome={() => setWelcomeHomeOpen(true)}
         onExploreSongs={(element) => {
           setChxndlerOpen(false);
-          // Switch the beam straight to blue, which opens the music display
-          try { onBeamColorChange?.('blue'); } catch {}
-          openMusicLibrary(element);
+          // Warp to the element's planet, which also plays its song. The blue display opens
+          // when the warp lands, so open the filtered list then.
+          window.addEventListener('warpButtonSfxEnd', () => openMusicLibrary(element), { once: true });
+          window.dispatchEvent(new CustomEvent('planet:warp', { detail: { element } }));
         }}
       />
       {/* Hidden HeartCoinButton to handle the store modal functionality */}

@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isHiddenAdminSong } from "./hiddenAdminSongs";
 import { laybackPath } from "./layback";
-import { isLaybackTask, missingAudioTasks, missingExpenseTasks, missingTaskChanges, songHasAudio, MISSING_AUDIO_KEY, type ExistingTask } from "./missingItems";
+import { isLaybackTask, missingAudioTasks, missingExpenseTasks, missingMusicVideoTasks, missingTaskChanges, songHasAudio, MISSING_AUDIO_KEY, type ExistingTask } from "./missingItems";
 import { slugify } from "./slug";
 
-type Song = { id: string; title: string; slug: string; is_released?: boolean | null; release_date?: string | null };
+type Song = { id: string; title: string; slug: string; is_released?: boolean | null; release_date?: string | null; youtube_music_video_url?: string | null };
 const pageSize = 1000;
 
 /** Every file in the tracks bucket, or null when any part of it could not be read. */
@@ -36,7 +36,7 @@ async function loadExpenses(db: SupabaseClient) {
 }
 
 /**
- * Create a task for each missing expense and song audio file, and open or close
+ * Create a task for each missing expense, song audio file and music video step, and open or close
  * those and the layback tasks to match. Returns the task list with the changes.
  * Anything that can't be read is left alone, so an outage never opens or closes tasks.
  */
@@ -51,12 +51,13 @@ export async function syncMissingItemTasks<T extends ExistingTask>(db: SupabaseC
 
     const ids = new Set(tasks.map(task => task.id));
     const songTitles = new Set(tasks.filter(task => task.song_id).map(task => `${task.song_id}:${task.title}`));
-    const missing = [...(expenses || []), ...(audio || [])].filter(task => !ids.has(task.id) && !(task.song_id && songTitles.has(`${task.song_id}:${task.title}`)));
+    const musicVideo = missingMusicVideoTasks(songs.filter(song => !isHiddenAdminSong(song.title)), tasks);
+    const missing = [...(expenses || []), ...(audio || []), ...musicVideo].filter(task => !ids.has(task.id) && !(task.song_id && songTitles.has(`${task.song_id}:${task.title}`)));
     const changes = missingTaskChanges(tasks, { expenses, audio, laybackSongIds });
 
     let created: T[] = [];
     if (missing.length) {
-      const { data, error } = await db.from("admin_tasks").upsert(missing, { onConflict: "id", ignoreDuplicates: true }).select("*");
+      const { data, error } = await db.from("admin_tasks").upsert(missing.map(task => ({ status: "todo", ...task })), { onConflict: "id", ignoreDuplicates: true }).select("*");
       if (error) console.error("[tasks] Missing item tasks could not be created:", error.message);
       else created = (data || []) as unknown as T[];
     }

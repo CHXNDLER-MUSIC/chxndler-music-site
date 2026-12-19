@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isLaybackTask, missingAudioTasks, missingExpenseTasks, missingTaskChanges, missingTaskId, songHasAudio, RESOLVED_EXPENSE_KEY } from "../lib/missingItems.ts";
+import { isLaybackTask, missingAudioTasks, missingExpenseTasks, missingMusicVideoTasks, missingTaskChanges, missingTaskId, songHasAudio, RESOLVED_EXPENSE_KEY } from "../lib/missingItems.ts";
+import { musicVideoSortKey, musicVideoStep } from "../lib/musicVideoSteps.ts";
 
 const record = { id: "r1", category: "Software", name: "Video Editor", vendor: "CapCut", amount: 11, actual_amount: null, frequency: "monthly", status: "active", payment_status: "unknown", receipt_paths: [] };
 const payment = (id, purchased_on) => ({ id, finance_record_id: "r1", purchased_on, notes: "" });
@@ -45,4 +46,18 @@ test("ids are stable UUIDs", () => {
   assert.equal(missingTaskId("a"), missingTaskId("a"));
   assert.match(missingTaskId("a"), /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(isLaybackTask({ title: "Make song layback X", song_id: null }), false);
+});
+
+test("adds the music video concept and recording steps once, in order", () => {
+  const song = { id: "s1", title: "A LITTLE SOUL" };
+  const task = (title, status = "todo") => ({ id: title, title, status, song_id: "s1", business_area: "unreleased_song" });
+  const saved = ["Edit music video shorts A LITTLE SOUL", "Edit full music video A LITTLE SOUL", "Create Music Video A LITTLE SOUL"].map(title => task(title));
+  const found = missingMusicVideoTasks([song, { id: "s2", title: "NO TASKS" }], saved);
+  const ordered = [...saved, ...found].map(item => item.title).sort((a, b) => musicVideoStep(a) - musicVideoStep(b));
+  assert.deepEqual(ordered, ["Create Music Video A LITTLE SOUL", "Finalize music video concept A LITTLE SOUL", "Record music video A LITTLE SOUL", "Edit full music video A LITTLE SOUL", "Edit music video shorts A LITTLE SOUL"]);
+  assert.deepEqual([...ordered].reverse().sort((a, b) => musicVideoSortKey(a).localeCompare(musicVideoSortKey(b))), ordered);
+  assert.deepEqual(found.map(item => item.status), ["todo", "todo"]);
+  assert.deepEqual(missingMusicVideoTasks([song], [...saved, ...found]), []);
+  assert.deepEqual(missingMusicVideoTasks([{ ...song, youtube_music_video_url: "x" }], saved).map(item => item.status), ["done", "done"]);
+  assert.equal(musicVideoStep("Record vocals A LITTLE SOUL"), -1);
 });

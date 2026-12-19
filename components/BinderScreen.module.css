@@ -6,13 +6,13 @@
   --panel: min(95vw, 37.5rem);
   --gap: 0.75rem;
   --cols: 2;
-  --rows: 3;
+  --rows: 2;
   /* Header + page indicator + padding: whatever height the cards cannot use. */
-  --chrome: 12.25rem;
+  --chrome: 11rem;
   /* Two arrows, their gaps, and the edge padding. */
   --side: 7.75rem;
   --min-card: 6.25rem;
-  --max-card: 14rem;
+  --max-card: 22rem;
   --fit-width: calc((var(--panel) - var(--side) - (var(--cols) - 1) * var(--gap)) / var(--cols));
   --fit-height: calc(
     (100vh - var(--nav) - var(--chrome) - (var(--rows) - 1) * var(--gap)) / var(--rows) * 63 / 88
@@ -96,6 +96,7 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
+  flex: 1 0 auto;
 }
 
 .close {
@@ -142,12 +143,6 @@
   box-shadow: 0 0 4px rgba(252, 84, 175, 0.6);
 }
 
-.subtitle {
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: rgba(240, 235, 255, 0.85);
-}
-
 .count {
   margin: 0 0 0.25rem;
   font-size: 0.8125rem;
@@ -159,11 +154,13 @@
 .book {
   display: grid;
   grid-template:
-    "prev cards next" auto
+    "prev cards next" 1fr
     ". page ." auto / auto minmax(0, 1fr) auto;
   align-items: center;
   /* Full panel width, so the arrows sit at its edges and the cards stay centered. */
   width: 100%;
+  /* Fills the panel, so the page number sits at its bottom edge. */
+  flex: 1 0 auto;
   gap: 0.75rem 0.5rem;
 }
 
@@ -223,9 +220,10 @@
 .collected {
   background: #0b0d1f;
   box-shadow:
-    0 0 0 1px rgba(252, 84, 175, 0.5),
-    0 0.6rem 1.5rem rgba(0, 0, 0, 0.6),
-    0 0 1.25rem rgba(252, 84, 175, 0.28);
+    0 0 0 2px rgba(255, 143, 203, 0.95),
+    0 0 0.6rem rgba(252, 84, 175, 1),
+    0 0 1.5rem rgba(252, 84, 175, 0.85),
+    0 0 2.75rem rgba(252, 84, 175, 0.5);
 }
 
 .undiscovered {
@@ -292,9 +290,10 @@
   .collected:hover {
     transform: translateY(-0.25rem) scale(1.02);
     box-shadow:
-      0 0 0 1px rgba(252, 84, 175, 0.8),
-      0 1rem 2rem rgba(0, 0, 0, 0.6),
-      0 0 1.75rem rgba(252, 84, 175, 0.42);
+      0 0 0 2px #ffb3dc,
+      0 0 0.75rem rgba(252, 84, 175, 1),
+      0 0 2rem rgba(252, 84, 175, 1),
+      0 0 3.5rem rgba(252, 84, 175, 0.65);
   }
 
   .undiscovered:hover {
@@ -302,22 +301,18 @@
   }
 }
 
-/* Tablet, desktop and sideways phones: 3 x 2 with arrows beside the grid. */
+/* Tablet, desktop and sideways phones: more room around the cards. */
 @media (min-width: 40rem) {
   .screen {
     --gap: clamp(0.75rem, 1.4vw, 1.25rem);
-    --cols: 3;
-    --rows: 2;
-    --chrome: 13.5rem;
+    --chrome: 12rem;
     --side: 10rem;
-    --max-card: 22rem;
   }
 
   .book {
     gap: 0.75rem clamp(0.75rem, 2vw, 2rem);
   }
 
-  .subtitle,
   .count {
     font-size: 0.875rem;
   }

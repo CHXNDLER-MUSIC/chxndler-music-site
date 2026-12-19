@@ -21,6 +21,7 @@ import { CARD_THUMB_IMG_STYLE } from "@/lib/cardStyle";
 
 // Guest mode defaults (when user is not authenticated)
 const GUEST_DEFAULT_SLOTS = 2;
+const PAGE_SIZE = 4;
 
 // Add keyframes for pulsing animation
 const pulseKeyframes = `
@@ -189,8 +190,6 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
     });
   }, []);
 
-  // Binder pagination constants - use fixed TOTAL_SLOTS
-  const PAGE_SIZE = 6;
   const totalPages = Math.max(1, Math.ceil(TOTAL_SLOTS / PAGE_SIZE));
 
   // Debug: Log card counts to identify discrepancy
@@ -341,10 +340,9 @@ export default function BinderModal({ open, onClose, preselectedCard, preselecte
   // Preview slots for logged-out state (guest mode)
   // All slots are now unlocked
   const previewSlots: BinderSlot[] = useMemo(() => {
-    const PAGE_SIZE = 6;
     const startIndex = pageIndex * PAGE_SIZE;
 
-    return Array.from({ length: PAGE_SIZE }, (_, i) => {
+    return Array.from({ length: Math.min(PAGE_SIZE, TOTAL_SLOTS - startIndex) }, (_, i) => {
       const slotIndex = startIndex + i;
 
       // First slot on page 1: CHXNDLER preview card

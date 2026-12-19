@@ -7,12 +7,20 @@ import { getApiUser, isAdminUser } from "@/lib/apiAuth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Music that plays on the element planets and the center planet. Public, and not in the songs table.
+const PLANET_TRACKS = new Set(["WATER.MP3", "LIGHTNING.MP3", "darkness.MP3", "heart.MP3", "center.MP3"]);
+
 export async function GET(request: Request) {
   const path = new URL(request.url).searchParams.get("path") || "";
   if (!path || path.length > 500 || path.startsWith("/") || path.split("/").some(part => !part || part === "." || part === "..")) {
     return NextResponse.json({ error: "Invalid audio path." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
   const db = getSupabaseAdmin();
+  if (PLANET_TRACKS.has(path)) {
+    const { data } = await db.storage.from("tracks").createSignedUrl(path, 60 * 60);
+    if (!data?.signedUrl) return NextResponse.json({ error: "Audio file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.redirect(data.signedUrl, { headers: { "Cache-Control": "no-store" } });
+  }
   const stem = path.split("/").pop()!.replace(/\.[^.]+$/, "");
   // Track uploads sometimes carry a version suffix (for example
   // "SOMEBODY TOO v3.mp3"). It identifies the audio revision, not another

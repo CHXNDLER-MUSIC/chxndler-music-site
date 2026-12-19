@@ -7,6 +7,7 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { useCelebrationLock } from '@/lib/celebrationQueue';
 import { isCelebrationAudioAllowed } from '@/utils/celebrationAudio';
 import { isHeartcoinCelebrationActive, getHeartcoinCelebrationRemainingTime } from '@/utils/celebrationQueue';
+import { getCelebrationRoot } from '@/utils/celebrationRoot';
 import { sfx } from '@/lib/sfx';
 
 type CelebrationPhase = 'idle' | 'badge';
@@ -23,6 +24,7 @@ export default function BadgeCelebrationController() {
   const [currentItem, setCurrentItem] = useState<BadgeCelebrationItem | null>(null);
   const [mounted, setMounted] = useState(false);
   const processingRef = useRef(false);
+  const portalRootRef = useRef<HTMLElement | null>(null);
 
   // Track mount state for portal
   useEffect(() => {
@@ -44,6 +46,8 @@ export default function BadgeCelebrationController() {
     const startBadgeCelebration = () => {
       if (acquire()) {
         processingRef.current = true;
+        // Paint above the HeartCoin display (see utils/celebrationRoot)
+        portalRootRef.current = getCelebrationRoot();
         setCurrentItem(next);
         setPhase('badge');
         playBadgeSound();
@@ -62,10 +66,7 @@ export default function BadgeCelebrationController() {
         if (!canAcquire) {
           // Start polling for lock availability
           const checkInterval = setInterval(() => {
-            if (!isHeartcoinCelebrationActive() && acquire()) {
-              clearInterval(checkInterval);
-              startBadgeCelebration();
-            }
+            if (!isHeartcoinCelebrationActive() && startBadgeCelebration()) clearInterval(checkInterval);
           }, 100);
           // Store cleanup
           return () => clearInterval(checkInterval);
@@ -80,10 +81,7 @@ export default function BadgeCelebrationController() {
     if (!canAcquire) {
       // Wait for lock - check again via interval
       const checkInterval = setInterval(() => {
-        if (!isHeartcoinCelebrationActive() && acquire()) {
-          clearInterval(checkInterval);
-          startBadgeCelebration();
-        }
+        if (!isHeartcoinCelebrationActive() && startBadgeCelebration()) clearInterval(checkInterval);
       }, 100);
       return () => clearInterval(checkInterval);
     }
@@ -131,7 +129,7 @@ export default function BadgeCelebrationController() {
     const celebrationContent = (
       <div
         className="fixed inset-0 flex items-center justify-center pointer-events-none"
-        style={{ zIndex: 2147483646, isolation: 'isolate' }}
+        style={{ zIndex: 2147483647, isolation: 'isolate' }}
       >
         {/* Backdrop */}
         <div
@@ -206,7 +204,7 @@ export default function BadgeCelebrationController() {
       </div>
     );
 
-    return createPortal(celebrationContent, document.body);
+    return createPortal(celebrationContent, portalRootRef.current ?? document.body);
   }
 
   // HeartCoin celebration overlay

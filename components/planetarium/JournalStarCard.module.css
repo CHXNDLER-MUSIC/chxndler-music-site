@@ -1,0 +1,119 @@
+.tooltip {
+  position: fixed;
+  transform: translate(-50%, calc(-100% - 1rem));
+  z-index: 999998;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem 0.4rem 0.4rem;
+  border: 1px solid rgba(255, 215, 0, 0.6);
+  border-radius: 0.625rem;
+  background: rgba(0, 0, 0, 0.88);
+  box-shadow: 0 0 1rem rgba(255, 215, 0, 0.3);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The image has a wide empty margin, so scale it up inside its box. */
+.tooltipStar,
+.cardStar {
+  width: 1.5rem;
+  height: 1.5rem;
+  object-fit: cover;
+  scale: 1.8;
+}
+
+.cardStar {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+}
+
+.name {
+  color: #fff;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.date {
+  color: #ffe566;
+  font-variant-numeric: tabular-nums;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: min(100%, 30rem);
+  max-height: min(80vh, 36rem);
+  padding: 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(255, 215, 0, 0.7);
+  border-radius: 1rem;
+  background: rgba(8, 10, 24, 0.94);
+  box-shadow: 0 0 2rem rgba(255, 215, 0, 0.35);
+  animation: rise 220ms ease-out;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgba(255, 215, 0, 0.6);
+  border-radius: 50%;
+  color: #ffe566;
+}
+
+.close:hover { background: rgba(255, 215, 0, 0.15); }
+.close:focus-visible { outline: 2px solid #fff; outline-offset: 0.125rem; }
+
+.prompt {
+  color: #ffe566;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.response {
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(0.75rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+}

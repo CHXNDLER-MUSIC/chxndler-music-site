@@ -250,6 +250,13 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
     }
   }, [isOpen, promptFallback]);
 
+  // Open on today's journal until today's entry is done, even if the Full Log was showing last time
+  useEffect(() => {
+    if (!isOpen) return;
+    const doneToday = journalEntries?.some(entry => entry.entry_date === today && entry.entry_text?.trim());
+    if (!doneToday) setShowHistory(false);
+  }, [isOpen]);
+
   // Load existing entry on mount
   useEffect(() => {
     if (isOpen && dailyPrompt && journalEntries) {
@@ -939,6 +946,71 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
   // If not mounted or no portal root, avoid rendering client-only UI
   if (!mounted || !portalRootRef.current) return null;
 
+  // Shared by the Today and Full Log views, so the TODAY / FULL LOG button never moves when tapped
+  const journalHeader = (
+    <div className="grid grid-cols-[auto_1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-x-2 gap-y-1 px-2 pt-2 pb-1">
+      <button
+        onClick={() => {
+          try { sfx.play('click', 0.8); } catch {}
+          setShowHistory(!showHistory);
+        }}
+        onMouseEnter={() => { try { sfx.play('hover', 0.6); } catch {} }}
+        className="justify-self-start whitespace-nowrap rounded px-2 py-1.5 text-sm font-semibold transition-all duration-200 hover:scale-105 hover:brightness-125"
+        style={{
+          minWidth: '6.25rem',
+          color: '#00FFFF',
+          textShadow: '0 0 8px #00FFFF, 0 0 15px #00FFFF, 0 0 25px #00FFFF',
+          background: '#00FFFF30',
+          border: '2px solid #00FFFF',
+          boxShadow: '0 0 15px #00FFFF, 0 0 30px #00FFFF60',
+        }}
+      >
+        {showHistory ? 'TODAY' : 'FULL LOG'}
+      </button>
+
+      <div
+        className="text-center font-bold tracking-wider"
+        style={{
+          fontSize: 'clamp(0.95rem, 4.4vw, 1.5rem)',
+          lineHeight: 1.2,
+          color: elementTheme.color,
+          textShadow: `0 0 15px ${elementTheme.glow}, 0 0 30px ${elementTheme.glow}`,
+          filter: `drop-shadow(0 0 8px ${elementTheme.color})`
+        }}
+      >
+        JOURNAL
+      </div>
+
+      <button
+        onClick={handleClose}
+        onMouseEnter={() => { try { sfx.play('hover', 0.6); } catch {} }}
+        className="justify-self-end w-8 h-8 flex items-center justify-center rounded-full transition-all duration-200 hover:scale-110"
+        style={{
+          background: 'rgba(0, 0, 0, 0.8)',
+          border: `2px solid ${elementTheme.color}`,
+          boxShadow: `0 0 15px ${elementTheme.color}, 0 0 30px ${elementTheme.color}60`,
+          fontSize: '1.25rem',
+          color: elementTheme.color,
+          textShadow: `0 0 8px ${elementTheme.color}, 0 0 15px ${elementTheme.color}`
+        }}
+        aria-label="Close journal"
+      >
+        ×
+      </button>
+
+      <div
+        aria-hidden="true"
+        className="col-span-full justify-self-center"
+        style={{
+          width: 'min(18.75rem, 90%)',
+          height: '0.125rem',
+          background: elementTheme.color,
+          boxShadow: `0 0 8px ${elementTheme.color}, 0 0 15px ${elementTheme.glow}`
+        }}
+      />
+    </div>
+  );
+
   const journalUI = (
     <div
       className="fixed z-[250] flex items-stretch justify-center pointer-events-none"
@@ -1131,82 +1203,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
             ...glowPanelStyle(activeTab === 'public' ? '#00FF00' : '#FF69B4')
           }}
         >
-          {/* Title Section with FULL LOG button and title */}
-          <div className="text-center mb-0.5 relative">
-            {/* Full Log Button - Left of Title */}
-            <button
-              onClick={() => {
-                try { sfx.play('click', 0.8); } catch {}
-                setShowHistory(!showHistory);
-              }}
-              onMouseEnter={(e) => {
-                try { sfx.play('hover', 0.6); } catch {}
-                e.currentTarget.style.boxShadow = '0 0 20px #00FFFF, 0 0 40px #00FFFF80, 0 0 60px #00FFFF60';
-                e.currentTarget.style.textShadow = '0 0 12px #00FFFF, 0 0 20px #00FFFF, 0 0 35px #00FFFF';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.boxShadow = '0 0 15px #00FFFF, 0 0 30px #00FFFF60';
-                e.currentTarget.style.textShadow = '0 0 8px #00FFFF, 0 0 15px #00FFFF, 0 0 25px #00FFFF';
-              }}
-              className="absolute left-2 top-1/2 transform -translate-y-1/2 text-sm font-semibold transition-all duration-200 hover:opacity-100 hover:scale-105 px-3 py-1.5 rounded z-20"
-              style={{
-                color: '#00FFFF',
-                textShadow: `0 0 8px #00FFFF, 0 0 15px #00FFFF, 0 0 25px #00FFFF`,
-                opacity: 1,
-                background: '#00FFFF30',
-                border: `2px solid #00FFFF`,
-                boxShadow: `0 0 15px #00FFFF, 0 0 30px #00FFFF60`,
-                cursor: 'pointer',
-                pointerEvents: 'auto',
-                zIndex: 20
-              }}
-            >
-              {showHistory ? 'TODAY' : 'FULL LOG'}
-            </button>
-
-            {/* Close Button - Right of Title */}
-            <button 
-              onClick={handleClose}
-              onMouseEnter={() => {
-                try { sfx.play('hover', 0.6); } catch {}
-              }}
-              className="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full transition-all duration-200 hover:scale-110 z-20"
-              style={{
-                background: 'rgba(0, 0, 0, 0.8)',
-                border: `2px solid ${elementTheme.color}`,
-                boxShadow: `0 0 15px ${elementTheme.color}, 0 0 30px ${elementTheme.color}60`,
-                fontSize: '20px',
-                color: elementTheme.color,
-                textShadow: `0 0 8px ${elementTheme.color}, 0 0 15px ${elementTheme.color}`
-              }}
-              aria-label="Close journal"
-            >
-              ×
-            </button>
-
-            {/* SOUL STAR JOURNAL Title */}
-            <div 
-              className="text-2xl font-bold tracking-wider mt-0.5 mb-3"
-              style={{
-                color: elementTheme.color,
-                textShadow: `0 0 15px ${elementTheme.glow}, 0 0 30px ${elementTheme.glow}`,
-                filter: `drop-shadow(0 0 8px ${elementTheme.color})`
-              }}
-            >
-              SOUL STAR JOURNAL
-            </div>
-            
-            {/* Element-colored line below title */}
-            <div 
-              className="mx-auto"
-              style={{
-                width: 'min(300px, 90%)',
-                height: '2px',
-                background: elementTheme.color,
-                boxShadow: `0 0 8px ${elementTheme.color}, 0 0 15px ${elementTheme.glow}`
-              }}
-            />
-          </div>
+          {journalHeader}
 
           {/* Tabs Switcher - below yellow line, Public left, Private right */}
           <div
@@ -1570,82 +1567,12 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
             ...glowPanelStyle(elementTheme.color)
           }}
         >
+          {journalHeader}
+
           {/* Main Entry Card Container - no fill of its own, so the panel's tint shows through */}
           <div className="px-1 pt-2 pb-0 space-y-1 flex flex-col flex-1">
-            {/* Title Section */}
-              <div className="text-center mb-1 relative">
-
-              {/* Close Button - Right of Title */}
-              <button 
-                onClick={handleClose}
-                className="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full transition-all duration-200 hover:scale-110 z-20"
-                style={{
-                  background: 'rgba(0, 0, 0, 0.8)',
-                  border: `2px solid ${elementTheme.color}`,
-                  boxShadow: `0 0 15px ${elementTheme.color}, 0 0 30px ${elementTheme.color}60`,
-                  fontSize: '20px',
-                  color: elementTheme.color,
-                  textShadow: `0 0 8px ${elementTheme.color}, 0 0 15px ${elementTheme.color}`
-                }}
-                aria-label="Close journal"
-              >
-                ×
-              </button>
-
-              {/* SOUL STAR JOURNAL Title */}
-              <div
-                className="text-2xl font-bold tracking-wider mt-0.5 mb-0.5"
-                style={{
-                  color: elementTheme.color,
-                  textShadow: `0 0 15px ${elementTheme.glow}, 0 0 30px ${elementTheme.glow}`,
-                  filter: `drop-shadow(0 0 8px ${elementTheme.color})`
-                }}
-              >
-                SOUL STAR JOURNAL
-              </div>
-              
-              {/* Element-colored line below title */}
-              <div 
-                className="mx-auto"
-                style={{
-                  width: 'min(300px, 90%)',
-                  height: '2px',
-                  background: elementTheme.color,
-                  boxShadow: `0 0 8px ${elementTheme.color}, 0 0 15px ${elementTheme.glow}`
-                }}
-              />
-            </div>
-
             {/* Header Layout - Date and Element */}
             <div className="relative pb-12">
-              {/* FULL LOG on left; Date centered */}
-              <button
-                onClick={() => {
-                  try { sfx.play('click', 0.8); } catch {}
-                  setShowHistory(!showHistory);
-                }}
-                onMouseEnter={(e) => {
-                  try { sfx.play('hover', 0.6); } catch {}
-                  e.currentTarget.style.boxShadow = '0 0 20px #00FFFF, 0 0 40px #00FFFF80, 0 0 60px #00FFFF60';
-                  e.currentTarget.style.textShadow = '0 0 12px #00FFFF, 0 0 20px #00FFFF, 0 0 35px #00FFFF';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.boxShadow = '0 0 15px #00FFFF, 0 0 30px #00FFFF60';
-                  e.currentTarget.style.textShadow = '0 0 8px #00FFFF, 0 0 15px #00FFFF, 0 0 25px #00FFFF';
-                }}
-                className="absolute top-0 left-0 text-base font-semibold transition-all duration-200 hover:opacity-100 hover:scale-105 px-3 py-1.5 rounded"
-                style={{
-                  color: '#00FFFF',
-                  textShadow: `0 0 8px #00FFFF, 0 0 15px #00FFFF, 0 0 25px #00FFFF`,
-                  background: '#00FFFF30',
-                  border: `1px solid #00FFFF`,
-                  boxShadow: `0 0 15px #00FFFF, 0 0 30px #00FFFF60`,
-                  cursor: 'pointer',
-                  zIndex: 20,
-                }}
-              >
-                {showHistory ? 'TODAY' : 'FULL LOG'}
-              </button>
               <div 
                 className="absolute top-0 left-1/2 transform -translate-x-1/2 text-xl font-semibold"
                 style={{ 
@@ -1711,15 +1638,16 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
 {journalState.isPrivate ? 'PRIVATE' : 'PUBLIC'}
               </button>
               
-              {/* Element label - centered below date (icon removed) */}
+              {/* Element of the day - centered below date */}
               <div 
-                className="absolute left-1/2 transform -translate-x-1/2 px-3 py-1 text-lg font-semibold uppercase"
+                className="absolute left-1/2 transform -translate-x-1/2 flex items-center gap-2 px-3 py-1 text-lg font-semibold uppercase"
                 style={{
                   top: '25px',
                   color: elementTheme.color,
                   textShadow: 'none'
                 }}
               >
+                <img src={getElementIcon(dailyPrompt.element)} alt="" className="w-7 h-7 shrink-0 object-contain" />
                 {dailyPrompt?.element?.toUpperCase()}
               </div>
             </div>
@@ -2073,8 +2001,8 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
               <TiltSpinCard
                 className="relative cursor-grab active:cursor-grabbing"
                 style={{
-                  width: 'min(70vw, 280px)',
-                  height: 'min(70vw, 280px)',
+                  width: 'min(80vw, 48vh, 28rem)',
+                  height: 'min(80vw, 48vh, 28rem)',
                   touchAction: 'none',
                   perspective: '1000px',
                 }}
@@ -2146,11 +2074,11 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                     <div
                       className="absolute inset-0 flex flex-col items-center justify-center text-center px-3"
                     >
-                      <div className="text-white font-bold text-lg truncate max-w-[160px]" style={{ textShadow: '0 0 8px rgba(255,105,180,0.8)' }}>
+                      <div className="text-white font-bold text-2xl truncate max-w-[80%]" style={{ textShadow: '0 0 8px rgba(255,105,180,0.8)' }}>
                         {enlargedBadgeMeta?.userName || profile?.name || 'User'}
                       </div>
-                      <div className="text-base font-semibold mt-1 tracking-wider" style={{ color: '#39FF14', textShadow: '0 0 8px #39FF14, 0 0 14px #39FF14' }}>CLAIMED</div>
-                      <div className="text-white/80 text-base mt-0.5">
+                      <div className="text-xl font-semibold mt-1 tracking-wider" style={{ color: '#39FF14', textShadow: '0 0 8px #39FF14, 0 0 14px #39FF14' }}>CLAIMED</div>
+                      <div className="text-white/80 text-xl mt-0.5">
                         {(() => {
                           const raw = enlargedBadgeMeta?.earnedAt;
                           if (!raw) return '';
@@ -2177,11 +2105,11 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                 maxWidth: '90%',
               }}
             >
-              <div className="text-white font-semibold text-xl">
+              <div className="text-white font-bold text-3xl sm:text-4xl">
                 {enlargedBadge.badge_name || 'Badge'}
               </div>
               {enlargedBadge.description && (
-                <div className="text-white/70 text-sm mt-2">
+                <div className="text-white/80 text-lg sm:text-xl mt-2">
                   {enlargedBadge.description}
                 </div>
               )}

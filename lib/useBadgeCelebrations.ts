@@ -85,6 +85,12 @@ interface UseBadgeCelebrationsReturn {
 // LocalStorage Helpers for Persistent Deduplication
 // ============================================================================
 
+// The same moment is written as "...Z" here and "...+00:00" by the database, so compare the time itself.
+function seenBadgeKey(badgeId: string, earnedAt: string): string {
+  const time = Date.parse(earnedAt);
+  return `${badgeId}_${Number.isNaN(time) ? earnedAt : time}`;
+}
+
 function getSeenBadgesFromStorage(): Map<string, SeenBadgeEntry> {
   if (typeof window === 'undefined') return new Map();
 
@@ -101,7 +107,7 @@ function getSeenBadgesFromStorage(): Map<string, SeenBadgeEntry> {
     const map = new Map<string, SeenBadgeEntry>();
     validEntries.forEach(entry => {
       // Key by badge_id + earned_at for uniqueness
-      const key = `${entry.badgeId}_${entry.earnedAt}`;
+      const key = seenBadgeKey(entry.badgeId, entry.earnedAt);
       map.set(key, entry);
     });
 
@@ -124,7 +130,7 @@ function saveSeenBadgesToStorage(seenMap: Map<string, SeenBadgeEntry>): void {
 }
 
 function markBadgeAsSeen(badgeId: string, earnedAt: string, seenMap: Map<string, SeenBadgeEntry>): void {
-  const key = `${badgeId}_${earnedAt}`;
+  const key = seenBadgeKey(badgeId, earnedAt);
   seenMap.set(key, {
     badgeId,
     earnedAt,
@@ -134,7 +140,7 @@ function markBadgeAsSeen(badgeId: string, earnedAt: string, seenMap: Map<string,
 }
 
 function isBadgeSeen(badgeId: string, earnedAt: string, seenMap: Map<string, SeenBadgeEntry>): boolean {
-  const key = `${badgeId}_${earnedAt}`;
+  const key = seenBadgeKey(badgeId, earnedAt);
   return seenMap.has(key);
 }
 
@@ -146,7 +152,7 @@ function isBadgeSeen(badgeId: string, earnedAt: string, seenMap: Map<string, See
 export function markBadgeAsSeenInStorage(badgeId: string, earnedAt: string): void {
   if (typeof window === 'undefined') return;
   const seenMap = getSeenBadgesFromStorage();
-  const key = `${badgeId}_${earnedAt}`;
+  const key = seenBadgeKey(badgeId, earnedAt);
   if (!seenMap.has(key)) {
     seenMap.set(key, { badgeId, earnedAt, seenAt: Date.now() });
     saveSeenBadgesToStorage(seenMap);
@@ -292,7 +298,7 @@ export function useBadgeCelebrations(userId: string | null): UseBadgeCelebration
         if (!error && existingBadges) {
           // Mark all existing badges as seen (don't celebrate on page load)
           existingBadges.forEach(badge => {
-            const key = `${badge.badge_id}_${badge.earned_at}`;
+            const key = seenBadgeKey(badge.badge_id, badge.earned_at);
             if (!seenBadgesRef.current.has(key)) {
               markBadgeAsSeen(badge.badge_id, badge.earned_at, seenBadgesRef.current);
             }
@@ -327,7 +333,7 @@ export function useBadgeCelebrations(userId: string | null): UseBadgeCelebration
           },
           async (payload: RealtimePostgresInsertPayload<UserBadgeInsert>) => {
             const newRow = payload.new;
-            const key = `${newRow.badge_id}_${newRow.earned_at}`;
+            const key = seenBadgeKey(newRow.badge_id, newRow.earned_at);
 
             debugCelebration("Received INSERT event", {
               badgeId: newRow.badge_id,
@@ -468,6 +474,10 @@ export function useBadgeCelebrations(userId: string | null): UseBadgeCelebration
           return;
         }
 
+        // Claim the window before the fetch below: badges awarded together arrive while it is
+        // still loading, and would each see an open window and all celebrate.
+        lastBadgeQueuedTimeRef.current = now;
+
         // Fetch badge details from public.badges
         const { data: badge, error } = await supabaseBrowser
           .from('badges')
@@ -495,8 +505,6 @@ export function useBadgeCelebrations(userId: string | null): UseBadgeCelebration
           earned_at: celebrationItem.earnedAt
         });
 
-        // Update batch window timestamp - this badge will be celebrated
-        lastBadgeQueuedTimeRef.current = Date.now();
         // Clear skipped badges from any previous batch
         skippedInBatchRef.current.clear();
 

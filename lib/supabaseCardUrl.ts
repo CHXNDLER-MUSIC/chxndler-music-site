@@ -32,6 +32,14 @@ const FILENAME_OVERRIDES: Record<string, string> = {
   "AM I PRETTY WHEN I CRY (ACOUSTIC)?": "AM I PRETTY WHEN I CRY (ACOUSTIC)",
 };
 
+/** Cards whose upload isn't a .webp, so the site serves its own compressed copy. */
+const LOCAL_CARD_IMAGES: Record<string, string> = {
+  // Uploaded as a 12.7 MB .png
+  "ALWAYS ON MY MIND (ACOUSTIC)": "/cards/always-on-my-mind-acoustic.webp",
+};
+
+export const hasLocalCardImage = (cardKey: string) => cardKey.trim().toUpperCase() in LOCAL_CARD_IMAGES;
+
 export function getCardImageFilename(cardKey: string): string {
   const normalized = cardKey.trim()
     .replace(/[‘’ʼ`]/g, "'")
@@ -43,5 +51,6 @@ export function getCardImageFilename(cardKey: string): string {
 /** Build a public Storage URL for a card name, or return a supplied URL. */
 export function getCardImageUrl(cardKey: string): string {
   if (cardKey?.startsWith("http")) return cardKey;
+  if (cardKey && hasLocalCardImage(cardKey)) return LOCAL_CARD_IMAGES[cardKey.trim().toUpperCase()];
   return `${SUPABASE_CARDS_BASE_URL}/${encodeSupabasePath(getCardImageFilename(cardKey || "CHXNDLER"))}`;
 }

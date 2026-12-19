@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { sfx } from "@/lib/sfx";
 import HeartCoinsIntro from "@/components/HeartCoinsIntro";
+import { CardPickerButton, CardPickerGrid } from "@/components/CardPicker";
 import Image from "next/image";
 import { useProfile } from '@/contexts/ProfileContext';
 import { useHeartcoinBalance } from '@/providers/HeartcoinBalanceProvider';
@@ -16,7 +17,8 @@ import { BonusQuestWithCompletion } from '@/types/bonusQuests';
 import { useMerchItems } from '@/hooks/useMerchItems';
 import { useMerchPurchase } from '@/hooks/useMerchPurchase';
 import { MerchItem } from '@/types/merch';
-import TiltSpinCard from '@/components/TiltSpinCard';
+import TiltSpinCard, { type TiltSpinCardControls } from '@/components/TiltSpinCard';
+import { flipFaceStyle } from '@/lib/flipFace';
 import TradingCardFace from "@/components/TradingCardFace";
 import MerchCheckout, { type MerchCheckoutItem } from '@/components/merch/MerchCheckout';
 import { usePlanetRewardsContext } from '@/components/PlanetRewardsProvider';
@@ -50,6 +52,20 @@ function playHoverSfx(vol = 0.3) {
 }
 
 // Element of the Day bonus quest ID - completion happens in ElementOfDay modal, not here
+// Quest tiles: the colour of the title, border and button
+const QUEST_YELLOW = '#FFF200';
+const QUEST_PINK = '#FF69B4';
+const SONG_OF_DAY_COLORS: Record<string, string> = {
+  heart: QUEST_PINK, lightning: '#FFD700', water: '#38B6FF', darkness: '#B26BFF',
+};
+const QUEST_LOGIN_STYLE = {
+  background: 'rgba(78,205,196,0.2)', color: '#4ECDC4', borderColor: '#4ECDC4', textShadow: '0 0 8px rgba(78,205,196,0.5)',
+};
+const QUEST_DONE_STYLE = {
+  background: 'rgba(0,255,0,0.15)', color: '#00FF00', borderColor: '#00FF00', textShadow: '0 0 8px #00FF00, 0 0 16px #00FF00',
+  boxShadow: '0 0 10px rgba(0,255,0,0.4), 0 0 20px rgba(0,255,0,0.2)', opacity: 1,
+};
+
 const ELEMENT_OF_DAY_BONUS_QUEST_ID = '4c24a82f-92ba-44f4-9386-d8c6438498bd';
 
 // Helper function to convert MerchItem to StoreItem for backward compatibility
@@ -718,6 +734,14 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   // The HeartCoins description, shown only by clicking the title. Opening or closing the window clears it.
   const [showHeartCoinsInfo, setShowHeartCoinsInfo] = useState(false);
   useEffect(() => { setShowHeartCoinsInfo(false); }, [open]);
+
+  // Closing resets the tabs, so the window always opens on EARN with the daily quests.
+  // Links straight to an item, such as STORE, still pick their own tab.
+  useEffect(() => {
+    if (open) return;
+    setActiveTab('EARN');
+    setActiveEarnTab('DAILY QUESTS');
+  }, [open]);
   
   useEffect(() => {
     if (typeof window !== 'undefined' && (window as any).priceHeartCoinsInitialTab) {
@@ -1182,11 +1206,22 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
     }
   }, [open, cards.length, fetchCards]);
 
+  // The list of every card in the element. Leaving the element, tab or window closes it.
+  const [cardPickerOpen, setCardPickerOpen] = useState(false);
+  useEffect(() => { setCardPickerOpen(false); }, [open, activeTab, activeUseTab, selectedCardElement]);
+
+  // Load the element sounds ahead of time so the first tap plays right away
+  useEffect(() => {
+    if (open && activeTab === 'USE' && activeUseTab === 'CARDS') {
+      sfx.preload(Object.values(ELEMENT_SOUNDS)).catch(() => {});
+    }
+  }, [open, activeTab, activeUseTab]);
+
   // Keyboard navigation for card cycling
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       // Only handle keys when viewing cards in the CARDS tab
-      if (!open || activeTab !== 'USE' || activeUseTab !== 'CARDS' || !selectedCardElement || filteredCards.length <= 1) {
+      if (!open || activeTab !== 'USE' || activeUseTab !== 'CARDS' || !selectedCardElement || cardPickerOpen || filteredCards.length <= 1) {
         return;
       }
 
@@ -1215,7 +1250,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, activeTab, activeUseTab, selectedCardElement, filteredCards.length, sfx]);
+  }, [open, activeTab, activeUseTab, selectedCardElement, cardPickerOpen, filteredCards.length, sfx]);
 
   // Helper function to check if card should be blurred based on release status and user tier
   const shouldBlurCard = (card: Card): boolean => {
@@ -1262,14 +1297,13 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   const [cardRotation, setCardRotation] = useState(0); // For 360° spin mode
   const [isAnimatingFlip, setIsAnimatingFlip] = useState(false); // For smooth flip transition
   const [isMerchAnimatingFlip, setIsMerchAnimatingFlip] = useState(false); // For merch flip transition
-  const [isMerchFlipped, setIsMerchFlipped] = useState(false); // Which side of merch is showing
   const [merchSpinRotation, setMerchSpinRotation] = useState(0);
   // In-site card checkout for PAY WITH $ (replaces opening the Stripe Payment Link)
   const [usdCheckout, setUsdCheckout] = useState<{ item: MerchCheckoutItem; color: string | null } | null>(null);
-  const [merchFlipScale, setMerchFlipScale] = useState(1); // For 2D scaleX flip animation
+  const merchSpinControlsRef = useRef<TiltSpinCardControls | null>(null);
   useEffect(() => {
     setMerchSpinRotation(0);
-  }, [activeMerchItem?.id]);
+  }, [activeMerchItem?.id, showEnlargedConfirm]);
   // activeMerchItem state is declared earlier for effect ordering
   const [showCheckInSuccess, setShowCheckInSuccess] = useState(false);
   const [isSubmittingPhrase, setIsSubmittingPhrase] = useState(false);
@@ -1341,6 +1375,25 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
   }, [profile?.id]);
 
   // Helper function to check if quest is completed (either from DB or local state)
+  const questColor = (quest: any): string => {
+    switch (quest.quest_key) {
+      case 'JOURNAL_ENTRY_OF_DAY':
+      case 'INVITE_ALIEN': return QUEST_YELLOW;
+      case 'ATTEND_LIVESTREAM': return QUEST_PINK;
+      case 'LISTEN_SONG_OF_DAY': return SONG_OF_DAY_COLORS[elementOfDay || ''] || '#FFFFFF';
+      case 'LISTEN_ELEMENT_SONG': return SONG_OF_DAY_COLORS[profile?.element?.toLowerCase() || 'heart'] || '#FFFFFF';
+      default: return '#FFFFFF';
+    }
+  };
+
+  // A bonus quest whose button shows green and has nothing left to press
+  const isBonusQuestDone = (quest: any) => {
+    if (quest.quest_key === 'LISTEN_ELEMENT_SONG') return elementSongReturned;
+    if (quest.quest_key === 'INVITE_ALIEN' && !quest.can_complete) return true;
+    if (quest.quest_key === 'ATTEND_LIVESTREAM' && (phraseValidationResult === 'correct' || phraseValidationResult === 'already')) return true;
+    return isQuestCompleted(quest);
+  };
+
   const isQuestCompleted = (quest: any) => {
     // For Element of Day quest, check the dedicated claim status
     if (quest.quest_key === 'TAP_ELEMENT_OF_DAY') {
@@ -3359,7 +3412,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 <div className="text-center text-white/60 py-4">No daily quests available</div>
               ) : (
                 dailyQuestItems.filter(quest => quest.quest_key !== 'TAP_ELEMENT_OF_DAY').map((quest, index) => (
-                  <div key={quest.id} className="quest-card rounded border border-white/30 bg-white/10 flex-1">
+                  <div key={quest.id} className="quest-card rounded border bg-white/10 flex-1" style={{ ['--quest-color' as string]: questColor(quest) }}>
                     <div className="quest-reward flex items-center" style={{
                       color: isQuestCompleted(quest) ? '#666' : '#90EE90',
                       textShadow: isQuestCompleted(quest) ? 'none' : '0 0 8px #90EE90, 0 0 16px #90EE90, 0 0 24px #90EE90'
@@ -3389,7 +3442,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                     </div>
                     <div className="contents">
                       <div className="contents">
-                        <div className="quest-title font-bold flex items-center gap-2" style={{ color: '#FFFFFF' }}>
+                        <div className={`quest-title font-bold flex items-center gap-2 ${quest.quest_key === 'JOURNAL_ENTRY_OF_DAY' ? 'quest-title-colored' : ''}`}>
                           {quest.quest_key === 'TAP_ELEMENT_OF_DAY' ? (
                             <>
                               <img
@@ -3421,18 +3474,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 Song of the Day
                               </div>
                               {songOfDayTitle && (
-                                <div className="text-[.8em] font-normal ml-[2.6em]" style={{
-                                  color: elementOfDay === 'heart' ? '#FF69B4'
-                                    : elementOfDay === 'lightning' ? '#FFD700'
-                                    : elementOfDay === 'water' ? '#1E90FF'
-                                    : elementOfDay === 'darkness' ? '#8B0082'
-                                    : '#FFFFFF',
-                                  textShadow: elementOfDay === 'heart' ? '0 0 8px #FF69B4'
-                                    : elementOfDay === 'lightning' ? '0 0 8px #FFD700'
-                                    : elementOfDay === 'water' ? '0 0 8px #1E90FF'
-                                    : elementOfDay === 'darkness' ? '0 0 8px #8B0082'
-                                    : '0 0 8px #FFFFFF'
-                                }}>
+                                <div className="quest-title-colored text-[.8em] font-normal ml-[2.6em]">
                                   {songOfDayTitle}
                                 </div>
                               )}
@@ -3454,7 +3496,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                   className="quest-icon relative"
                                 />
                               </div>
-                              Journal Entry of the Day
+                              ENTRY OF THE DAY
                             </>
                           ) : (
                             <>{index + 1}. {quest.title}</>
@@ -3649,57 +3691,8 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                           }}
                           disabled={isLoggedIn && isQuestCompleted(quest)}
                           onMouseEnter={() => { playHoverSfx(0.5) }}
-                          className="quest-button rounded border font-bold transition-all duration-200 pointer-events-auto relative z-10 hover:scale-105"
-                          style={(() => {
-                            // Get element color for LISTEN_SONG_OF_DAY button
-                            const songElementColor = quest.quest_key === 'LISTEN_SONG_OF_DAY' && elementOfDay
-                              ? ELEMENT_COLORS[elementOfDay as Element] || '#4ECDC4'
-                              : '#4ECDC4';
-                            // Convert hex to rgba for background
-                            const hexToRgba = (hex: string, alpha: number) => {
-                              const r = parseInt(hex.slice(1, 3), 16);
-                              const g = parseInt(hex.slice(3, 5), 16);
-                              const b = parseInt(hex.slice(5, 7), 16);
-                              return `rgba(${r},${g},${b},${alpha})`;
-                            };
-                            return {
-                              background: !isLoggedIn
-                                ? 'rgba(78,205,196,0.2)'
-                                : isQuestCompleted(quest)
-                                  ? 'rgba(0,255,0,0.1)'
-                                  : quest.quest_key === 'JOURNAL_ENTRY_OF_DAY'
-                                    ? 'rgba(255,255,0,0.15)'
-                                    : 'rgba(255,255,255,0.15)',
-                              color: !isLoggedIn
-                                ? '#4ECDC4'
-                                : isQuestCompleted(quest)
-                                  ? '#00FF00'
-                                  : quest.quest_key === 'JOURNAL_ENTRY_OF_DAY'
-                                    ? '#FFFF00'
-                                    : '#FFFFFF',
-                              borderColor: !isLoggedIn
-                                ? '#4ECDC4'
-                                : isQuestCompleted(quest)
-                                  ? '#00FF00'
-                                  : quest.quest_key === 'JOURNAL_ENTRY_OF_DAY'
-                                    ? '#FFFF00'
-                                    : '#FFFFFF',
-                              textShadow: !isLoggedIn
-                                ? '0 0 8px rgba(78,205,196,0.5)'
-                                : isQuestCompleted(quest)
-                                  ? '0 0 8px #00FF00, 0 0 16px #00FF00'
-                                  : quest.quest_key === 'JOURNAL_ENTRY_OF_DAY'
-                                    ? '0 0 8px rgba(255,255,0,0.5)'
-                                    : '0 0 8px rgba(255,255,255,0.5)',
-                              boxShadow: !isLoggedIn
-                                ? 'none'
-                                : isQuestCompleted(quest)
-                                  ? '0 0 10px rgba(0,255,0,0.4), 0 0 20px rgba(0,255,0,0.2)'
-                                  : quest.quest_key === 'JOURNAL_ENTRY_OF_DAY'
-                                    ? '0 0 10px rgba(255,255,0,0.3)'
-                                    : 'none'
-                            };
-                          })()}
+                          className={`quest-button rounded border font-bold transition-all duration-200 pointer-events-auto relative z-10 hover:scale-105 ${isLoggedIn && !isQuestCompleted(quest) ? 'quest-button-live' : ''}`}
+                          style={!isLoggedIn ? QUEST_LOGIN_STYLE : isQuestCompleted(quest) ? QUEST_DONE_STYLE : undefined}
                         >
                           {!isLoggedIn
                             ? 'Log in to complete'
@@ -3737,7 +3730,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 <div className="text-center text-white/60 py-4">No bonus quests available</div>
               ) : (
                 bonusQuestItems.map((quest, index) => (
-                  <div key={quest.id} className="quest-card rounded border border-white/30 bg-white/10 flex-1">
+                  <div key={quest.id} className="quest-card rounded border bg-white/10 flex-1" style={{ ['--quest-color' as string]: questColor(quest) }}>
                     {/* HeartCoin reward - top right */}
                     <div className="quest-reward">
                       {quest.quest_key === 'LISTEN_ELEMENT_SONG' ? (
@@ -3769,34 +3762,15 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                     </div>
                     <div className="contents">
                       <div className="contents">
-                        {quest.quest_key === 'ATTEND_LIVESTREAM' && showAutoTextBox ? (
-                          phraseValidationResult ? (
-                            <div className="quest-title font-bold flex items-center" style={{
-                              color: (phraseValidationResult === 'correct' || phraseValidationResult === 'already') ? '#00FF00' : '#FF69B4',
-                              textShadow: (phraseValidationResult === 'correct' || phraseValidationResult === 'already') ? '0 0 8px #00FF00, 0 0 16px #00FF00' : '0 0 8px #FF69B4'
-                            }}>
-                              {phraseValidationResult === 'correct' ? 'PASSWORD ACCEPTED' : phraseValidationResult === 'already' ? 'CHECKED IN' : 'INCORRECT'}
-                            </div>
-                          ) : (
-                            <textarea
-                              value={autoTextValue}
-                              onChange={(e) => setAutoTextValue(e.target.value)}
-                              placeholder="ENTER PASSWORD"
-                              className="w-full h-11 self-center px-3 py-2 text-base rounded border bg-black/20 text-white placeholder-white/60 border-white/30 focus:border-white/60 focus:outline-none resize-none"
-                              autoFocus
-                              disabled={isRedeemingPhrase || phraseStatus === 'success' || phraseStatus === 'already'}
-                            />
-                          )
-                        ) : (
                           <>
-                            <div className="quest-title font-bold flex items-center gap-2" style={{ color: '#FFFFFF' }}>
+                            <div className={`quest-title font-bold flex items-center gap-2 ${quest.quest_key === 'ATTEND_LIVESTREAM' || quest.quest_key === 'INVITE_ALIEN' ? 'quest-title-colored' : ''}`}>
                               {quest.quest_key === 'ATTEND_LIVESTREAM' ? (
                                 <>
                                   <div className="relative">
                                     <div
                                       className="absolute inset-0 rounded-full animate-pulse"
                                       style={{
-                                        background: 'radial-gradient(circle, rgba(255,0,255,0.35) 0%, rgba(255,0,255,0.14) 40%, transparent 70%)',
+                                        background: 'radial-gradient(circle, rgba(255,105,180,0.35) 0%, rgba(255,105,180,0.14) 40%, transparent 70%)',
                                         transform: 'scale(1.25)',
                                         filter: 'blur(2px)'
                                       }}
@@ -3811,7 +3785,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     <div
                                       className="absolute inset-0 rounded-full animate-pulse"
                                       style={{
-                                        background: 'radial-gradient(circle, rgba(78,205,196,0.35) 0%, rgba(78,205,196,0.14) 40%, transparent 70%)',
+                                        background: 'radial-gradient(circle, rgba(255,255,0,0.35) 0%, rgba(255,255,0,0.14) 40%, transparent 70%)',
                                         transform: 'scale(1.25)',
                                         filter: 'blur(2px)'
                                       }}
@@ -3843,13 +3817,44 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 <>{index + 1}. {quest.title}</>
                               )}
                             </div>
-                            <div className="quest-description">
-                              {quest.quest_key === 'INVITE_ALIEN'
-                                ? 'Invite a friend into the Heartverse. Share the signal.'
-                                : quest.description}
-                            </div>
+                            {quest.quest_key === 'ATTEND_LIVESTREAM' && showAutoTextBox ? (
+                              phraseValidationResult ? (
+                                <div
+                                  role="status"
+                                  className="quest-description font-bold"
+                                  style={{
+                                    color: phraseValidationResult === 'incorrect' ? '#FF69B4' : '#00FF00',
+                                    textShadow: phraseValidationResult === 'incorrect' ? '0 0 8px #FF69B4' : '0 0 8px #00FF00, 0 0 16px #00FF00'
+                                  }}
+                                >
+                                  {phraseValidationResult === 'correct' ? 'PASSWORD ACCEPTED' : phraseValidationResult === 'already' ? 'CHECKED IN' : 'INCORRECT'}
+                                </div>
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={autoTextValue}
+                                  onChange={(e) => setAutoTextValue(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key !== 'Enter') return;
+                                    e.preventDefault();
+                                    e.currentTarget.closest('.quest-card')?.querySelector<HTMLButtonElement>('.quest-button')?.click();
+                                  }}
+                                  placeholder="ENTER PASSWORD"
+                                  aria-label="Check-in password"
+                                  autoComplete="off"
+                                  className="quest-password"
+                                  autoFocus
+                                  disabled={isRedeemingPhrase || phraseStatus === 'success' || phraseStatus === 'already'}
+                                />
+                              )
+                            ) : (
+                              <div className="quest-description">
+                                {quest.quest_key === 'INVITE_ALIEN'
+                                  ? 'Invite a friend into the Heartverse. Share the signal.'
+                                  : quest.description}
+                              </div>
+                            )}
                           </>
-                        )}
                       </div>
                     </div>
                     <div className="quest-action flex justify-center">
@@ -4130,106 +4135,8 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             (quest.quest_key === 'ATTEND_LIVESTREAM' && (secretPhraseLoading || isRedeemingPhrase || phraseStatus === 'success' || phraseStatus === 'already'))
                           )
                         }
-                        className="quest-button rounded border font-bold transition-all duration-200 hover:scale-105"
-                        style={{
-                          background: !isLoggedIn
-                            ? 'rgba(78,205,196,0.2)'
-                            : (isQuestCompleted(quest) && quest.quest_key !== 'LISTEN_ELEMENT_SONG') || (quest.quest_key === 'INVITE_ALIEN' && !quest.can_complete)
-                            ? 'rgba(0,255,0,0.2)'
-                            : quest.quest_key === 'LISTEN_ELEMENT_SONG' && elementSongReturned
-                              ? 'rgba(0,255,0,0.2)'
-                              : quest.quest_key === 'INVITE_ALIEN' && inviteFriendShared
-                                ? 'rgba(0,0,0,0.3)'
-                                : quest.quest_key === 'ATTEND_LIVESTREAM' && attendLivestreamConfirming
-                                  ? 'rgba(0,0,0,0.3)'
-                                  : quest.quest_key === 'LISTEN_ELEMENT_SONG'
-                                    ? `rgba(${parseInt(ELEMENT_COLORS[(profile?.element?.toLowerCase() || 'heart') as Element]?.slice(1,3), 16)},${parseInt(ELEMENT_COLORS[(profile?.element?.toLowerCase() || 'heart') as Element]?.slice(3,5), 16)},${parseInt(ELEMENT_COLORS[(profile?.element?.toLowerCase() || 'heart') as Element]?.slice(5,7), 16)},0.15)`
-                                    : quest.can_complete
-                                      ? 'rgba(255,255,255,0.1)'
-                                      : 'rgba(100,100,100,0.3)',
-                          color: !isLoggedIn
-                            ? '#4ECDC4'
-                            : (isQuestCompleted(quest) && quest.quest_key !== 'LISTEN_ELEMENT_SONG') || (quest.quest_key === 'INVITE_ALIEN' && !quest.can_complete)
-                            ? '#00FF00'
-                            : quest.quest_key === 'LISTEN_ELEMENT_SONG' && elementSongReturned
-                              ? '#00FF00'
-                              : quest.quest_key === 'INVITE_ALIEN' && inviteFriendShared
-                                ? '#F2EF1D'
-                                : quest.quest_key === 'ATTEND_LIVESTREAM' && (phraseValidationResult === 'correct' || phraseValidationResult === 'already')
-                                  ? '#00FF00'
-                                  : quest.quest_key === 'ATTEND_LIVESTREAM' && attendLivestreamConfirming
-                                    ? '#F2EF1D'
-                                    : quest.quest_key === 'ATTEND_LIVESTREAM'
-                                      ? '#FF69B4'
-                                      : quest.quest_key === 'LISTEN_ELEMENT_SONG'
-                                        ? ELEMENT_COLORS[(profile?.element?.toLowerCase() || 'heart') as Element]
-                                        : quest.quest_key === 'INVITE_ALIEN'
-                                          ? '#00FFFF'
-                                          : quest.can_complete
-                                            ? '#FFFFFF'
-                                            : '#666',
-                          borderColor: !isLoggedIn
-                            ? '#4ECDC4'
-                            : (isQuestCompleted(quest) && quest.quest_key !== 'LISTEN_ELEMENT_SONG') || (quest.quest_key === 'INVITE_ALIEN' && !quest.can_complete)
-                            ? '#00FF00'
-                            : quest.quest_key === 'LISTEN_ELEMENT_SONG' && elementSongReturned
-                              ? '#00FF00'
-                              : quest.quest_key === 'INVITE_ALIEN' && inviteFriendShared
-                                ? '#F2EF1D'
-                                : quest.quest_key === 'ATTEND_LIVESTREAM' && (phraseValidationResult === 'correct' || phraseValidationResult === 'already')
-                                  ? '#00FF00'
-                                  : quest.quest_key === 'ATTEND_LIVESTREAM' && attendLivestreamConfirming
-                                    ? '#F2EF1D'
-                                    : quest.quest_key === 'ATTEND_LIVESTREAM'
-                                      ? '#FF69B4'
-                                      : quest.quest_key === 'LISTEN_ELEMENT_SONG'
-                                        ? ELEMENT_COLORS[(profile?.element?.toLowerCase() || 'heart') as Element]
-                                        : quest.quest_key === 'INVITE_ALIEN'
-                                          ? '#00FFFF'
-                                          : quest.can_complete
-                                            ? 'rgba(255,255,255,0.6)'
-                                            : 'rgba(100,100,100,0.6)',
-                          borderWidth: isQuestCompleted(quest) || (quest.quest_key === 'INVITE_ALIEN' && !quest.can_complete)
-                            ? '2px'
-                            : quest.quest_key === 'LISTEN_ELEMENT_SONG' && elementSongReturned
-                              ? '2px'
-                              : quest.quest_key === 'INVITE_ALIEN' && inviteFriendShared
-                                ? '2px'
-                                : quest.quest_key === 'ATTEND_LIVESTREAM' && (phraseValidationResult === 'correct' || phraseValidationResult === 'already' || attendLivestreamConfirming)
-                                  ? '2px'
-                                  : '1px',
-                          textShadow: !isLoggedIn
-                            ? '0 0 8px rgba(78,205,196,0.5)'
-                            : isQuestCompleted(quest) || (quest.quest_key === 'INVITE_ALIEN' && !quest.can_complete)
-                            ? '0 0 8px #00FF00, 0 0 16px #00FF00'
-                            : quest.quest_key === 'LISTEN_ELEMENT_SONG' && elementSongReturned
-                              ? '0 0 8px #00FF00, 0 0 16px #00FF00'
-                              : quest.quest_key === 'INVITE_ALIEN' && inviteFriendShared
-                                ? '0 0 10px #F2EF1D'
-                                : quest.quest_key === 'ATTEND_LIVESTREAM' && (phraseValidationResult === 'correct' || phraseValidationResult === 'already')
-                                  ? '0 0 8px #00FF00, 0 0 16px #00FF00'
-                                  : quest.quest_key === 'ATTEND_LIVESTREAM' && attendLivestreamConfirming
-                                    ? '0 0 10px #F2EF1D'
-                                    : quest.quest_key === 'ATTEND_LIVESTREAM'
-                                      ? '0 0 10px #FF69B4'
-                                      : quest.quest_key === 'INVITE_ALIEN'
-                                        ? '0 0 10px #00FFFF'
-                                        : 'none',
-                          boxShadow: !isLoggedIn
-                            ? 'none'
-                            : isQuestCompleted(quest) || (quest.quest_key === 'INVITE_ALIEN' && !quest.can_complete)
-                            ? '0 0 15px rgba(0,255,0,0.6), inset 0 0 10px rgba(0,255,0,0.2)'
-                            : quest.quest_key === 'LISTEN_ELEMENT_SONG' && elementSongReturned
-                              ? '0 0 15px rgba(0,255,0,0.6), inset 0 0 10px rgba(0,255,0,0.2)'
-                              : quest.quest_key === 'INVITE_ALIEN' && inviteFriendShared
-                                ? '0 0 20px rgba(242,239,29,0.8), inset 0 0 10px rgba(242,239,29,0.2)'
-                                : quest.quest_key === 'ATTEND_LIVESTREAM' && (phraseValidationResult === 'correct' || phraseValidationResult === 'already')
-                                  ? '0 0 15px rgba(0,255,0,0.6), inset 0 0 10px rgba(0,255,0,0.2)'
-                                  : quest.quest_key === 'ATTEND_LIVESTREAM' && attendLivestreamConfirming
-                                    ? '0 0 20px rgba(242,239,29,0.8), inset 0 0 10px rgba(242,239,29,0.2)'
-                                    : 'none',
-                          cursor: !isLoggedIn ? 'pointer' : 'default'
-                        }}
+                        className={`quest-button rounded border font-bold transition-all duration-200 hover:scale-105 ${isLoggedIn && !isBonusQuestDone(quest) ? 'quest-button-live' : ''}`}
+                        style={!isLoggedIn ? QUEST_LOGIN_STYLE : isBonusQuestDone(quest) ? QUEST_DONE_STYLE : undefined}
                       >
                         {!isLoggedIn
                           ? 'Log in to complete'
@@ -4848,11 +4755,9 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                   <div
                                     key={element}
                                     className="group w-full cursor-pointer text-center"
-                                    onMouseEnter={() => {
-                                      try { sfx.play('change-channel', 0.5); } catch {}
-                                    }}
+                                    onMouseEnter={() => { playHoverSfx(0.3) }}
                                     onClick={() => {
-                                      try { sfx.play(ELEMENT_SOUNDS[element], 0.7); } catch {}
+                                      try { sfx.play(ELEMENT_SOUNDS[element], 1); } catch {}
                                       setSelectedCardElement(element.toUpperCase());
                                       // Filter to show the element card (e.g., "Lightning" card for lightning element)
                                       const elementCardName = element.charAt(0).toUpperCase() + element.slice(1).toLowerCase();
@@ -4914,41 +4819,18 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                               }}>←</span>
                             </button>
                             
-                            {/* Card Navigator Dropdown */}
-                            <select
-                              value={currentCardIndex}
-                              onChange={(e) => {
-                                try { sfx.play('song-select', 0.6); } catch {}
-                                setCurrentCardIndex(parseInt(e.target.value, 10));
-                              }}
-                              onMouseEnter={() => {
-                                playHoverSfx(0.3)
-                              }}
-                              onInput={() => {
-                                // Play song-select sound when cycling through options
+                            {/* Opens the list of every card in this element */}
+                            <CardPickerButton
+                              card={filteredCards[currentCardIndex]}
+                              element={selectedCardElement}
+                              open={cardPickerOpen}
+                              blurred={!!filteredCards[currentCardIndex] && shouldBlurCard(filteredCards[currentCardIndex])}
+                              onToggle={() => {
                                 try { sfx.play('song-select', 0.5); } catch {}
+                                setCardPickerOpen(prev => !prev);
                               }}
-                              onKeyDown={(e) => {
-                                // Play song-select sound when cycling through options with arrow keys
-                                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                                  try { sfx.play('song-select', 0.5); } catch {}
-                                }
-                              }}
-                              className="bg-black/90 border border-white/40 rounded px-3 py-1 text-white text-sm flex-1 hover:scale-105 transition-transform duration-200 cursor-pointer"
-                              style={{
-                                backgroundColor: 'rgba(0, 0, 0, 0.9)',
-                              }}
-                            >
-                              {filteredCards.map((card, index) => (
-                                <option
-                                  key={card.id || index}
-                                  value={index}
-                                  style={{ backgroundColor: '#1a1a1a', color: 'white' }}
-                                >
-                                  {card.card_name || `Card ${index + 1}`}
-                                </option>
-                              ))}
-                            </select>
+                              onHover={() => { playHoverSfx(0.3) }}
+                            />
                           </div>
 
 
@@ -4957,6 +4839,20 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             <div className="text-center text-white py-4">Loading cards...</div>
                           ) : filteredCards.length === 0 ? (
                             <div className="text-center text-white py-4">No cards found for this selection.</div>
+                          ) : cardPickerOpen ? (
+                            <CardPickerGrid
+                              cards={filteredCards}
+                              element={selectedCardElement}
+                              currentIndex={currentCardIndex}
+                              isBlurred={(card) => shouldBlurCard(card as Card)}
+                              onPick={(index) => {
+                                try { sfx.play('song-select', 0.6); } catch {}
+                                setCurrentCardIndex(index);
+                                setCardPickerOpen(false);
+                              }}
+                              onClose={() => setCardPickerOpen(false)}
+                              onHover={() => { playHoverSfx(0.3) }}
+                            />
                           ) : (
                             (() => {
                               const card = filteredCards[currentCardIndex];
@@ -4994,7 +4890,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 
                                 {/* Card Image */}
                                 <div
-                                  className="shrink-0 border-2 border-yellow-500/80 overflow-hidden relative cursor-pointer hover:border-yellow-400/90 transition-all duration-200 hover:scale-105"
+                                  className="shrink-0 overflow-hidden relative cursor-pointer transition-all duration-200 hover:scale-105"
                                   style={{
                                     // 6rem of width is kept for the arrows and gaps; 95% height leaves room for the hover zoom
                                     width: 'min(100cqw - 6rem, 95cqh * 63 / 88)',
@@ -5888,8 +5784,6 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
               className="absolute inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 rounded-lg"
               onClick={() => {
                 setActiveMerchItem(null);
-                setIsMerchFlipped(false);
-                setMerchFlipScale(1);
                 setShowEnlargedConfirm(false);
               }}
             >
@@ -5921,7 +5815,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
               </button>
 
               <div
-                className="relative w-64 mx-4 flex flex-col items-center"
+                className="relative w-[min(92%,34rem)] flex flex-col items-center"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Color variant selector in enlarged modal */}
@@ -6073,7 +5967,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 ) : (
                   /* Normal View - Image with buttons */
                   <>
-                    {/* Merch image with 2D flip animation */}
+                    {/* Merch image: tap to spin it to the other side, drag to spin freely */}
                     {(() => {
                       const activeMerchIndex = merchItems.findIndex(item => item.id === activeMerchItem.id);
                       const selectedVar = activeMerchIndex >= 0 ? selectedVariants[activeMerchIndex] : null;
@@ -6091,10 +5985,13 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                       } else {
                         backImage = activeMerchItem.image_url_2 || undefined;
                       }
+                      // No separate back photo: show the front mirrored, like the reverse of the same item
+                      const hasBackPhoto = !!backImage && backImage !== frontImage && backImage !== activeMerchItem.image_url;
 
                       return (
                         <TiltSpinCard
-                          className="relative w-full h-[360px] flex items-center justify-center cursor-grab active:cursor-grabbing group"
+                          className="relative w-full h-[clamp(16rem,56vh,36rem)] flex items-center justify-center cursor-grab active:cursor-grabbing group"
+                          controlsRef={merchSpinControlsRef}
                           maxRotateX={10}
                           maxRotateY={18}
                           sensitivity={0.3}
@@ -6104,31 +6001,34 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                           onRotationChange={setMerchSpinRotation}
                           onClick={() => {
                             try { sfx.play('flip', 0.8); } catch {}
-                            if (!backImage) {
-                              return;
-                            }
-                            setMerchFlipScale(0);
-                            setTimeout(() => {
-                              setIsMerchFlipped(prev => !prev);
-                              setMerchFlipScale(1);
-                            }, 250);
+                            setIsMerchAnimatingFlip(true);
+                            merchSpinControlsRef.current?.addSpinRotation(180);
+                            setTimeout(() => setIsMerchAnimatingFlip(false), 500);
                           }}
                         >
                           <div
-                            className="w-full h-full"
-                            style={{ transform: `rotateY(${merchSpinRotation}deg)`, transformStyle: 'preserve-3d' }}
+                            className="grid w-full h-full"
+                            style={{
+                              transform: `rotateY(${merchSpinRotation}deg)`,
+                              transformStyle: 'preserve-3d',
+                              transition: isMerchAnimatingFlip ? 'transform 500ms cubic-bezier(0.4, 0, 0.2, 1)' : 'none',
+                            }}
                           >
-                            <img
-                              src={isMerchFlipped && backImage ? backImage : frontImage}
-                              alt={activeMerchItem.name}
-                              className="w-full h-full object-contain group-hover:drop-shadow-[0_0_25px_rgba(255,255,255,0.6)]"
-                              style={{
-                                filter: 'drop-shadow(0 0 15px rgba(255, 255, 255, 0.3))',
-                                transform: `scaleX(${merchFlipScale})`,
-                                transition: 'transform 250ms ease-in-out',
-                              }}
-                              draggable={false}
-                            />
+                            {(['front', 'back'] as const).map((side) => (
+                              <img
+                                key={side}
+                                src={(side === 'back' && hasBackPhoto ? backImage : frontImage) || undefined}
+                                alt={side === 'back' ? `${activeMerchItem.name} (back)` : activeMerchItem.name}
+                                className="min-h-0 min-w-0 w-full h-full object-contain"
+                                style={{
+                                  ...flipFaceStyle(side, merchSpinRotation, isMerchAnimatingFlip),
+                                  gridArea: '1 / 1',
+                                  filter: 'drop-shadow(0 0 15px rgba(255, 255, 255, 0.3))',
+                                  transform: side === 'back' ? `rotateY(180deg)${hasBackPhoto ? '' : ' scaleX(-1)'}` : undefined,
+                                }}
+                                draggable={false}
+                              />
+                            ))}
                           </div>
                         </TiltSpinCard>
                       );

@@ -4,7 +4,8 @@ It is a first date and I’m falling apart
 I think that your great
 Just hoping for a spark
 
-Pink flowers like a bouquet I’m not normally shy 
+Pink flowers like a bouquet
+I’m not normally shy 
 I think it’s you Bee, you give me the butterflies
 We’re flying through space
 I think we floated too high 
@@ -43,7 +44,8 @@ I know you try your best to hide
 I see the darkness in your eyes
 Peanut butter whiskey
 I taste it when you kiss me
-This moment, I’m frozen, stars are exploding they burn burn burn
+This moment, I’m frozen, stars are exploding
+They burn burn burn
 
 Be my be my be my bee
 Be my be my be my bee

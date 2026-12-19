@@ -1,3 +1,4 @@
+import { musicVideoStep } from "./musicVideoSteps";
 import type { TaskSubcategory } from "./taskSubcategories";
 
 const workflowOrder: Partial<Record<TaskSubcategory, number>> = {
@@ -18,7 +19,7 @@ type OrderedSongTask = {
 
 export function compareSongWorkflowTasks(a: OrderedSongTask, b: OrderedSongTask) {
   // Layback follows Mix (4) and comes before cover art (6).
-  const rank = (task: OrderedSongTask) => /^make song layback\b/i.test(task.title) ? 5 : task.workflow_order ?? (task.task_subcategory ? workflowOrder[task.task_subcategory] : undefined) ?? Number.MAX_SAFE_INTEGER;
+  const rank = (task: OrderedSongTask) => /^make song layback\b/i.test(task.title) ? 5 : musicVideoStep(task.title) >= 0 ? 10 + musicVideoStep(task.title) / 10 : task.workflow_order ?? (task.task_subcategory ? workflowOrder[task.task_subcategory] : undefined) ?? Number.MAX_SAFE_INTEGER;
   return rank(a) - rank(b);
 }
 
@@ -159,7 +160,7 @@ export function isProductionTask(task: SchedulableSongTask) {
 
 export function isMusicVideoTask(task: SchedulableSongTask) {
   if (!isCatalogSongTask(task)) return false;
-  return task.song_workflow_key ? task.song_workflow_key === "music_video" : /^((create|edit( full)?) music video|edit video after recording)\b/i.test(task.title);
+  return task.song_workflow_key ? task.song_workflow_key === "music_video" : /^((create|record|edit( full)?) music video|finalize music video concept|edit video after recording)\b/i.test(task.title);
 }
 
 /** Separate a song's production, cover art and music video tasks from its other work, keeping subtasks with their parent. */
@@ -171,6 +172,7 @@ export function splitSongTaskSections<T extends SchedulableSongTask & { id: stri
     sections[isProductionTask(root) ? "production" : isCoverArtStep(task) ? "coverArt" : isMusicVideoTask(root) ? "musicVideo" : "other"].push(task);
   }
   sections.coverArt.sort(compareCoverArtSteps);
+  sections.musicVideo.sort(compareSongWorkflowTasks);
   return sections;
 }
 

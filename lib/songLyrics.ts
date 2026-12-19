@@ -14,7 +14,8 @@ async function lyricsFile(names: string[]): Promise<string | null> {
     const files = await fs.readdir(folder).catch(() => [] as string[]);
     const name = files.find(file => /\.md$/i.test(file) && keys.has(nameKey(file.slice(0, -3))));
     const content = name ? await fs.readFile(path.join(folder, name), "utf8").catch(() => "") : "";
-    if (content.trim()) return content;
+    // Pasted lyrics can hold invisible line separators, which browsers show as spaces.
+    if (content.trim()) return content.replace(/ *[\u2028\u2029]/g, "\n");
   }
   return null;
 }
@@ -26,7 +27,7 @@ async function findSong(db: SupabaseClient, slug: string): Promise<LyricSong | n
   return (data || []).find(song => nameKey(song.slug || "") === nameKey(slug) || nameKey(song.title) === nameKey(slug)) || null;
 }
 
-const ownLyrics = async (song: LyricSong) => song.lyrics?.trim() ? song.lyrics : lyricsFile([song.slug || "", song.title]);
+const ownLyrics = async (song: LyricSong) => song.lyrics?.trim() ? song.lyrics.replace(/ *[\u2028\u2029]/g, "\n") : lyricsFile([song.slug || "", song.title]);
 
 /**
  * The one place lyrics are looked up: what is saved on the song, then its file in /lyrics.

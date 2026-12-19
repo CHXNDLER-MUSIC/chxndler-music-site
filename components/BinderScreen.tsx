@@ -75,7 +75,6 @@ export default function BinderScreen({ collectedCount, onClose, detail, onCloseD
               <h2 className={styles.title}>DIGITAL CARD BINDER</h2>
               <div className={styles.line} aria-hidden />
               <p className={styles.count}>CARDS COLLECTED: {collectedCount}</p>
-              <p className={styles.subtitle}>Your collection from across the Heartverse.</p>
             </header>
             {children}
           </div>
@@ -109,7 +108,7 @@ interface BinderPagesProps {
   active: boolean;
 }
 
-/** One six-card binder page with its arrows, swipe, and page indicator. */
+/** One four-card binder page with its arrows, swipe, and page indicator. */
 export function BinderPages({ slots, pageIndex, totalPages, onPageChange, onOpenCard, onOpenEmptySlot, active }: BinderPagesProps) {
   const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const bookRef = useRef<HTMLDivElement>(null);

@@ -567,7 +567,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
           ref={listRef}
           className="fixed z-[100000] overflow-y-auto overflow-x-hidden rounded-[8px] border border-[#19E3FF]/60 backdrop-blur-xl shadow-[0_6px_18px_rgba(0,0,0,0.45)] holo-scrollbar"
           style={{
-            background: nebulaBackground(0.66),
+            background: nebulaBackground(0.86),
             position: 'fixed',
             top: triggerRect.bottom + 2,
             bottom: 0,
@@ -1027,7 +1027,7 @@ export default function SongDropdown({ items = [], allItems = [], initialActiveI
                           try { setTimeout(() => playerStore.getState().setHover(null), 0); } catch {}
                         }}
                         className="rounded-full border px-2 py-0.5 text-[9px] font-extrabold tracking-wide transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40"
-                        style={{ color: versionColor, borderColor: `rgba(${versionRgb},${isVersionActive ? '1' : '.55'})`, background: isVersionActive ? `rgba(${versionRgb},.24)` : 'rgba(5,20,30,.42)', boxShadow: isVersionActive ? `0 0 16px rgba(${versionRgb},.95), 0 0 28px rgba(${versionRgb},.62), inset 0 0 12px rgba(${versionRgb},.42)` : 'none', textShadow: isVersionActive ? `0 0 9px rgba(${versionRgb},1)` : 'none' }}
+                        style={{ color: versionColor, borderColor: `rgba(${versionRgb},${isVersionActive ? '.8' : '.55'})`, background: 'rgba(5,20,30,.42)' }}
                       >{mode.toUpperCase()}</button>;
                     })}
                   </span>}

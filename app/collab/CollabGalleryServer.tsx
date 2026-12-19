@@ -5,7 +5,7 @@ import { songReleaseDate } from "@/lib/songReleaseDates";
 import { canonicalSongMeaning } from "@/lib/songMeanings";
 import { resolveSongLinks } from "@/lib/chxndlerLinks";
 import { toYouTubeEmbed } from "@/lib/youtube";
-import { getCardImageFilename, getCardImageUrl } from "@/lib/supabaseCardUrl";
+import { getCardImageFilename, getCardImageUrl, hasLocalCardImage } from "@/lib/supabaseCardUrl";
 import { youtubeSkyFor } from "@/lib/sky-youtube";
 import { releaseAudioSrc } from "@/components/brand-pitch/artistRelease";
 import type { ArtistRelease } from "@/components/brand-pitch/artistRelease";
@@ -212,7 +212,7 @@ async function fetchArtistSongs(): Promise<{ released: ArtistRelease[]; unreleas
         const links = resolveSongLinks(row);
         const rawLink = rawString;
         const cardName = cardFilenames
-          ? (cardFilenames.has(getCardImageFilename(title)) ? title : null)
+          ? (cardFilenames.has(getCardImageFilename(title)) || hasLocalCardImage(title) ? title : null)
           : cardNames.get(normalizeTitle(title));
         return {
           released,

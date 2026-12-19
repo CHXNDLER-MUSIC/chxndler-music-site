@@ -18,6 +18,7 @@ import { sfx } from "@/lib/sfx";
 import { getNYDateString } from "@/lib/time";
 import { taskHref } from "@/lib/songTaskLink";
 import type { TaskSubcategory } from "@/lib/taskSubcategories";
+import { musicVideoSortKey } from "@/lib/musicVideoSteps";
 import { isCoverArtSection, isLinkedSongTask, withCoverArtStatus } from "@/lib/songTaskSchedule";
 
 type Song = {
@@ -161,7 +162,7 @@ function taskOrder() {
   return (a: Task, b: Task) => {
     const aDate = a.due_at?.slice(0, 10) || "9999-12-31";
     const bDate = b.due_at?.slice(0, 10) || "9999-12-31";
-    return aDate.localeCompare(bDate) || a.title.localeCompare(b.title);
+    return aDate.localeCompare(bDate) || musicVideoSortKey(a.title).localeCompare(musicVideoSortKey(b.title));
   };
 }
 
@@ -590,7 +591,7 @@ export default function OverviewTab() {
           <span className="absolute -inset-5 rounded-full bg-[#FD52AF]/20 blur-2xl transition duration-500 group-hover:bg-[#FD52AF]/30" />
           <span className="relative block h-full w-full overflow-hidden rounded-2xl border border-white/[.11] bg-gradient-to-br from-[#291321] to-[#101014] shadow-[0_16px_45px_rgba(0,0,0,.4)]"><span className="absolute inset-0 grid place-items-center text-[.62rem] font-black tracking-[.16em] text-[#FD52AF]/60">CHXNDLER</span><img src={songCoverPath(featuredSong.slug, featuredSong.title)} alt={`${featuredSong.title} cover art`} onError={event => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.035]" /></span>
         </Link>
-        {featuredSong.release_date && <div className="flex flex-col items-center text-center"><strong className="text-2xl font-black leading-none tabular-nums text-[#7DD3FF] [text-shadow:0_0_3px_rgba(56,182,255,1),0_0_12px_rgba(56,182,255,.95),0_0_28px_rgba(56,182,255,.75),0_2px_6px_rgba(0,0,0,.9)] sm:text-3xl">{(() => { const [year, month, day] = featuredSong.release_date!.slice(0, 10).split("-"); return `${month}/${day}/${year}`; })()}</strong><span className="mt-2 text-sm font-black uppercase tracking-[.12em] text-[#7DD3FF] [text-shadow:0_0_3px_rgba(56,182,255,1),0_0_12px_rgba(56,182,255,.95),0_0_28px_rgba(56,182,255,.75),0_2px_6px_rgba(0,0,0,.9)]">Release day</span></div>}
+        {featuredSong.release_date && <div className="flex flex-col items-center text-center"><strong className="text-base font-black leading-none tabular-nums text-[#7DD3FF] [text-shadow:0_0_3px_rgba(56,182,255,1),0_0_12px_rgba(56,182,255,.95),0_0_28px_rgba(56,182,255,.75),0_2px_6px_rgba(0,0,0,.9)] sm:text-lg">{(() => { const [year, month, day] = featuredSong.release_date!.slice(0, 10).split("-"); return `${month}/${day}/${year}`; })()}</strong><span className="mt-1 text-[.65rem] font-black uppercase tracking-[.12em] text-[#7DD3FF] [text-shadow:0_0_3px_rgba(56,182,255,1),0_0_12px_rgba(56,182,255,.95),0_0_28px_rgba(56,182,255,.75),0_2px_6px_rgba(0,0,0,.9)]">Release day</span></div>}
         </div>
         <div className="min-w-0 text-center sm:text-left">
           <div className="mt-2 grid grid-cols-2 items-start gap-x-3 sm:gap-x-8">
@@ -603,7 +604,7 @@ export default function OverviewTab() {
               <span className="mt-2 text-sm font-black uppercase leading-tight tracking-[.08em] text-[#FF8CCB] [text-shadow:0_0_3px_rgba(253,82,175,1),0_0_12px_rgba(253,82,175,.95),0_0_28px_rgba(253,82,175,.75),0_2px_6px_rgba(0,0,0,.9)] sm:text-lg">Open tasks</span>
             </button>
           </div>
-          {nextFocusTask && <div className="mt-4 px-3.5 py-3"><p className="text-xs sm:text-sm font-bold uppercase tracking-[.16em] text-[#38B6FF]">Next task</p><div className="mt-2 flex min-w-0 items-center gap-2.5"><TaskCategoryIcon category={nextFocusTask.task_category} title={nextFocusTask.title}/><button type="button" onClick={() => { playSectionClick(); setPendingTaskScrollId(nextFocusTask.id); setTaskListCollapsed(false); if (!todayTasks.some(task => task.id === nextFocusTask.id)) setTaskWeekExpanded(true); }} style={{ color: taskTitleColor(nextFocusTask.task_category, nextFocusTask.title) }} className="min-w-0 whitespace-normal break-words text-left text-sm font-semibold transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38B6FF]">{displayTaskTitle(nextFocusTask.title)}</button></div></div>}
+          {nextFocusTask && <div className="mt-4 py-3 text-left"><p className="text-lg font-black uppercase tracking-[.14em] sm:text-xl text-[#38B6FF]">Next task</p><div className="mt-2 flex min-w-0 items-center gap-2.5"><TaskCategoryIcon category={nextFocusTask.task_category} title={nextFocusTask.title}/><button type="button" onClick={() => { playSectionClick(); setPendingTaskScrollId(nextFocusTask.id); setTaskListCollapsed(false); if (!todayTasks.some(task => task.id === nextFocusTask.id)) setTaskWeekExpanded(true); }} style={{ color: taskTitleColor(nextFocusTask.task_category, nextFocusTask.title) }} className="min-w-0 whitespace-normal break-words text-left text-lg font-bold leading-snug sm:text-2xl transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38B6FF]">{displayTaskTitle(nextFocusTask.title)}</button></div></div>}
         </div>
         {milestoneCount !== null && <div className="col-span-full grid w-full gap-2.5"><MilestoneRibbon title="Music Production" items={productionMilestones} song={featuredSong} tasks={focusSongTasks} busyTask={taskSaving} onToggle={task => void updateTaskStatus(task, task.status === "done" ? "todo" : "done")}/><MilestoneRibbon title="Release Assets" items={releaseAssetMilestones} song={featuredSong} tasks={focusSongTasks} busyTask={taskSaving} onToggle={task => void updateTaskStatus(task, task.status === "done" ? "todo" : "done")}/></div>}
       </div> : <div className="relative flex flex-col items-center px-5 py-9 text-center sm:py-11"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#FD52AF]/20 bg-[#FD52AF]/[.06] text-xl text-[#FD52AF]" aria-hidden="true">♪</div><h3 className="mt-3 text-lg font-bold text-white">Choose your focus song</h3><p className="mt-1 max-w-sm text-sm leading-5 text-white/45">Your selected song will stay here between visits. Nothing is picked for you.</p><label className="mt-4"><span className="sr-only">Choose a song to feature</span><select value="" disabled={savingSong || !songs.length} onChange={event => { if (event.target.value) void chooseSong(event.target.value); }} className="min-w-48 rounded-xl border border-white/[.12] bg-[#17171c] px-4 py-3 text-sm font-semibold text-white outline-none focus:border-[#FD52AF]/50"><option value="" disabled>{songs.length ? "Choose a song…" : "No songs available"}</option>{songs.map(song => <option key={song.id} value={song.id}>{song.title}</option>)}</select></label></div>}

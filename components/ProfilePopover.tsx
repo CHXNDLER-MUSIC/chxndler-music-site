@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { LogOut } from 'lucide-react';
 import { useProfile } from '@/contexts/ProfileContext';
 import { useTour } from '@/contexts/TourContext';
 import { supabaseBrowser } from '@/lib/supabase-browser';
@@ -921,7 +922,7 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
           top: 'var(--profile-bar-boundary, 64px)',
           left: 0,
           right: 0,
-          bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))'
+          bottom: 0
         }}
       >
         <div
@@ -942,7 +943,7 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
           top: 'var(--profile-bar-boundary, 64px)',
           left: 0,
           right: 0,
-          bottom: 'calc(var(--light-beam-boundary) + var(--beam-height))',
+          bottom: 0,
           paddingTop: '8px'
         }}
       >
@@ -1523,7 +1524,7 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
             <button
               onClick={() => { setShowRelicsInline(true); setShowMerchInline(false); try { sfx.play('click', 0.6); } catch {} }}
               onMouseEnter={() => { try { sfx.play('hover', 0.3); } catch {} }}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-0.5 rounded-lg transition-all duration-200 hover:scale-105"
+              className="flex-1 flex flex-col items-center justify-center gap-0.5 px-4 py-1.5 rounded-lg transition-all duration-200 hover:scale-105"
               style={{
                 background: 'linear-gradient(135deg, rgba(255,215,0,0.2), rgba(255,215,0,0.1))',
                 border: '1px solid rgba(255,215,0,0.5)',
@@ -1550,7 +1551,7 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
             <button
               onClick={() => { setShowMerchInline(true); setShowRelicsInline(false); try { sfx.play('click', 0.6); } catch {} }}
               onMouseEnter={() => { try { sfx.play('hover', 0.3); } catch {} }}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-0.5 rounded-lg transition-all duration-200 hover:scale-105"
+              className="flex-1 flex flex-col items-center justify-center gap-0.5 px-4 py-1.5 rounded-lg transition-all duration-200 hover:scale-105"
               style={{
                 background: 'linear-gradient(135deg, rgba(168,85,247,0.2), rgba(168,85,247,0.1))',
                 border: '1px solid rgba(168,85,247,0.5)',
@@ -2809,7 +2810,7 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
                 onMouseEnter={() => {
                   try { sfx.play('hover', 0.3); } catch {}
                 }}
-                className="w-full px-3 py-1.5 rounded-lg font-semibold transition-all duration-200 hover:scale-105 active:scale-95"
+                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg font-semibold transition-all duration-200 hover:scale-105 active:scale-95"
                 style={{
                   background: 'linear-gradient(135deg, rgba(255,80,80,0.25), rgba(255,80,80,0.15))',
                   border: '1px solid rgba(255,80,80,0.5)',
@@ -2820,7 +2821,8 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
                 }}
                 title="Sign out of your account"
               >
-                🚪 SIGN OUT
+                <LogOut aria-hidden="true" className="w-4 h-4" />
+                SIGN OUT
               </button>
           </div>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { triggerSoulStarCelebration } from '@/utils/soulStarCelebration';
 import { useState, useEffect, useRef } from "react";
 import { usePublicSoulJournalEntries } from "@/hooks/useSoulJournalEntries";
 import { useProfile } from "@/contexts/ProfileContext";
@@ -288,7 +289,7 @@ export default function PublicJournalFeed({ onStarToggle }: PublicJournalFeedPro
 
     try {
       // Call the RPC to toggle the star (server is source of truth)
-      const { error } = await supabaseBrowser
+      const { data: starResult, error } = await supabaseBrowser
         .rpc('toggle_journal_entry_star', { p_entry_id: entryId });
 
       if (error) {
@@ -305,6 +306,11 @@ export default function PublicJournalFeed({ onStarToggle }: PublicJournalFeedPro
         }
         setStarringEntryId(null);
         return;
+      }
+
+      if (starResult?.starred) {
+        const entry = entries?.find(e => e.entry_id === entryId);
+        triggerSoulStarCelebration({ kind: 'given', name: (entry && resolveAuthorName(entry)) || 'Alien' });
       }
 
       // Refresh entries to get updated star counts
@@ -575,8 +581,8 @@ export default function PublicJournalFeed({ onStarToggle }: PublicJournalFeedPro
                       <div
                         className="relative"
                         style={{
-                          width: '200px',
-                          height: '200px',
+                          width: 'min(80vw, 52vh, 28rem)',
+                          height: 'min(80vw, 52vh, 28rem)',
                           transformStyle: 'preserve-3d',
                           perspective: '1000px'
                         }}
@@ -585,8 +591,6 @@ export default function PublicJournalFeed({ onStarToggle }: PublicJournalFeedPro
                         <div
                           className="absolute inset-0 rounded-full flex items-center justify-center overflow-hidden"
                           style={{
-                            width: '200px',
-                            height: '200px',
                             background: 'transparent',
                             border: `2px solid ${colors.border}`,
                             boxShadow: `0 0 15px ${colors.border}80, 0 0 30px ${colors.border}40`,
@@ -615,8 +619,6 @@ export default function PublicJournalFeed({ onStarToggle }: PublicJournalFeedPro
                         <div
                           className="absolute inset-0 rounded-full flex items-center justify-center overflow-hidden"
                           style={{
-                            width: '200px',
-                            height: '200px',
                             background: `linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%)`,
                             border: `2px solid ${colors.border}`,
                             boxShadow: `0 0 15px ${colors.border}80, 0 0 30px ${colors.border}40`,
@@ -650,11 +652,11 @@ export default function PublicJournalFeed({ onStarToggle }: PublicJournalFeedPro
 
                   {/* Badge name and description */}
                   <div className="text-center mt-4">
-                    <div className="text-2xl font-bold text-white mb-2">
+                    <div className="text-3xl sm:text-4xl font-bold text-white mb-2">
                       {enlargedBadge.badge.badge_name}
                     </div>
                     {enlargedBadge.badge.description && (
-                      <div className="text-base text-white/80">
+                      <div className="text-lg sm:text-xl text-white/80">
                         {enlargedBadge.badge.description}
                       </div>
                     )}

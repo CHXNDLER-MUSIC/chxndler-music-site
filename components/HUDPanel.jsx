@@ -3546,10 +3546,11 @@ const HUDPanel = React.memo(function HUDPanel({
                     className="min-h-0 rounded-full border px-4 py-0.5 text-[10px] font-extrabold tracking-[.12em] transition disabled:cursor-not-allowed disabled:opacity-75"
                     style={{
                       color: option.color,
-                      borderColor: `${option.color}99`,
-                      background: selected ? `${option.color}26` : 'rgba(5,20,30,.5)',
-                      boxShadow: selected ? `0 0 10px ${option.glow}, inset 0 0 8px ${option.glow}` : 'none',
-                      textShadow: `0 0 5px ${option.glow}`,
+                      // The version that is playing glows
+                      borderColor: selected ? option.color : `${option.color}80`,
+                      background: selected ? `${option.color}3d` : 'rgba(5,20,30,.5)',
+                      boxShadow: selected ? `0 0 8px ${option.color}, 0 0 18px ${option.color}, 0 0 30px ${option.glow}, inset 0 0 10px ${option.glow}` : 'none',
+                      textShadow: selected ? `0 0 4px ${option.color}, 0 0 10px ${option.color}` : 'none',
                     }}
                   >{option.label}</button>;
                 })}

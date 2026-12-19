@@ -600,7 +600,12 @@ function CollabGalleryContent({
         cardArt: song.cardArt,
       }))
     : [];
-  const remixCardVariants = remixAudioVariants.filter(variant => variant.cardArt).map(variant => ({ label: variant.label, src: variant.cardArt! }));
+  // A remix's card can be ready before its audio is, so cards don't depend on the playable versions.
+  const remixCardVariants = selected
+    ? availableVersionSongs
+      .filter(song => song.slug !== selected.release.slug && song.cardArt && isRemixVersion(song) && versionFamilyKey(song.title) === selectedFamilyKey)
+      .map(song => ({ label: remixButtonLabel(song.title), src: song.cardArt! }))
+    : [];
 
   const modalBackground = selected?.backgroundUrl ? (
     <div className="collab-modal-background">
@@ -850,8 +855,8 @@ function CollabGalleryContent({
         .collab-artwork-open{transition:box-shadow .25s ease,filter .25s ease}
         .collab-artwork-open:hover{box-shadow:0 0 2rem rgba(255,62,165,.24);filter:brightness(1.06)}
         .collab-artwork-open:focus-visible{outline:2px solid #ff77bb;outline-offset:3px}
-        .collab-explore-song{position:relative;z-index:3;display:block;margin:0 auto;padding:.2rem .75rem .35rem;border:0;background:transparent;color:#ffd6ec;text-shadow:0 0 .25rem #ff8fca,0 0 .6rem #ff3ea5,0 0 1.25rem #ff3ea5;animation:collab-neon-pulse 1.8s ease-in-out infinite;font-size:.82rem;font-weight:800;letter-spacing:.12em;line-height:1.4;text-transform:uppercase;cursor:pointer}
-        @keyframes collab-neon-pulse{0%,100%{opacity:.78;transform:scale(1);text-shadow:0 0 .15rem #ff8fca,0 0 .4rem #ff3ea5,0 0 .8rem rgba(255,62,165,.6)}50%{opacity:1;transform:scale(1.05);text-shadow:0 0 .3rem #ffb3dc,0 0 .8rem #ff3ea5,0 0 1.6rem #ff3ea5,0 0 2.6rem rgba(255,62,165,.75)}}
+        .collab-explore-song{position:relative;z-index:3;display:block;margin:0 auto;padding:.2rem .75rem .35rem;border:0;background:transparent;color:#fff;text-shadow:0 0 .4rem rgba(255,255,255,.7);animation:collab-neon-pulse 1.8s ease-in-out infinite;font-size:.82rem;font-weight:800;letter-spacing:.12em;line-height:1.4;text-transform:uppercase;cursor:pointer}
+        @keyframes collab-neon-pulse{0%,100%{opacity:.85;transform:scale(1);text-shadow:0 0 .25rem rgba(255,255,255,.45)}50%{opacity:1;transform:scale(1.05);text-shadow:0 0 .35rem rgba(255,255,255,.9),0 0 1rem rgba(255,255,255,.55)}}
         .collab-explore-song:hover{color:#fff}
         .collab-explore-song:focus-visible{outline:2px solid #ff3ea5;outline-offset:2px;border-radius:.4rem}
         .collab-carousel-count{position:relative;z-index:3;margin:-.5rem auto 0}
@@ -859,7 +864,7 @@ function CollabGalleryContent({
         .collab-song-info .collab-song-artist{margin-top:.4rem}
         .collab-song-info h1,.collab-song-info .collab-song-artist{color:#ffd6ec;overflow:visible}
         .collab-song-info h1{text-shadow:0 0 .04em #ffb3dc,0 0 .18em #ff3ea5,0 0 .45em #ff3ea5,0 0 .9em rgba(255,62,165,.55)}
-        .collab-song-info .collab-song-artist{text-shadow:0 0 .12em #ff8fca,0 0 .45em #ff3ea5,0 0 1em #ff3ea5}
+        .collab-song-info .collab-song-artist{color:#fff;text-shadow:0 0 .5em rgba(255,255,255,.55)}
         .collab-song-info{margin:.15rem auto 0}
         .collab-arrow{border-color:rgba(255,255,255,.3);background:rgba(8,8,11,.9);box-shadow:0 2px 14px rgba(0,0,0,.35);transition:border-color .2s,color .2s,background .2s,transform .2s}
         .collab-arrow{animation:collab-arrow-pulse 2.4s ease-in-out infinite}
@@ -879,7 +884,7 @@ function CollabGalleryContent({
         .collab-mini-player>button{width:2.75rem;height:2.75rem}
         .collab-mini-player{font-size:.85rem}
         .collab-mini-seek>span,.collab-mini-player input::-webkit-slider-runnable-track,.collab-mini-player input::-moz-range-track{height:8px}
-        .collab-mini-seek>span{left:7px;right:7px;height:5px;background:#34343a}
+        .collab-mini-seek>span{left:7px;right:7px;height:9px;background:#34343a}
         .collab-mini-seek input::-webkit-slider-thumb{background:#ff3ea5;border-color:#ffb3d7}
         .collab-mini-seek input::-moz-range-thumb{background:#ff3ea5;border-color:#ffb3d7}
         .collab-cover{position:relative;display:block;width:100%;margin:0;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:3px;overflow:hidden;background:#121216;cursor:pointer;text-align:left}

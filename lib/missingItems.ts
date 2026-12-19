@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { musicVideoStep } from "./musicVideoSteps.ts";
 import { slugify } from "./slug.ts";
 
 /**
@@ -18,9 +19,9 @@ export type MissingTask = {
   song_id: string | null;
   title: string;
   description: string;
-  task_category: "music" | "admin";
-  task_subcategory: "production" | null;
-  song_workflow_key: string;
+  task_category: "music" | "editing" | "admin";
+  task_subcategory: "production" | "music_video" | null;
+  song_workflow_key: string | null;
   workflow_order: number | null;
   due_at: string | null;
 };
@@ -126,5 +127,39 @@ export function missingTaskChanges(tasks: ExistingTask[], found: { expenses: Mis
       : isLaybackTask(task) ? found.laybackSongIds && !found.laybackSongIds.has(task.song_id!) : null;
     if (missing === null || missing !== done) return [];
     return [{ id: task.id, status: missing ? "todo" : "done" }];
+  });
+}
+
+const addedVideoSteps = [
+  { step: 1, key: "concept", name: "Finalize music video concept", description: "Lock the idea, look and shot list before recording." },
+  { step: 2, key: "record", name: "Record music video", description: "Film the full music video and footage for the shorts." },
+];
+
+/**
+ * The concept and recording tasks, which the database doesn't create itself, for
+ * every song that has a "Create Music Video" task and lacks them. They start as
+ * done when the full video is already edited or on YouTube.
+ */
+export function missingMusicVideoTasks(
+  songs: Array<{ id: string; title: string; youtube_music_video_url?: string | null }>,
+  tasks: Array<ExistingTask & { business_area?: string }>,
+): Array<MissingTask & { status: string }> {
+  const bySong = new Map<string, typeof tasks>();
+  for (const task of tasks) {
+    if (!task.song_id || task.content_item_id || musicVideoStep(task.title) < 0) continue;
+    bySong.set(task.song_id, [...(bySong.get(task.song_id) || []), task]);
+  }
+  return songs.flatMap(song => {
+    const existing = bySong.get(song.id) || [];
+    const main = existing.find(task => musicVideoStep(task.title) === 0);
+    if (!main) return [];
+    const finished = Boolean(song.youtube_music_video_url) || existing.some(task => /^edit full music video\b/i.test(task.title) && task.status === "done");
+    return addedVideoSteps.filter(item => !existing.some(task => musicVideoStep(task.title) === item.step)).map(item => ({
+      id: missingTaskId(`music-video-${item.key}:${song.id}`),
+      business_area: main.business_area === "chxndler" ? "chxndler" as const : "unreleased_song" as const,
+      song_id: song.id, title: `${item.name} ${song.title}`.slice(0, 180), description: item.description,
+      task_category: "editing" as const, task_subcategory: "music_video" as const, song_workflow_key: null, workflow_order: 10, due_at: null,
+      status: finished ? "done" : "todo",
+    }));
   });
 }

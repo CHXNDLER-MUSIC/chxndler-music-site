@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect } from "react";
 import { sfx } from "@/lib/sfx";
 import { flipFaceStyle } from "@/lib/flipFace";
 import { useProfile } from "@/contexts/ProfileContext";
@@ -56,6 +56,14 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
   const [currentPage, setCurrentPage] = useState(0);
   const [badgeRotation, setBadgeRotation] = useState(0);
   const [isBadgeAnimatingFlip, setIsBadgeAnimatingFlip] = useState(false);
+  // Badges always opens on its main screen, however it was closed last time
+  useLayoutEffect(() => {
+    if (!isActive) return;
+    setSelectedCategory(null);
+    setSelectedBadge(null);
+    setElementFilter(null);
+    setCurrentPage(0);
+  }, [isActive]);
   
   // Use ProfileContext data
   const { allBadges, userBadges, badgesLoading: loading, badgesError: error, profile } = useProfile();
@@ -552,8 +560,8 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                   </svg>
                 </button>
 
-                <div className="w-full h-full flex items-center justify-center">
-                  <div className="w-full max-w-sm mx-4 p-6 text-center space-y-4">
+                <div className="w-full h-full flex overflow-y-auto">
+                  <div className="w-full max-w-xl m-auto px-4 py-6 text-center space-y-4">
                     {/* Badge display with TiltSpinCard */}
                   <div className="flex flex-col items-center space-y-4">
                     {/* Removed CLAIMED label above badge in enlarged view */}
@@ -569,8 +577,10 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                       onTouchMove={(e) => e.stopPropagation()}
                     >
                       <TiltSpinCard
-                        className="relative w-44 h-44 cursor-grab active:cursor-grabbing"
+                        className="relative cursor-grab active:cursor-grabbing"
                         style={{
+                          width: 'min(76vw, 40vh, 26rem)',
+                          height: 'min(76vw, 40vh, 26rem)',
                           touchAction: 'none',
                           perspective: '1000px',
                           zIndex: 50,
@@ -607,7 +617,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                             }}
                           >
                             <div
-                              className="relative z-10"
+                              className="relative z-10 w-full h-full"
                               style={{
                                 filter: isUnlocked(selectedBadge) ? 'none' : 'blur(3px) grayscale(30%)',
                                 opacity: isUnlocked(selectedBadge) ? 1 : 0.6,
@@ -622,7 +632,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                                     <img
                                       src={icon}
                                       alt={selectedBadge.badge_name}
-                                      className="w-40 h-40 object-cover rounded-full"
+                                      className="w-full h-full object-cover rounded-full"
                                       draggable={false}
                                       onError={(e) => {
                                         // Fallback to emoji if image fails to load
@@ -636,7 +646,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                                   );
                                 } else {
                                   return (
-                                    <div className="w-40 h-40 flex items-center justify-center text-5xl">
+                                    <div className="w-full h-full flex items-center justify-center text-8xl">
                                       {icon}
                                     </div>
                                   );
@@ -665,16 +675,16 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                             {isUnlocked(selectedBadge) ? (
                               // Claimed badge back - show user name and date
                               <div className="flex flex-col items-center justify-center text-center px-2">
-                                <div className="text-white font-bold text-sm truncate max-w-[100px]" style={{ textShadow: '0 0 8px rgba(0,191,255,0.8)' }}>
+                                <div className="text-white font-bold text-2xl truncate max-w-full" style={{ textShadow: '0 0 8px rgba(0,191,255,0.8)' }}>
                                   {profile?.name || 'You'}
                                 </div>
                                 <div
-                                  className="text-[10px] font-semibold mt-1"
+                                  className="text-lg font-semibold mt-1"
                                   style={{ color: '#39FF14', textShadow: '0 0 8px #39FF14, 0 0 14px #39FF14' }}
                                 >
                                   CLAIMED
                                 </div>
-                                <div className="text-white/80 text-[10px] mt-0.5">
+                                <div className="text-white/80 text-lg mt-0.5">
                                   {(() => {
                                     const userBadge = userBadges.find(ub => ub.badge_id === selectedBadge.id);
                                     if (userBadge?.earned_at) {
@@ -689,7 +699,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                               // Locked badge back
                               <>
                                 <div
-                                  className="relative z-10"
+                                  className="relative z-10 w-full h-full"
                                   style={{
                                     filter: 'blur(3px) grayscale(30%)',
                                     opacity: 0.6,
@@ -704,7 +714,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                                         <img
                                           src={icon}
                                           alt={selectedBadge.badge_name}
-                                          className="w-40 h-40 object-cover rounded-full"
+                                          className="w-full h-full object-cover rounded-full"
                                           draggable={false}
                                           onError={(e) => {
                                             const target = e.target as HTMLImageElement;
@@ -717,7 +727,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                                       );
                                     } else {
                                       return (
-                                        <div className="w-40 h-40 flex items-center justify-center text-5xl">
+                                        <div className="w-full h-full flex items-center justify-center text-8xl">
                                           {icon}
                                         </div>
                                       );
@@ -736,28 +746,28 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                       </TiltSpinCard>
                     </div>
 
-                    <h2 className="text-white font-bold text-lg text-center">
+                    <h2 className="text-white font-bold text-3xl sm:text-4xl text-center">
                       {selectedBadge.badge_name}
                     </h2>
 
                     {selectedBadge.description && (
-                      <p className="text-white/80 text-sm text-center">
+                      <p className="text-white/80 text-lg sm:text-xl text-center">
                         {selectedBadge.description}
                       </p>
                     )}
 
                     <div className="space-y-2 text-center">
-                      <div className="text-cyan-400 text-xs font-semibold uppercase tracking-wider">
+                      <div className="text-cyan-400 text-base font-semibold uppercase tracking-wider">
                         REQUIREMENT
                       </div>
-                      <p className="text-white/70 text-xs">
+                      <p className="text-white/80 text-base sm:text-lg">
                         {selectedBadge.requirement || selectedBadge.description || 'Complete the required action to earn this badge'}
                       </p>
                     </div>
 
                     {selectedBadge.progress !== undefined && (
                       <div className="space-y-2 w-full">
-                        <div className="flex justify-between text-xs">
+                        <div className="flex justify-between text-base">
                           <span className="text-white/70">Progress</span>
                           <span className="text-white/70">{selectedBadge.current || 0} / {selectedBadge.total || 0}</span>
                         </div>
@@ -770,7 +780,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                           />
                         </div>
                         <div className="text-center">
-                          <span className={`text-xs font-bold ${
+                          <span className={`text-base font-bold ${
                             isUnlocked(selectedBadge) ? 'text-green-400' : 'text-cyan-400'
                           }`}>
                             {selectedBadge.progress || 0}% Complete

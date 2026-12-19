@@ -306,7 +306,7 @@ export default function ArtistReleaseDetail({
   const openCoverViewer = () => { playClick(); setCoverViewerOpen(true); };
 
   return (
-    <div ref={rootRef} className={`${onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : ""} ${listeningRoom ? "listening-room" : ""}`}>
+    <div ref={rootRef} className={`${onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : ""} ${listeningRoom ? `listening-room ${showCollabRequest ? "has-collab" : ""}` : ""}`}>
       {listeningRoom&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mx-auto mb-3 grid w-full gap-1 rounded-full border border-white/10 bg-transparent p-1 listening-tabs" style={{gridTemplateColumns:`repeat(${detailTabs.length + (onBack ? 1 : 0)}, minmax(0,1fr))`}}>
         {onBack && <button type="button" aria-label="Back to Open for Collab" onClick={onBack} className="listening-back" style={{ color: "rgba(255,255,255,.8)" }}>←</button>}
         {detailTabs.map(([key, label]) => { const tabColor = key === "lyrics" ? "#F2EF1D" : key === "collectible" ? "#38B6FF" : PINK; return <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { if (listeningRoom) playCollabClickSound(); else playClick(); setDetailTab(current => listeningRoom ? key : current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: tabColor, background: `${tabColor}24`, boxShadow: `inset 0 0 0 1px ${tabColor}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>; })}
@@ -316,24 +316,26 @@ export default function ArtistReleaseDetail({
       </nav>}
       {/* Cover + title / player / streaming links */}
       <div id={listeningRoom && detailTab === "about" ? `invitation-panel-${release.slug}` : undefined} role={listeningRoom && detailTab === "about" ? "tabpanel" : undefined} className={`grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center ${listeningRoom ? "listening-hero" : ""} ${listeningRoom && detailTab && detailTab !== "about" ? "listening-tab-content-hidden" : ""}`}>
-        {/* Invitation and listening-room covers open a larger artwork view. */}
-        {onlyAvailableTabs || listeningRoom ? (listeningRoom && detailTab && detailTab !== "about" ? null : <div className={`mx-auto w-full max-w-[20.5rem] ${listeningRoom ? "listening-art-cell min-[901px]:max-w-[min(38rem,66dvh)]" : ""}`}>
-          {/* In the listening room the tilt card handles taps, so a drag never opens the viewer. The button still covers the keyboard. */}
-          <TiltSpinCard className="w-full" disabled={!listeningRoom} hasOwnControl onClick={listeningRoom ? openCoverViewer : undefined} maxRotateX={10} maxRotateY={18} style={listeningRoom ? { touchAction: "pan-y" } : { transform: "none", cursor: "inherit", userSelect: "auto" }}>
-          <button
-          type="button"
-          onClick={listeningRoom ? event => { if (event.detail === 0) { event.stopPropagation(); openCoverViewer(); } } : openCoverViewer}
-          onMouseEnter={playHover}
-          aria-haspopup="dialog"
-          aria-label={`Enlarge ${release.title} cover artwork`}
-          className={`group relative mx-auto block w-full max-w-[20.5rem] overflow-hidden rounded-xl border border-white/10 bg-black/40 transition-transform duration-300 hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff3ea5] ${listeningRoom ? "listening-cover listening-artwork" : ""}`}
-          style={{ aspectRatio: "1 / 1", boxShadow: listeningRoom ? "0 1.5rem 3rem rgba(0,0,0,.35)" : `0 0 2.5rem -1rem ${PINK}88` }}
-        >
-          <img src={displayCover} alt={`${release.title} cover artwork`} className={`absolute inset-0 h-full w-full ${listeningRoom ? "object-contain" : "object-cover"}`} data-no-lazy="" draggable={false} />
-          {listeningRoom && <HoloShine travel={15} className="relative aspect-square w-full" />}
-          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100 group-active:!opacity-0"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
-          </button>
-          </TiltSpinCard>
+        {/* Invitation covers open a larger artwork view. */}
+        {onlyAvailableTabs || listeningRoom ? (listeningRoom && detailTab && detailTab !== "about" ? null : <div className={`mx-auto w-full ${listeningRoom ? "listening-art-cell min-[901px]:max-w-[min(42rem,74dvh)]" : "max-w-[20.5rem]"}`} style={listeningRoom ? { "--versions-height": availableAudioVersions.length > 3 ? "5.5rem" : availableAudioVersions.length > 1 ? "3.25rem" : "0rem" } as React.CSSProperties : undefined}>
+          {listeningRoom ? <TiltSpinCard className="w-full" maxRotateX={10} maxRotateY={18} style={{ touchAction: "pan-y", width: "var(--art-width, 100%)" }}>
+            {/* Drag to tilt. It is already as large as the screen allows, so there is no enlarged view. */}
+            <div className="listening-cover listening-artwork relative mx-auto block overflow-hidden rounded-xl border border-white/10 bg-black/40" style={{ aspectRatio: "1 / 1", boxShadow: "0 1.5rem 3rem rgba(0,0,0,.35)" }}>
+              <img src={displayCover} alt={`${displayTitle} cover artwork`} className="absolute inset-0 h-full w-full object-contain" data-no-lazy="" draggable={false} />
+              <HoloShine travel={15} className="relative aspect-square w-full" />
+            </div>
+          </TiltSpinCard> : <button
+            type="button"
+            onClick={openCoverViewer}
+            onMouseEnter={playHover}
+            aria-haspopup="dialog"
+            aria-label={`Enlarge ${release.title} cover artwork`}
+            className="group relative mx-auto block w-full max-w-[20.5rem] overflow-hidden rounded-xl border border-white/10 bg-black/40 transition-transform duration-300 hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff3ea5]"
+            style={{ aspectRatio: "1 / 1", boxShadow: `0 0 2.5rem -1rem ${PINK}88` }}
+          >
+            <img src={displayCover} alt={`${release.title} cover artwork`} className="absolute inset-0 h-full w-full object-cover" data-no-lazy="" draggable={false} />
+            <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100 group-active:!opacity-0"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
+          </button>}
           {listeningRoom && availableAudioVersions.length > 1 && <div className="listening-audio-versions mx-auto mt-1 flex w-full min-w-0 flex-wrap justify-center gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = version.variant ? activeRemixKey === version.variant.key : version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !activeRemixKey && !isAcoustic && !isInstrumental;
@@ -416,7 +418,7 @@ export default function ArtistReleaseDetail({
           <h3 className="font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words" style={{ color: isAcoustic ? "#38B6FF" : "#ff3ea5", textShadow: listeningRoom ? neonGlow(isAcoustic ? "#38B6FF" : "#ff3ea5") : isAcoustic ? "0 0 22px rgba(56,182,255,.22)" : "0 0 22px rgba(255,62,165,.22)" }}>
             {displayTitle}
           </h3>
-          {(artistLine !== undefined || !listeningRoom) && <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white" style={{ color: "#fff", textShadow: listeningRoom ? neonGlow(isAcoustic ? "#38B6FF" : "#ff3ea5") : undefined }}>
+          {(artistLine !== undefined || !listeningRoom) && <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white" style={{ color: "#fff", textShadow: listeningRoom ? "0 0 .6em rgba(255,255,255,.5), 0 2px 8px rgba(0,0,0,.85)" : undefined }}>
             {artistLine !== undefined ? artistLine : privateInvitation ? "CHXNDLER" : `CHXNDLER × ${invitedName?.trim() || "COLLABORATOR"}`}
           </p>}
           {onlyAvailableTabs && <p className="mt-1 text-xs font-semibold uppercase tracking-[.18em] text-white/55">{release.isReleased ? (release.releaseDate ? `Released ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Available now") : (release.releaseDate ? `Coming ${new Date(`${release.releaseDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : "Unreleased")}</p>}
@@ -509,16 +511,9 @@ export default function ArtistReleaseDetail({
         kind="Cover Art"
         accent={PINK}
         hideHeader
-        maxWidthClassName={listeningRoom ? "max-w-none" : "max-w-[44rem] sm:max-w-[50rem]"}
-        fullHeight={listeningRoom}
+        maxWidthClassName="max-w-[44rem] sm:max-w-[50rem]"
       >
-        {listeningRoom ? <div className="grid h-[100dvh] w-full place-items-center overflow-hidden">
-          {/* Drag to tilt like the collectible cards, without the spin. */}
-          <TiltSpinCard className="grid aspect-square w-[min(100%,100dvh)]" maxRotateX={10} maxRotateY={18}>
-            <img src={displayCover} alt={`${release.title} cover artwork`} draggable={false} className="[grid-area:1/1] block aspect-square w-full object-contain" />
-            <HoloShine travel={15} className="relative [grid-area:1/1] aspect-square w-full" />
-          </TiltSpinCard>
-        </div> : <img src={displayCover} alt={`${release.title} cover artwork`} className="mx-auto max-h-[75vh] w-full rounded-lg object-contain" />}
+        <img src={displayCover} alt={`${release.title} cover artwork`} className="mx-auto max-h-[75vh] w-full rounded-lg object-contain" />
       </MediaViewerModal>
 
       {collabChoicesOpen && <div className={`fixed inset-0 z-[110] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-5 ${listeningRoom ? "listening-sheet" : ""}`} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCollabChoicesOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="collab-options-title" className="listening-sheet-panel w-full max-w-2xl rounded-t-3xl border border-white/10 bg-[#101014] p-5 text-white shadow-2xl sm:rounded-2xl sm:p-7"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-black uppercase tracking-[.2em] text-[#ff3ea5]">{release.title}{isAcoustic ? " · ACOUSTIC" : " · ELECTRIC"}</p><h2 id="collab-options-title" className="mt-2 text-2xl font-black">How would you like to collaborate?</h2>{release.videoConcept && release.collaborationOpportunities?.includes("video") && <p className="mt-2 max-w-xl text-sm leading-6 text-white/65">Video vision: {release.videoConcept}</p>}</div><button type="button" aria-label="Close collaboration options" onClick={() => setCollabChoicesOpen(false)} className="grid shrink-0 h-10 w-10 place-items-center rounded-full border border-white/10 text-xl leading-none text-white/70 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">×</button></div><div className="mt-5 grid gap-2 sm:grid-cols-2">{([["feature", "SING / FEATURE", "Sing or rap a verse, or add a vocal feature.", "Vocals / Feature"], ["remix", "REMIX", "Shape the production, arrangement, or a remix.", "Production / Remix"], ["video", "CREATE MUSIC VIDEO", "Pitch a visual treatment or video collaboration.", "Music Video"]] as const).filter(([key]) => key === "remix" || (!release.isReleased && ((key === "feature" && (release.collaborationOpportunities?.includes("feature") || release.readyForCollab)) || (key === "video" && release.collaborationOpportunities?.includes("video"))))).map(([key, label, description, contribution]) => <button key={label} type="button" onClick={() => { playCollabClickSound(); setContributionType(contribution); setCollabChoiceNotice(""); }} aria-pressed={contributionType === contribution} className={`rounded-xl border p-4 text-left transition ${contributionType === contribution ? "border-[#ff3ea5] bg-[#ff3ea5]/10" : "border-white/10 bg-white/[.03] hover:border-white/25"}`}><span className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff", backgroundColor: key === "feature" ? "rgba(255,117,186,.12)" : key === "remix" ? "rgba(125,211,252,.12)" : "rgba(196,161,255,.12)" }}><ContributionIcon type={key} /></span><span className="font-bold" style={{ color: key === "feature" ? "#ff75ba" : key === "remix" ? "#7dd3fc" : "#c4a1ff" }}>{label}</span></span><span className="mt-1 block text-xs leading-5 text-white/60">{description}</span></button>)}</div>{collabChoiceNotice && <p role="status" className="mt-4 rounded-lg border border-[#38B6FF]/25 bg-[#38B6FF]/[.08] p-3 text-sm text-white/80">{collabChoiceNotice}</p>}<div className="mt-5 flex flex-wrap justify-end gap-3"><button type="button" onClick={() => setCollabChoicesOpen(false)} className="rounded-full border border-white/15 px-5 py-3 text-sm font-bold text-white/75">Cancel</button><button type="button" disabled={!contributionType} onClick={() => { playCollabClickSound(); if (!release.databaseId) { setCollabChoiceNotice("This opportunity is not connected to a song request workspace yet. Your choice has not been sent."); return; } setCollabChoicesOpen(false); setCollabOpen(true); }} className="rounded-full bg-[#ff3ea5] px-5 py-3 text-sm font-extrabold text-black disabled:cursor-not-allowed disabled:opacity-40">Continue →</button></div></section></div>}
@@ -549,7 +544,7 @@ export default function ArtistReleaseDetail({
                         splitVerses(removeLeadingTitleLine(lyrics.text, release.title)).map((verse, i) => (
                           <p
                             key={i}
-                            className={`mx-auto max-w-[42rem] whitespace-pre-line text-[1rem] sm:text-[1.0625rem] [&:not(:last-child)]:mb-[2.125em] text-[#F2EF1D]/90 ${i === 0 && verse.toUpperCase() === release.title.toUpperCase() ? "font-bold text-[#F2EF1D]" : ""}`}
+                            className={`mx-auto max-w-[42rem] whitespace-pre-line text-[1rem] sm:text-[1.0625rem] [&:not(:last-child)]:mb-[2.125em] ${listeningRoom ? "font-bold text-[#F2EF1D] [text-shadow:0_1px_6px_rgba(0,0,0,.85)]" : "text-[#F2EF1D]/90"} ${i === 0 && verse.toUpperCase() === release.title.toUpperCase() ? "font-bold text-[#F2EF1D]" : ""}`}
                             style={{ lineHeight: 1.9, letterSpacing: "0.012em", ...(i === 0 && verse.toUpperCase() === release.title.toUpperCase() ? { textShadow: "0 0 10px #F2EF1D88" } : {}) }}
                           >
                             {verse.split(/(\[YOUR VERSE\])/gi).map((part, partIndex) => part.toUpperCase() === "[YOUR VERSE]" ? <span key={partIndex} className="font-black tracking-[0.12em] text-[#ff3ea5]" style={{ textShadow: "0 0 7px #ff3ea5, 0 0 18px #ff3ea588" }}>{part}</span> : part)}
@@ -581,11 +576,12 @@ export default function ArtistReleaseDetail({
           )}
           {detailTab === "collectible" && collectibleCardArt && (
             <section aria-label="Collectible card" className="min-w-0">
-              <SectionLabel>Collectible Card</SectionLabel>
-              {/* Same tap-to-inspect popout as the pitch's own Collectible
-                  section: drag to tilt/spin, tap to flip to the card back. */}
-              <div className="mt-[0.75rem] mx-auto w-[70%] max-w-[18rem] md:w-full flex justify-center">
+              <div className={listeningRoom ? "text-center" : undefined}><SectionLabel>Collectible Card</SectionLabel></div>
+              {/* Drag to tilt/spin, tap to flip to the card back. Right on the
+                  page in the listening room, in a popout everywhere else. */}
+              <div className={`mt-[0.75rem] mx-auto flex justify-center ${listeningRoom ? "w-full" : "w-[70%] max-w-[18rem] md:w-full"}`}>
                 <CollectibleViewer
+                  inline={listeningRoom}
                   src={collectibleCardArt}
                   songTitle={release.title}
                   accent={PINK}
@@ -642,9 +638,12 @@ export default function ArtistReleaseDetail({
         .listening-lyrics{max-height:none;overflow:visible;overscroll-behavior:auto;mask-image:none!important;-webkit-mask-image:none!important}
         .listening-room .streaming-link:hover{transform:none;box-shadow:none}
         @media(max-width:900px){
-          .listening-hero{grid-template-areas:"art" "info" "collab" "note" "instr";grid-template-columns:minmax(0,1fr);gap:.5rem;justify-items:center}
-          .listening-artwork{width:min(64vw,15rem);max-width:15rem}
-          .listening-audio-versions{max-width:15rem}
+          /* The song name, text and streaming links sit just above the track bar; the cover takes the space left over. */
+          .listening-room{display:flex;flex-direction:column;box-sizing:border-box;min-height:100dvh}
+          .listening-room>:global(*){flex-shrink:0}
+          .listening-hero{flex:1 0 auto;grid-template-areas:"art" "info" "instr";grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(17rem,1fr) auto auto;gap:.35rem;justify-items:center}
+          .listening-art-cell{--art-width:min(100cqw - 1.5rem,100cqh - var(--versions-height) - 1rem);container-type:size;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center}
+          .listening-audio-versions{width:calc(100% - 1.5rem);max-width:24rem}
           .listening-info{width:100%;max-width:40rem;text-align:center}
           .listening-player{width:min(100%,25rem);margin-left:auto;margin-right:auto}
           .listening-info>p:first-child{margin-left:auto;margin-right:auto}
@@ -653,7 +652,8 @@ export default function ArtistReleaseDetail({
           .listening-instrumental{margin:0 auto}
           .listening-tabs{margin-top:.25rem}
           .listening-tabs .listening-back{font-size:1.1rem}
-          .listening-room{padding-bottom:calc(6rem + env(safe-area-inset-bottom))}
+          .listening-room{padding-bottom:calc(4.75rem + env(safe-area-inset-bottom))}
+          .listening-room.has-collab{padding-bottom:calc(7.75rem + env(safe-area-inset-bottom))}
           .listening-player{position:fixed;z-index:10000;left:0;right:0;bottom:0;box-sizing:border-box;width:100%;max-width:none;flex-direction:row!important;align-items:center;gap:.75rem;margin:0;padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom));border-top:1px solid rgba(255,62,165,.34);background:rgba(10,10,15,.97);backdrop-filter:blur(16px)}
           .listening-player>button{width:2.75rem;height:2.75rem}
           .listening-player>div{flex:1;min-width:0}
@@ -662,7 +662,7 @@ export default function ArtistReleaseDetail({
           .listening-sheet-panel{max-width:none;height:100%;overflow-y:auto;overscroll-behavior:contain;border-radius:0;border-width:0;padding-top:calc(1.25rem + env(safe-area-inset-top))}
         }
         @media(prefers-reduced-motion:reduce){.listening-artwork img,.listening-collab,.listening-version{animation:none;will-change:auto}.listening-version.is-playing{box-shadow:inset 0 0 0 1.5px var(--tone),0 0 12px var(--tone),0 0 26px var(--tone)}}
-        @media(max-width:420px){.listening-artwork{width:min(62vw,14rem);max-width:14rem}.listening-audio-versions{max-width:14rem}.listening-collab{width:min(62vw,14rem);max-width:14rem}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
+        @media(max-width:420px){.listening-collab{width:min(62vw,14rem);max-width:14rem}.listening-info h3{font-size:1.5rem}.listening-tabs button{padding:.75rem .25rem;font-size:.58rem;letter-spacing:.08em}}
         .lyrics-scroll {
           scrollbar-width: thin;
           scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
@@ -681,6 +681,8 @@ export default function ArtistReleaseDetail({
           cursor: pointer;
           touch-action: pan-y;
         }
+        .listening-room .release-seek, .listening-room .release-seek::-webkit-slider-runnable-track { height: 0.7rem; }
+        .listening-room .release-seek::-moz-range-track { height: 0.7rem; }
         .release-seek:disabled {
           cursor: default;
         }

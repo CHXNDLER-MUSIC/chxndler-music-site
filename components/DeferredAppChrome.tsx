@@ -9,6 +9,7 @@ const HeartCoinCelebration = dynamic(() => import("@/components/HeartCoinCelebra
 const ElementCardCelebration = dynamic(() => import("@/components/ElementCardCelebration"), { ssr: false, loading: () => null });
 const MerchCelebration = dynamic(() => import("@/components/MerchCelebration"), { ssr: false, loading: () => null });
 const BadgeCelebrationController = dynamic(() => import("@/components/BadgeCelebrationController"), { ssr: false, loading: () => null });
+const SoulStarCelebration = dynamic(() => import("@/components/SoulStarCelebration"), { ssr: false, loading: () => null });
 
 // Idle-after-paint helper for broad browser support
 function onIdle(cb: () => void) {
@@ -36,6 +37,7 @@ export default function DeferredAppChrome() {
       <ElementCardCelebration />
       <MerchCelebration />
       <BadgeCelebrationController />
+      <SoulStarCelebration />
     </>
   );
 }
