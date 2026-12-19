@@ -454,6 +454,8 @@ type AudioControls = {
   playStartSequence: (isLoggedIn: boolean) => Promise<void>;
   bestSourceFor: (t: { mp3?: string; opus?: string }) => string;
   getCurrentAudio: () => HTMLAudioElement | null;
+  /** Call synchronously inside a click/tap handler so later, non-gesture playback is allowed. */
+  unlockAudio: () => void;
   stopAllAudio: () => void;
   setPendingTrack: (trackId: string | null) => void;
   markWarpCompleted: () => void;
@@ -481,6 +483,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const currentTrackInfoRef = useRef<TrackInfo | null>(null);
   currentTrackInfoRef.current = state.currentTrack;
   const mediaSessionRef = useRef<MediaSessionBinding | null>(null);
+  const audioUnlockedRef = useRef(false);
 
   // Listen session tracking - robust lifecycle
   type ListenSession = {
@@ -2131,6 +2134,21 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     },
 
     // Load a track without playing - useful for setup mode where user should click play
+    // Safari grants playback permission per <audio> element, and only when load()/play()
+    // runs inside a user gesture. Without this, music started after the warp can be
+    // paused by the browser. Silent: pause() runs before any audio is rendered.
+    unlockAudio: () => {
+      const a = audioRef.current;
+      if (!a || audioUnlockedRef.current) return;
+      audioUnlockedRef.current = true;
+      if (!a.paused) return;
+      try {
+        a.load();
+        a.play().catch(() => {});
+        a.pause();
+      } catch {}
+    },
+
     preloadTrack: (trackId: string) => {
       const normId = normalizeSlug(trackId);
       let trackInfo = TRACK_INFO[normId] || TRACK_INFO[trackId];

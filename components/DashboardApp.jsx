@@ -1667,6 +1667,8 @@ export default function DashboardApp({ initialSlug, todaysPrompt } = {}) {
     startButtonWarpRef.current = true;
     buttonRevealTriggeredRef.current = false;
     try { sfx.setEnabled(true); } catch {}
+    // Must run before any await, while the browser still counts this as the user's click
+    try { audioManager?.unlockAudio(); } catch {}
     // Decode the welcome voiceovers during the warp so they start right on landing
     sfx.preload(WELCOME_VOICE_TRACKS).catch(() => {});
     try {

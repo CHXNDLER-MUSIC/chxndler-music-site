@@ -59,6 +59,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
   const pauseRef = useRef<HTMLAudioElement|null>(null);
   const hoverRef = useRef<HTMLAudioElement|null>(null);
   const buttonRef = useRef<HTMLAudioElement|null>(null);
+  const joinRef = useRef<HTMLAudioElement|null>(null);
   // Use joinAlienOpen prop instead of local state
   const [activeBeamColor, setActiveBeamColor] = useState<'blue' | 'yellow' | 'pink'>('blue');
   const [mounted, setMounted] = useState(false);
@@ -617,11 +618,10 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
                   onMouseEnter={() => { if (!showUI || !mounted) return; try { const a = hoverRef.current; if (a) { a.currentTime = 0; a.volume = 0.3; a.play().catch(()=>{}); } } catch {} }}
                   onClick={() => {
                     if (!showUI || !isUIUnlocked) return;
-                    // Match the click sound used by the yellow and pink buttons.
-                    try {
-                      const a = buttonRef.current;
-                      if (a) { a.currentTime = 0; a.volume = 0.95; a.play().catch(()=>{}); }
-                    } catch {}
+                    // The yellow and pink buttons play the click and the join sound together, so blue does too.
+                    for (const a of [buttonRef.current, joinRef.current]) {
+                      try { if (a) { a.currentTime = 0; a.volume = 0.95; a.play().catch(()=>{}); } } catch {}
+                    }
 
                     // Toggle behavior: if blue is active, turn OFF; otherwise turn ON blue
                     if (blueActive) {
@@ -1371,6 +1371,7 @@ const SteeringWheelOverlay = React.memo(function SteeringWheelOverlay({
         <source src="/audio/song-select.mp3" type="audio/mpeg" />
       </audio>
       <audio ref={buttonRef} src="/audio/click.mp3" preload="auto" />
+      <audio ref={joinRef} src="/audio/join-alien.mp3" preload="auto" playsInline />
     </div>
   );
 });

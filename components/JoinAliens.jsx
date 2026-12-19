@@ -388,7 +388,8 @@ export default function JoinAliens({ visible = true } = {}) {
         // Buttons sit at bottom:15px and are 55px tall (top edge ~70px), so ~80px leaves a small gap.
         // Use safe-area inset where available to avoid iOS home indicator overlap
         padding: '0px 8px calc(80px + env(safe-area-inset-bottom, 0px)) 8px',
-        background: 'rgba(0, 0, 0, 0.6)',
+        // Solid black while one of the bottom buttons has its panel open, so the strip behind the buttons matches it
+        background: (showConcertsPanel || showTipOptions || showPhoneForm || isChatOpen || isEpisodesOpen) ? '#000' : 'rgba(0, 0, 0, 0.6)',
         backdropFilter: 'blur(12px)',
         border: 'none',
         borderRadius: 'inherit',

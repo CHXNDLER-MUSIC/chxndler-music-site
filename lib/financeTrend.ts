@@ -51,9 +51,13 @@ export function financeTrend<T extends TrendRecord>(records: T[], options: { tod
     const paidOnce = !payments.length && record.payment_status === "paid" && record.paid_on !== null && record.actual_amount !== null;
     if (paidOnce) pay(record, record.paid_on, record.actual_amount!);
     scheduled.forEach(payment => expect(record, payment.purchased_on!.slice(0, 7), payment.amount, payment.purchased_on, false, payment.notes));
-    if (record.status === "cancelled" || record.status === "completed" || record.amount === null) continue;
+    if (record.status === "cancelled" || record.status === "completed") continue;
+    // Only software repeats. Merch, performance and ads are one-off costs, whatever kind of amount they have.
+    const recurring = record.category === "Software" && record.amount_kind === "recurring_rate";
+    // With no listed price, a subscription's rate comes from its latest payment.
+    if (record.amount === null && !(recurring && latest)) continue;
 
-    if (record.amount_kind === "recurring_rate") {
+    if (recurring) {
       const rate = rateOf(record);
       if (record.frequency === "monthly") {
         // A month that already has a charge, made or scheduled, isn't counted twice.
@@ -67,7 +71,7 @@ export function financeTrend<T extends TrendRecord>(records: T[], options: { tod
       }
     } else if (!payments.length && !paidOnce) {
       const date = record.campaign_start && record.campaign_start > today ? record.campaign_start : null;
-      if (date) expect(record, date.slice(0, 7), record.amount, date); else undated += record.amount;
+      if (date) expect(record, date.slice(0, 7), record.amount!, date); else undated += record.amount!;
     }
   }
 

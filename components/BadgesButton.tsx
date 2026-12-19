@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { sfx } from "@/lib/sfx";
+import { flipFaceStyle } from "@/lib/flipFace";
 import { useProfile } from "@/contexts/ProfileContext";
 import { getBadgeIcon } from "@/config/assets";
 import { getBadgeProgressForUser, formatRequirementText } from "@/lib/badgeProgress";
@@ -94,11 +95,11 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
     };
   });
 
-  // Reset badge rotation when selected badge changes
+  // Show the front whenever a badge is opened, including when the display was closed on a flipped one
   useEffect(() => {
     setBadgeRotation(0);
     setIsBadgeAnimatingFlip(false);
-  }, [selectedBadge?.id]);
+  }, [selectedBadge?.id, isActive]);
 
   // Create badge categories with all badges (same categories as BadgesModal)
   const badgeCategories = [
@@ -601,7 +602,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                           <div
                             className="absolute inset-0 w-full h-full rounded-full bg-gradient-to-br from-gray-800/80 to-black/90 border-2 border-cyan-400/60 flex items-center justify-center"
                             style={{
-                              backfaceVisibility: 'hidden',
+                              ...flipFaceStyle('front', badgeRotation, isBadgeAnimatingFlip),
                               boxShadow: '0 0 25px rgba(0,191,255,0.6), 0 0 50px rgba(0,191,255,0.3)',
                             }}
                           >
@@ -656,7 +657,7 @@ export default function BadgesButton({ asChild = false, children, onClick, onHov
                           <div
                             className="absolute inset-0 w-full h-full rounded-full bg-gradient-to-br from-gray-800/80 to-black/90 border-2 border-cyan-400/60 flex items-center justify-center"
                             style={{
-                              backfaceVisibility: 'hidden',
+                              ...flipFaceStyle('back', badgeRotation, isBadgeAnimatingFlip),
                               transform: 'rotateY(180deg)',
                               boxShadow: '0 0 25px rgba(0,191,255,0.6), 0 0 50px rgba(0,191,255,0.3)',
                             }}

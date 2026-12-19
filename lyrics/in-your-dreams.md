@@ -1,5 +1,3 @@
-IN YOUR DREAMS
-
 In your dreams
 (In your dreams)
 

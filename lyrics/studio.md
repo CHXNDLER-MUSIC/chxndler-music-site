@@ -1,4 +1,3 @@
-
 Studio, Studio, 
 Up up in the studio, studio
 I’ll be in the studio

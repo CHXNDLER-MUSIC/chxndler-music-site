@@ -51,8 +51,10 @@ const currentRate = (r: FinanceRecord) => {
   const paid = (r.payment_instances || []).filter(payment => payment.purchased_on && !isUpcoming(payment));
   return paid.length ? paid.reduce((latest, payment) => payment.purchased_on! > latest.purchased_on! ? payment : latest).amount : r.amount ?? 0;
 };
+const hasPaid = (r: FinanceRecord) => Boolean(r.payment_instances?.some(payment => payment.purchased_on && !isUpcoming(payment)));
 // The single rule for what counts in the MONTHLY / ANNUAL tile, shared by its total and its breakdown list.
-const isRecurring = (r: FinanceRecord) => r.category === "Software" && r.status !== "cancelled" && r.amount_kind === "recurring_rate" && r.amount !== null && (r.frequency === "monthly" || r.frequency === "annual");
+// A subscription with no listed price still counts once it has a payment, since currentRate uses the latest one.
+const isRecurring = (r: FinanceRecord) => r.category === "Software" && r.status !== "cancelled" && r.amount_kind === "recurring_rate" && (r.amount !== null || hasPaid(r)) && (r.frequency === "monthly" || r.frequency === "annual");
 const recurringCost = (r: FinanceRecord, view: "monthly" | "annual") => view === "monthly" ? (r.frequency === "annual" ? currentRate(r) / 12 : currentRate(r)) : (r.frequency === "monthly" ? currentRate(r) * 12 : currentRate(r));
 // Upcoming payments are planned, not spent, so they stay out of totals until their date arrives.
 const trackedAmount = (r: FinanceRecord) => r.payment_instances?.some(payment => !isUpcoming(payment)) ? r.payment_instances.reduce((sum, payment) => isUpcoming(payment) ? sum : sum + payment.amount, 0) : actual(r) ?? r.amount ?? 0;
@@ -253,6 +255,14 @@ export default function FinanceTab() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to remove this expense."); }
     finally { setRemovingId(""); }
   }
+  // Each row is filled with its category color up to its share of the largest row showing.
+  const rowAmount = (record: FinanceRecord) => filter === "Recurring" ? recurringCost(record, recurringView) : trackedAmount(record);
+  const largestRow = Math.max(0, ...entries.map(entry => entry.records.reduce((sum, record) => sum + rowAmount(record), 0)));
+  const amountBar = (amount: number, category: Category) => {
+    if (!amount || !largestRow) return undefined;
+    const end = `max(.35rem, ${(amount / largestRow * 100).toFixed(2)}%)`, color = categoryColors[category];
+    return { backgroundImage: `linear-gradient(90deg, ${color}26, ${color}4d calc(${end} - 2px), ${color} calc(${end} - 2px), ${color} ${end}, transparent ${end})` };
+  };
   // Says what goes with the expense, since its payments and receipts are deleted too.
   const removalDetails = (record: FinanceRecord) => {
     const payments = record.payment_instances?.length || 0, receipts = record.receipt_paths?.length || 0;
@@ -261,7 +271,7 @@ export default function FinanceTab() {
 
   const renderRecord = (record: FinanceRecord, inSection = false) => <div key={record.id} className="border-b border-white/[.06] last:border-0">
         {confirmRemoveId === record.id ? <div role="group" aria-label={`Confirm removing ${record.name}`} className="flex min-h-14 flex-wrap items-center justify-between gap-2 border border-[#FF4D5E] bg-[#FF4D5E]/[.12] px-3 py-2 text-xs sm:px-5"><span className="min-w-0 break-words font-semibold text-white">Remove {record.name}{record.vendor ? ` (${record.vendor})` : ""}{removalDetails(record) ? ` with its ${removalDetails(record)}` : ""}? This can&apos;t be undone.</span><span className="flex items-center gap-2"><button type="button" autoFocus disabled={removingId === record.id} onClick={() => setConfirmRemoveId("")} className="rounded-md border border-white/15 px-3 py-1.5 font-semibold text-white/75 hover:text-white disabled:opacity-50">Cancel</button><button type="button" disabled={removingId === record.id} onClick={() => void removeRecord(record)} className="rounded-md bg-[#FF4D5E] px-3 py-1.5 font-semibold text-black disabled:opacity-50">{removingId === record.id ? "Removing…" : "Remove"}</button></span></div> :
-        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-3 transition hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:gap-4 sm:px-5">
+        <div style={amountBar(rowAmount(record), record.category)} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-3 transition hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:gap-4 sm:px-5">
           <div className="flex min-w-0 items-center gap-1"><button type="button" title="Remove expense" aria-label={`Remove ${record.name}${record.vendor ? ` from ${record.vendor}` : ""}`} onClick={() => setConfirmRemoveId(record.id)} className="-ml-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-base leading-none text-white/45 transition hover:bg-[#FF4D5E]/15 hover:text-[#FF4D5E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]">×</button>
           <button type="button" onClick={() => hasPayments(record) ? void togglePayments(record) : openEdit(record)} aria-expanded={hasPayments(record) ? expandedId === record.id : undefined} className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]">
           <span className="flex min-w-0 items-center gap-2.5">{record.thumbnail_url && <img src={record.thumbnail_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" loading="lazy" />}<span className="min-w-0"><span className="block truncate text-sm font-semibold">{record.name}</span>{!inSection && <span className="block truncate text-xs text-white/45">{record.vendor || "Vendor not set"}</span>}</span></span>
@@ -286,7 +296,7 @@ export default function FinanceTab() {
     const sum = (value: (record: FinanceRecord) => number) => items.reduce((total, record) => total + value(record), 0);
     const panelId = `finance-vendor-${vendor.toLowerCase().replace(/[^a-z]+/g, "-")}`;
     return <div key={vendor} className="border-b border-white/[.06] last:border-0">
-      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpenVendor(open ? "" : vendor)} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_2rem] items-center gap-2 px-3 py-3 text-left transition hover:bg-white/[.025] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_2rem] sm:gap-4 sm:px-5">
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpenVendor(open ? "" : vendor)} style={amountBar(sum(rowAmount), items[0].category)} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_2rem] items-center gap-2 px-3 py-3 text-left transition hover:bg-white/[.025] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_2rem] sm:gap-4 sm:px-5">
         <span className="flex min-w-0 items-center gap-2.5 pl-[1.875rem]"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{vendor}</span><span className="block truncate text-xs text-white/45">{items.map(record => record.name).join(" · ")}</span></span><ChevronDown size={15} className={`shrink-0 text-white/40 transition-transform ${open ? "rotate-180" : ""}`}/></span>
         <span className={`inline-flex justify-self-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${categoryTone[items[0].category]}`}>{items[0].category}</span>
         <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{filter === "Recurring" ? <>{exactCash(sum(record => recurringCost(record, recurringView)))}{recurringView === "monthly" && items.every(record => record.frequency === "annual") && <span className="block text-[10px] font-normal text-white/45">{exactCash(sum(currentRate))}/yr</span>}</> : cash(sum(trackedAmount))}</span>
@@ -317,16 +327,14 @@ export default function FinanceTab() {
           <button type="button" autoFocus aria-label="Back to all categories" title="Back to all categories" onClick={() => setFilter("All")} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-white/75 transition hover:bg-white/[.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]"><ArrowLeft aria-hidden="true" className="h-5 w-5"/></button>
           <h3 className="text-sm font-bold uppercase tracking-[.1em]" style={{ color: categoryColors[chartCategory] }}>{chartCategory} <span className="tabular-nums text-white">{cash(breakdown.find(item => item.category === chartCategory)?.value || 0)}</span></h3>
         </div>
-        {subcategories.length ? <div className="overflow-x-auto"><div role="group" aria-label={`${chartCategory} costs by subcategory; select one to filter the expense tracker`} className="flex min-w-full gap-2 sm:gap-4">{subcategories.map(({ name, value, color }) => {
+        {subcategories.length ? <div role="group" aria-label={`${chartCategory} costs by subcategory; select one to filter the expense tracker`} className="pb-1">{subcategories.map(({ name, value, color }) => {
           const selected = subcategory === name;
-          return <button key={name} type="button" aria-pressed={selected} aria-label={`${name}: ${cash(value)}`} title={`${name}: ${cash(value)}`} onClick={() => setSubcategory(selected ? null : name)} className={`flex min-w-[4.5rem] flex-1 flex-col items-center rounded-lg px-1 py-1 transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FD52AF] sm:min-w-[5.5rem] ${selected ? "brightness-[1.35]" : subcategory ? "opacity-50 hover:opacity-100" : "hover:brightness-110"}`}>
-            <span className="flex h-28 w-full flex-col items-center justify-end border-b border-white/15">
-              <span className="mb-1 text-xs font-semibold tabular-nums sm:text-sm" style={{ color }}>{cash(value)}</span>
-              <span className="w-full max-w-[5rem] rounded-t-lg" style={{ height: value && maxSubcategory ? `max(.2rem, ${value / maxSubcategory * 76}%)` : 0, backgroundColor: color }}/>
-            </span>
-            <span className="mt-2 w-full break-words text-center text-[.65rem] font-semibold leading-tight sm:text-xs" style={{ color }}>{name}</span>
+          return <button key={name} type="button" aria-pressed={selected} aria-label={`${name}: ${cash(value)}`} title={`${name}: ${cash(value)}`} onClick={() => setSubcategory(selected ? null : name)} className={`grid w-full grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_3.75rem] items-center gap-2 rounded-md py-1 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_4.5rem] sm:gap-3 ${selected ? "brightness-[1.35]" : subcategory ? "opacity-50 hover:opacity-100" : "hover:brightness-110"}`}>
+            <span className="break-words text-xs font-semibold leading-tight sm:text-sm" style={{ color }}>{name}</span>
+            <span className="h-5 rounded-r-md" style={{ width: value && maxSubcategory ? `max(.25rem, ${value / maxSubcategory * 100}%)` : 0, backgroundColor: color }}/>
+            <span className="text-right text-xs font-semibold tabular-nums sm:text-sm" style={{ color }}>{cash(value)}</span>
           </button>;
-        })}</div></div> : <p className="grid h-36 place-items-center text-sm text-white/45">No {chartCategory.toLowerCase()} expenses yet.</p>}
+        })}</div> : <p className="grid h-36 place-items-center text-sm text-white/45">No {chartCategory.toLowerCase()} expenses yet.</p>}
       </> : <div role="group" aria-label="Tracked costs by category; select a category to filter the expense tracker" className="grid grid-cols-4 gap-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = categoryColors[category]; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setFilter(selected ? "All" : category)} className="group flex min-w-0 flex-col items-center justify-end gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]"><div className="flex h-20 w-full max-w-28 flex-col justify-end"><span className="mb-1 text-center text-xs font-semibold tabular-nums transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter,box-shadow] group-hover:brightness-110" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value && selected ? "inset 0 0 1.25rem rgba(255,255,255,.65)" : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="text-center text-[.65rem] font-semibold transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{category}</span></button>; })}</div>}</div>
     </section>
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { sfx } from "@/lib/sfx";
+import HeartCoinsIntro from "@/components/HeartCoinsIntro";
 import Image from "next/image";
 import { useProfile } from '@/contexts/ProfileContext';
 import { useHeartcoinBalance } from '@/providers/HeartcoinBalanceProvider';
@@ -3345,70 +3346,31 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
 
           {/* Show HeartCoins info when title is clicked, otherwise show quests */}
           {showHeartCoinsInfo ? (
-            <div 
-              className="text-center p-4 rounded-lg"
-              style={{ 
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.3)'
-              }}
-            >
-              <div 
-                className="text-base mb-3"
-                style={{ 
-                  color: '#FFFFFF', 
-                  textShadow: '0 0 4px rgba(255,255,255,0.8)', 
-                  fontSize: '14px',
-                  fontWeight: 'bold',
-                  lineHeight: 1.4
-                }}
-              >
-                HeartCoins are the energy of the Heartverse. You earn them by exploring, connecting, and showing up.
-              </div>
-              <div 
-                className="text-sm mb-3"
-                style={{ 
-                  color: 'rgba(255,255,255,0.9)', 
-                  fontSize: '14px',
-                  lineHeight: 1.4
-                }}
-              >
-                Complete quests. Attend community events. Engage with the Heartverse.
-              </div>
-              <div 
-                className="text-sm"
-                style={{ 
-                  color: 'rgba(255,255,255,0.8)', 
-                  fontSize: '14px',
-                  lineHeight: 1.4
-                }}
-              >
-                Use your HeartCoins to unlock collectibles and cards, and deepen your place in the community.
-              </div>
-            </div>
+            <HeartCoinsIntro />
           ) : (
             <div className="flex flex-1 min-h-0 flex-col">
 
           {/* Daily Quests Tab Content */}
           {activeEarnTab === 'DAILY QUESTS' && (
-            <div className="mb-1 flex-1 min-h-0 flex flex-col gap-0.5 overflow-visible">
+            <div className="mb-1 flex-1 min-h-0 flex flex-col gap-0.5 overflow-visible" style={{ ['--quest-count' as string]: dailyQuestItems.filter(quest => quest.quest_key !== 'TAP_ELEMENT_OF_DAY').length || 1 }}>
               {dailyQuestsLoading ? (
                 <div className="text-center text-white py-4">Loading daily quests...</div>
               ) : dailyQuestItems.length === 0 ? (
                 <div className="text-center text-white/60 py-4">No daily quests available</div>
               ) : (
                 dailyQuestItems.filter(quest => quest.quest_key !== 'TAP_ELEMENT_OF_DAY').map((quest, index) => (
-                  <div key={quest.id} className="flex flex-col px-2 pt-0.5 pb-1 rounded border border-white/30 bg-white/10 flex-1 relative overflow-visible">
-                    <div className="absolute top-1 right-1 flex items-center" style={{
+                  <div key={quest.id} className="quest-card rounded border border-white/30 bg-white/10 flex-1">
+                    <div className="quest-reward flex items-center" style={{
                       color: isQuestCompleted(quest) ? '#666' : '#90EE90',
                       textShadow: isQuestCompleted(quest) ? 'none' : '0 0 8px #90EE90, 0 0 16px #90EE90, 0 0 24px #90EE90'
                     }}>
                       {quest.quest_key === 'TAP_ELEMENT_OF_DAY' ? (
                         <>
-                          <span className="text-base font-bold">+</span>
+                          <span className="font-bold">+</span>
                           <img
                             src="/elements/relics.webp"
                             alt="Relic"
-                            className="w-10 h-10 ml-1"
+                            className="quest-icon ml-1"
                             style={{
                               filter: isQuestCompleted(quest)
                                 ? 'grayscale(0.6) brightness(0.5)'
@@ -3420,14 +3382,14 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                         </>
                       ) : (
                         <>
-                          <span className="text-base font-bold">+{quest.reward_heartcoins || 1}</span>
-                          <img src="/elements/heart-coin.webp" alt="HeartCoin" className="w-10 h-10 ml-1" />
+                          <span className="font-bold">+{quest.reward_heartcoins || 1}</span>
+                          <img src="/elements/heart-coin.webp" alt="HeartCoin" className="quest-icon ml-1" />
                         </>
                       )}
                     </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 mr-10">
-                        <div className="text-base font-bold flex items-center gap-2" style={{ color: '#FFFFFF' }}>
+                    <div className="contents">
+                      <div className="contents">
+                        <div className="quest-title font-bold flex items-center gap-2" style={{ color: '#FFFFFF' }}>
                           {quest.quest_key === 'TAP_ELEMENT_OF_DAY' ? (
                             <>
                               <img
@@ -3453,13 +3415,13 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                   <img
                                     src="/elements/music.webp"
                                     alt=""
-                                    className="w-10 h-10 relative"
+                                    className="quest-icon relative"
                                   />
                                 </div>
                                 Song of the Day
                               </div>
                               {songOfDayTitle && (
-                                <div className="text-sm font-normal ml-10" style={{
+                                <div className="text-[.8em] font-normal ml-[2.6em]" style={{
                                   color: elementOfDay === 'heart' ? '#FF69B4'
                                     : elementOfDay === 'lightning' ? '#FFD700'
                                     : elementOfDay === 'water' ? '#1E90FF'
@@ -3489,7 +3451,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 <img
                                   src="/elements/journal.webp"
                                   alt=""
-                                  className="w-10 h-10 relative"
+                                  className="quest-icon relative"
                                 />
                               </div>
                               Journal Entry of the Day
@@ -3498,7 +3460,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             <>{index + 1}. {quest.title}</>
                           )}
                         </div>
-                        <div className="text-sm" style={{ color: '#FFFFFF', opacity: 0.8 }}>
+                        <div className="quest-description">
                           {quest.quest_key === 'TAP_ELEMENT_OF_DAY'
                             ? 'Unlock a surprise reward such as boosts, relics, or a binder slot.'
                             : quest.description}
@@ -3507,7 +3469,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                     </div>
                     {/* Special rendering for TAP_ELEMENT_OF_DAY */}
                     {quest.quest_key === 'TAP_ELEMENT_OF_DAY' && (
-                      <div className="mt-2 mb-0 flex flex-col items-center overflow-visible">
+                      <div className="quest-action flex flex-col items-center overflow-visible">
                         {!isLoggedIn ? (
                           <button
                             onClick={() => {
@@ -3641,7 +3603,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                     )}
                     {/* Button for other quests */}
                     {quest.quest_key !== 'TAP_ELEMENT_OF_DAY' && (
-                      <div className="mt-auto pt-2 flex justify-center">
+                      <div className="quest-action flex justify-center">
                         <button
                           onClick={() => {
                             // If not logged in, close heart coin display and open WELCOME HOME modal
@@ -3687,7 +3649,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                           }}
                           disabled={isLoggedIn && isQuestCompleted(quest)}
                           onMouseEnter={() => { playHoverSfx(0.5) }}
-                          className="px-5 py-2 text-xs rounded border font-bold transition-all duration-200 pointer-events-auto relative z-10 min-w-[140px] hover:scale-105"
+                          className="quest-button rounded border font-bold transition-all duration-200 pointer-events-auto relative z-10 hover:scale-105"
                           style={(() => {
                             // Get element color for LISTEN_SONG_OF_DAY button
                             const songElementColor = quest.quest_key === 'LISTEN_SONG_OF_DAY' && elementOfDay
@@ -3764,7 +3726,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
 
           {/* Bonus Quests Tab Content */}
           {activeEarnTab === 'BONUS QUESTS' && (
-            <div className="mb-1 flex-1 min-h-0 flex flex-col gap-0.5 overflow-visible">
+            <div className="mb-1 flex-1 min-h-0 flex flex-col gap-0.5 overflow-visible" style={{ ['--quest-count' as string]: bonusQuestItems.length || 1 }}>
               {questsStatus === 'loading' ? (
                 <div className="text-center text-white py-4">Loading bonus quests...</div>
               ) : questsStatus === 'error' ? (
@@ -3775,19 +3737,19 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                 <div className="text-center text-white/60 py-4">No bonus quests available</div>
               ) : (
                 bonusQuestItems.map((quest, index) => (
-                  <div key={quest.id} className="flex flex-1 min-h-0 flex-col px-2 py-1 rounded border border-white/30 bg-white/10 relative">
+                  <div key={quest.id} className="quest-card rounded border border-white/30 bg-white/10 flex-1">
                     {/* HeartCoin reward - top right */}
-                    <div className="absolute top-1 right-1">
+                    <div className="quest-reward">
                       {quest.quest_key === 'LISTEN_ELEMENT_SONG' ? (
                         <div className="flex items-center" style={{
                           color: isQuestCompleted(quest) ? '#666' : '#90EE90',
                           textShadow: isQuestCompleted(quest) ? 'none' : '0 0 8px #90EE90, 0 0 16px #90EE90, 0 0 24px #90EE90'
                         }}>
-                          <span className="text-base font-bold">+</span>
+                          <span className="font-bold">+</span>
                           <img
                             src={getCardImageUrl((profile?.element || 'HEART').toUpperCase())}
                             alt="Element Card"
-                            className="w-10 h-10 ml-0.5 object-contain"
+                            className="quest-icon ml-0.5 object-contain"
                             style={{ filter: 'drop-shadow(0 0 4px white)' }}
                           />
                         </div>
@@ -3796,20 +3758,20 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                           color: isQuestCompleted(quest) ? '#666' : '#90EE90',
                           textShadow: isQuestCompleted(quest) ? 'none' : '0 0 8px #90EE90, 0 0 16px #90EE90, 0 0 24px #90EE90'
                         }}>
-                          <span className="text-base font-bold">
+                          <span className="font-bold">
                             {quest.quest_key === 'INVITE_ALIEN'
                               ? 'Daily +1'
                               : (quest.reward_notes || `+${quest.reward_heartcoins}`)}
                           </span>
-                          <img src="/elements/heart-coin.webp" alt="HeartCoin" className="w-10 h-10 ml-1" />
+                          <img src="/elements/heart-coin.webp" alt="HeartCoin" className="quest-icon ml-1" />
                         </div>
                       )}
                     </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 mr-10">
+                    <div className="contents">
+                      <div className="contents">
                         {quest.quest_key === 'ATTEND_LIVESTREAM' && showAutoTextBox ? (
                           phraseValidationResult ? (
-                            <div className="text-xs font-bold flex items-center h-8" style={{
+                            <div className="quest-title font-bold flex items-center" style={{
                               color: (phraseValidationResult === 'correct' || phraseValidationResult === 'already') ? '#00FF00' : '#FF69B4',
                               textShadow: (phraseValidationResult === 'correct' || phraseValidationResult === 'already') ? '0 0 8px #00FF00, 0 0 16px #00FF00' : '0 0 8px #FF69B4'
                             }}>
@@ -3820,15 +3782,14 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                               value={autoTextValue}
                               onChange={(e) => setAutoTextValue(e.target.value)}
                               placeholder="ENTER PASSWORD"
-                              className="w-full h-8 px-2 py-1 text-xs rounded border bg-black/20 text-white placeholder-white/60 border-white/30 focus:border-white/60 focus:outline-none resize-none"
+                              className="w-full h-11 self-center px-3 py-2 text-base rounded border bg-black/20 text-white placeholder-white/60 border-white/30 focus:border-white/60 focus:outline-none resize-none"
                               autoFocus
-                              style={{ maxWidth: '200px' }}
                               disabled={isRedeemingPhrase || phraseStatus === 'success' || phraseStatus === 'already'}
                             />
                           )
                         ) : (
                           <>
-                            <div className="text-base font-bold flex items-center gap-2" style={{ color: '#FFFFFF' }}>
+                            <div className="quest-title font-bold flex items-center gap-2" style={{ color: '#FFFFFF' }}>
                               {quest.quest_key === 'ATTEND_LIVESTREAM' ? (
                                 <>
                                   <div className="relative">
@@ -3840,7 +3801,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                         filter: 'blur(2px)'
                                       }}
                                     />
-                                    <img src="/elements/antennas.webp" alt="" className="w-10 h-10 relative" />
+                                    <img src="/elements/antennas.webp" alt="" className="quest-icon relative" />
                                   </div>
                                   {quest.title}
                                 </>
@@ -3855,7 +3816,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                         filter: 'blur(2px)'
                                       }}
                                     />
-                                    <img src="/elements/merch.webp" alt="" className="w-10 h-10 relative" />
+                                    <img src="/elements/merch.webp" alt="" className="quest-icon relative" />
                                   </div>
                                   Invite an Alien
                                 </>
@@ -3873,7 +3834,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                     <img
                                       src={getElementIcon(profile?.element || 'heart')}
                                       alt=""
-                                      className="w-10 h-10 rounded-full object-cover relative"
+                                      className="quest-icon rounded-full object-cover relative"
                                     />
                                   </div>
                                   {quest.title}
@@ -3882,7 +3843,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                                 <>{index + 1}. {quest.title}</>
                               )}
                             </div>
-                            <div className="text-sm" style={{ color: '#FFFFFF', opacity: 0.8 }}>
+                            <div className="quest-description">
                               {quest.quest_key === 'INVITE_ALIEN'
                                 ? 'Invite a friend into the Heartverse. Share the signal.'
                                 : quest.description}
@@ -3891,7 +3852,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                         )}
                       </div>
                     </div>
-                    <div className="mt-auto pt-2 flex justify-center">
+                    <div className="quest-action flex justify-center">
                       <button
                         onClick={() => {
                           // Play click sound for all button interactions
@@ -4169,7 +4130,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                             (quest.quest_key === 'ATTEND_LIVESTREAM' && (secretPhraseLoading || isRedeemingPhrase || phraseStatus === 'success' || phraseStatus === 'already'))
                           )
                         }
-                        className="px-4 py-1 text-xs rounded border font-bold transition-all duration-200 min-w-[120px] hover:scale-105"
+                        className="quest-button rounded border font-bold transition-all duration-200 hover:scale-105"
                         style={{
                           background: !isLoggedIn
                             ? 'rgba(78,205,196,0.2)'
@@ -4297,7 +4258,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                     </div>
                     {/* Secret phrase input field */}
                     {quest.quest_key === 'SECRET_PHRASE' && secretPhraseInputVisible === quest.id && (
-                      <div className="mt-2 border-t border-white/20 pt-2">
+                      <div className="col-span-full mt-2 border-t border-white/20 pt-2">
                         <input
                           type="text"
                           value={secretPhraseValue}
@@ -4331,46 +4292,7 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
             <div className="pl-1 pr-2 pb-2 pt-0 flex-1 min-h-0 flex flex-col">
               {/* Show HeartCoins info when title is clicked */}
               {showHeartCoinsInfo ? (
-                <div
-                  className="text-center p-4 rounded-lg"
-                  style={{
-                    background: 'rgba(255,255,255,0.1)',
-                    border: '1px solid rgba(255,255,255,0.3)'
-                  }}
-                >
-                  <div
-                    className="text-base mb-3"
-                    style={{
-                      color: '#FFFFFF',
-                      textShadow: '0 0 4px rgba(255,255,255,0.8)',
-                      fontSize: '14px',
-                      fontWeight: 'bold',
-                      lineHeight: 1.4
-                    }}
-                  >
-                    HeartCoins are the energy of the Heartverse. You earn them by exploring, connecting, and showing up.
-                  </div>
-                  <div
-                    className="text-sm mb-3"
-                    style={{
-                      color: 'rgba(255,255,255,0.9)',
-                      fontSize: '14px',
-                      lineHeight: 1.4
-                    }}
-                  >
-                    Complete quests. Attend community events. Engage with the Heartverse.
-                  </div>
-                  <div
-                    className="text-sm"
-                    style={{
-                      color: 'rgba(255,255,255,0.8)',
-                      fontSize: '14px',
-                      lineHeight: 1.4
-                    }}
-                  >
-                    Use your HeartCoins to unlock collectibles and cards, and deepen your place in the community.
-                  </div>
-                </div>
+                <HeartCoinsIntro />
               ) : !showItemDetail ? (
                 <>
                   {/* Sub-tabs moved into header grid (MERCH/CARDS) */}

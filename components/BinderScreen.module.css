@@ -142,12 +142,7 @@
   box-shadow: 0 0 4px rgba(252, 84, 175, 0.6);
 }
 
-.hint {
-  text-align: center;
-}
-
-.subtitle,
-.hint {
+.subtitle {
   font-size: 0.8125rem;
   line-height: 1.4;
   color: rgba(240, 235, 255, 0.85);
@@ -323,8 +318,7 @@
   }
 
   .subtitle,
-  .count,
-  .hint {
+  .count {
     font-size: 0.875rem;
   }
 

@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { useProfile } from "@/contexts/ProfileContext";
 import PublicJournalFeed from "@/components/PublicJournalFeed";
 import { sfx } from "@/lib/sfx";
+import { flipFaceStyle } from "@/lib/flipFace";
+import { clearJournalDraft, readJournalDraft, saveJournalDraft } from "@/lib/journalDraft";
 import { useDailyReflectionStatus } from "@/hooks/useDailyReflectionStatus";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { getLocalDateString, getDisplayDateString } from "@/utils/dateHelpers";
@@ -106,6 +108,17 @@ const ELEMENT_COLORS = {
   lightning: { color: "#F2EF1D", glow: "#FFFF00" },
   darkness: { color: "#FFFFFF", glow: "#E0E0E0" },
 };
+
+/** The same glowing glass panel as the Badges display, in the given color (#RRGGBB). */
+const glowPanelStyle = (color: string): React.CSSProperties => ({
+  // An even layer of black under the tint keeps the journal's text readable over a bright sky.
+  background: `linear-gradient(135deg, ${color}26, ${color}0D), rgba(0,0,0,0.72)`,
+  border: `1px solid ${color}8C`,
+  boxShadow: `0 -8px 25px ${color}66, 0 -4px 15px ${color}40, 0 12px 30px rgba(0,0,0,0.4), 0 0 24px ${color}73`,
+  borderRadius: '18px',
+  backdropFilter: 'blur(12px) saturate(140%)',
+  WebkitBackdropFilter: 'blur(12px) saturate(140%)',
+});
 
 const ELEMENT_EMOJIS = {
   heart: "💖",
@@ -311,7 +324,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
 
       const isAlreadySubmitted = !isCorruptedWithPromptText && !!(entryTextValue && entryTextValue.trim().length > 0);
 
-      setSoulStarText(isCorruptedWithPromptText ? "" : entryTextValue);
+      setSoulStarText(isAlreadySubmitted ? entryTextValue : readJournalDraft(user?.id, today, dailyPrompt.element));
       setJournalState(prev => ({
         ...prev,
         isPrivate: !(todayEntry.is_public ?? false),
@@ -324,7 +337,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
         markReflectionComplete();
       }
     } else {
-      setSoulStarText("");
+      setSoulStarText(readJournalDraft(user?.id, today, dailyPrompt.element));
       setJournalState(prev => ({
         ...prev,
         isPrivate: false,
@@ -502,6 +515,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
 
       // Clear soulStarText and mark as submitted
       setSoulStarText("");
+      clearJournalDraft(user?.id);
       setJournalState(prev => ({
         ...prev,
         isSubmitted: true
@@ -870,6 +884,9 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
   // Handle badge click to show enlarged view
   const handleBadgeClick = async (badge: any, opts?: { userId?: string; userName?: string | null }) => {
     try { sfx.play('click', 0.6); } catch {}
+    // Always open on the front
+    setBadgeRotation(0);
+    setIsBadgeAnimatingFlip(false);
     setEnlargedBadge(badge);
 
     // Default meta while loading
@@ -1111,13 +1128,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
-            background: 'rgba(0, 0, 0, 0.7)',
-            border: `1px solid ${activeTab === 'public' ? '#00FF00' : '#FF69B4'}60`,
-            boxShadow: activeTab === 'public'
-              ? '0 0 30px #00FF0060, 0 0 60px #00FF0040, 0 0 100px #00FF0020'
-              : '0 0 30px #FF69B460, 0 0 60px #FF69B440, 0 0 100px #FF69B420',
-            borderRadius: '14px',
-            backdropFilter: 'blur(8px)'
+            ...glowPanelStyle(activeTab === 'public' ? '#00FF00' : '#FF69B4')
           }}
         >
           {/* Title Section with FULL LOG button and title */}
@@ -1556,23 +1567,11 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
             overscrollBehavior: 'contain',
             display: 'flex',
             flexDirection: 'column',
-            background: 'rgba(0, 0, 0, 0.7)',
-            border: `1px solid ${elementTheme.color}60`,
-            boxShadow: `0 0 30px ${elementTheme.color}60, 0 0 60px ${elementTheme.color}40, 0 0 100px ${elementTheme.color}20`,
-            borderRadius: '14px',
-            backdropFilter: 'blur(8px)'
+            ...glowPanelStyle(elementTheme.color)
           }}
         >
-          {/* Main Entry Card Container */}
-          <div
-            className="rounded-lg px-1 pt-2 pb-0 space-y-1 flex flex-col flex-1"
-            style={{
-              background: 'rgba(0, 0, 0, 0.7)',
-              border: `1px solid ${elementTheme.color}60`,
-              boxShadow: `0 0 30px ${elementTheme.color}60, 0 0 60px ${elementTheme.color}40, 0 0 100px ${elementTheme.color}20`,
-              borderRadius: '12px'
-            }}
-          >
+          {/* Main Entry Card Container - no fill of its own, so the panel's tint shows through */}
+          <div className="px-1 pt-2 pb-0 space-y-1 flex flex-col flex-1">
             {/* Title Section */}
               <div className="text-center mb-1 relative">
 
@@ -1732,7 +1731,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                 <div
                   className="rounded-lg px-2 pt-2 pb-3 -mx-1"
                   style={{
-                    background: 'rgba(0, 0, 0, 0.4)',
+                    background: 'rgba(0, 0, 0, 0.2)',
                     border: `1px solid ${elementTheme.color}60`,
                     boxShadow: `0 0 15px ${elementTheme.color}60, 0 0 30px ${elementTheme.color}30, inset 0 0 10px ${elementTheme.color}20`
                   }}
@@ -1808,7 +1807,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                 <div
                   className="rounded-lg px-2 pt-2 pb-3 -mx-1 mb-2 flex-1"
                   style={{
-                    background: 'rgba(0, 0, 0, 0.4)',
+                    background: 'rgba(0, 0, 0, 0.2)',
                     border: `1px solid ${elementTheme.color}60`,
                     boxShadow: `0 0 15px ${elementTheme.color}60, 0 0 30px ${elementTheme.color}30, inset 0 0 10px ${elementTheme.color}20`
                   }}
@@ -1865,13 +1864,16 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                     
                     <textarea
                       value={soulStarText}
-                      onChange={(e) => setSoulStarText(e.target.value)}
+                      onChange={(e) => {
+                        setSoulStarText(e.target.value);
+                        saveJournalDraft(user?.id, { date: today, element: dailyPrompt.element, text: e.target.value });
+                      }}
                       onClick={(e) => e.stopPropagation()}
                       placeholder={(!user?.id || !profile?.element) ? "Let your Soul speak..." : "Let your Soul Star speak…"}
                       className="w-full flex-1 min-h-[60px] px-2 py-2 rounded-lg text-white text-lg placeholder-white/50 resize-none focus:outline-none transition-all"
                       disabled={isSaving || journalState.isSubmitted}
                       style={{
-                        background: 'rgba(0,0,0,0.4)',
+                        background: 'rgba(0, 0, 0, 0.2)',
                         border: `1px solid ${elementTheme.color}30`,
                         boxShadow: `0 0 8px ${elementTheme.color}15`,
                         opacity: (isSaving || journalState.isSubmitted) ? 0.7 : 1,
@@ -1913,7 +1915,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                           }, 100);
                         }
                       }}
-                      className="flex-1 px-4 py-2 rounded-lg text-base font-semibold transition-all duration-200 hover:opacity-90"
+                      className={`flex-1 px-4 py-2 rounded-lg text-base font-semibold transition-all duration-200 hover:opacity-90 ${soulStarText.trim() && !hasAttemptedCast ? 'cast-ready' : ''}`}
                       style={hasAttemptedCast ? {
                         background: 'rgba(57, 255, 20, 0.15)',
                         color: '#39FF14',
@@ -1921,6 +1923,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                         boxShadow: '0 0 20px #39FF14, 0 0 40px #39FF1460, inset 0 0 15px #39FF1430',
                         textShadow: '0 0 8px #39FF14, 0 0 15px #39FF14, 0 0 25px #39FF14'
                       } : {
+                        ['--cast-glow' as string]: '#FFFF00',
                         background: 'rgba(255, 255, 0, 0.15)',
                         color: '#FFFF00',
                         border: '2px solid #FFFF00',
@@ -1935,12 +1938,14 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                       ref={castButtonRef}
                       onClick={journalState.isSubmitted ? undefined : handleSaveEntry}
                       disabled={!journalState.isSubmitted && (!soulStarText.trim() || isSaving)}
-                      className="flex-1 px-4 py-2 rounded-lg text-base font-semibold transition-all duration-200 disabled:opacity-40"
+                      className={`flex-1 px-4 py-2 rounded-lg text-base font-bold transition-all duration-200 disabled:opacity-70 ${soulStarText.trim() && !isSaving && !journalState.isSubmitted ? 'cast-ready' : ''}`}
                       style={{
+                        ['--cast-glow' as string]: elementTheme.color,
                         background: journalState.isSubmitted
                           ? 'rgba(57, 255, 20, 0.2)'
-                          : `linear-gradient(135deg, ${elementTheme.color}60, ${elementTheme.color}80)`,
-                        color: journalState.isSubmitted ? '#39FF14' : elementTheme.color,
+                          : `linear-gradient(135deg, ${elementTheme.color}40, ${elementTheme.color}66)`,
+                        // White stands out from the fill, which is already the element's color.
+                        color: journalState.isSubmitted ? '#39FF14' : '#FFFFFF',
                         border: journalState.isSubmitted
                           ? '2px solid #39FF14'
                           : `1px solid ${elementTheme.color}`,
@@ -1949,7 +1954,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                           : `0 0 20px ${elementTheme.color}40, inset 0 0 10px ${elementTheme.color}20`,
                         textShadow: journalState.isSubmitted
                           ? '0 0 8px #39FF14, 0 0 15px #39FF14, 0 0 25px #39FF14'
-                          : 'none',
+                          : `0 0 8px ${elementTheme.color}, 0 0 16px ${elementTheme.color}`,
                         cursor: (journalState.isSubmitted || !soulStarText.trim() || isSaving) ? 'not-allowed' : 'pointer'
                       }}
                     >
@@ -2108,7 +2113,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                   <div
                     className="absolute inset-0 w-full h-full rounded-full overflow-hidden"
                     style={{
-                      backfaceVisibility: 'hidden',
+                      ...flipFaceStyle('front', badgeRotation, isBadgeAnimatingFlip),
                       background: 'linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%)',
                       border: '3px solid #FF69B4',
                       boxShadow: '0 0 30px #FF69B460, 0 0 60px #FF69B440',
@@ -2129,7 +2134,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
                   <div
                     className="absolute inset-0 w-full h-full rounded-full overflow-hidden"
                     style={{
-                      backfaceVisibility: 'hidden',
+                      ...flipFaceStyle('back', badgeRotation, isBadgeAnimatingFlip),
                       transform: 'rotateY(180deg)',
                       background: 'linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%)',
                       border: '3px solid #FF69B4',

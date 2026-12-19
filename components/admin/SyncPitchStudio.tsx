@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Clapperboard, FolderOpen, Library, Send } from "lucide-react";
+import OutreachBarChart from "@/components/admin/OutreachBarChart";
 import { scoreSyncSong, syncMatchLabel } from "@/lib/syncMatching";
 type Row = Record<string, any>;
 type Kind = "project" | "catalog";
+type SyncBar = "all" | "brief" | "catalog" | "pitched";
 type Opportunity = Row & { key: string; kind: Kind; name: string; displayType: string; companyName: string; contactIds: string[]; oppStatus: string; followUp: string; source: "production" | "catalog" };
 const field = "mt-1 w-full rounded-lg border border-white/10 bg-[#101014] px-3 py-2.5 text-sm text-white outline-none focus:border-[#FD52AF]/60";
 const displayName = (row: Row) => [row.first_name, row.last_name].filter(Boolean).join(" ") || row.display_name || row.email || "Unnamed contact";
@@ -37,6 +40,8 @@ export default function SyncPitchStudio({ initialContactId = "", initialType = "
   const [data, setData] = useState<{ contacts: Row[]; songs: Row[]; productions: Row[]; productionContacts: Row[]; pitches: Row[]; catalog: Row[]; syncOpportunities: Row[]; opportunityContacts: Row[]; legacyOutreach: Row[]; placements: Row[]; schemaReady: boolean }>({ contacts: [], songs: [], productions: [], productionContacts: [], pitches: [], catalog: [], syncOpportunities: [], opportunityContacts: [], legacyOutreach: [], placements: [], schemaReady: false });
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState({ media: "All", stage: "All", contacts: "All", submission: "All", outreach: "All" });
+  const [bar, setBar] = useState<SyncBar | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [sortBy, setSortBy] = useState("priority");
   const [selected, setSelected] = useState<Opportunity | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -59,6 +64,7 @@ export default function SyncPitchStudio({ initialContactId = "", initialType = "
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Sync data could not load.");
     setData({ ...result, schemaReady: result.schemaReady !== false });
+    setLoaded(true);
   }
   useEffect(() => { void load().catch(reason => setError(reason instanceof Error ? reason.message : "Sync data could not load.")); }, []);
 
@@ -87,12 +93,16 @@ export default function SyncPitchStudio({ initialContactId = "", initialType = "
     const hasContact = item.contactIds.length > 0 || Boolean(item.contact_name || item.contact_email);
     return text.includes(query.toLowerCase()) && (filter.media === "All" || item.displayType === filter.media) && (filter.stage === "All" || item.oppStatus === filter.stage) && (filter.contacts === "All" || (filter.contacts === "Available" ? hasContact : !hasContact)) && (filter.submission === "All" || (filter.submission === "Documented" ? submitted : !submitted)) && (filter.outreach === "All" || outreach === filter.outreach);
   }).sort((a,b) => sortBy === "name" ? a.name.localeCompare(b.name) : sortBy === "compatibility" ? (matchesFor(b)[0]?.match.score || 0) - (matchesFor(a)[0]?.match.score || 0) : (a.oppStatus === "Open Brief" ? -1 : 0) - (b.oppStatus === "Open Brief" ? -1 : 0) || (a.contactIds.length ? -1 : 0) - (b.contactIds.length ? -1 : 0) || a.name.localeCompare(b.name));
-  const metrics = [
-    { label: "Opportunities", value: filtered.length, color: "#67e8f9" },
-    { label: "Open briefs", value: filtered.filter(item => item.oppStatus.toLowerCase() === "open brief").length, color: "#86efac" },
-    { label: "Catalog leads", value: filtered.filter(item => item.displayType === "Catalog").length, color: "#ff8bc4" },
-    { label: "Pitched", value: filtered.filter(item => item.outreachStatus !== "Not Contacted" && item.outreachStatus !== "Draft").length, color: "#c4b5fd" },
+  const inBar = (item: Opportunity, key: SyncBar) => key === "all" || (key === "brief" ? item.oppStatus.toLowerCase() === "open brief" : key === "catalog" ? item.displayType === "Catalog" : item.outreachStatus !== "Not Contacted" && item.outreachStatus !== "Draft");
+  // The bars count everything the search and dropdowns match, so they keep their size when one is selected.
+  const countIn = (key: SyncBar) => filtered.filter(item => inBar(item, key)).length;
+  const bars = [
+    { key: "all" as const, label: "All", value: countIn("all"), color: "#38BDF8", Icon: Clapperboard },
+    { key: "brief" as const, label: "Open briefs", value: countIn("brief"), color: "#34D399", Icon: FolderOpen },
+    { key: "catalog" as const, label: "Catalog leads", value: countIn("catalog"), color: "#FD52AF", Icon: Library },
+    { key: "pitched" as const, label: "Pitched", value: countIn("pitched"), color: "#A78BFA", Icon: Send },
   ];
+  const listed = bar ? filtered.filter(item => inBar(item, bar)) : filtered;
   const contactsFor = (item: Opportunity) => item.contactIds.map(id => data.contacts.find(contact => contact.id === id)).filter(Boolean) as Row[];
   const pitchesFor = (item: Opportunity) => data.pitches.filter(pitch => item.source === "production" ? pitch.production_id === item.id : pitch.sync_opportunity_id === item.id);
   const selectedContactRows = selected ? contactsFor(selected) : [];
@@ -154,16 +164,16 @@ export default function SyncPitchStudio({ initialContactId = "", initialType = "
   return <section className="mb-5">
     <header className="mb-4 flex justify-end"><button type="button" aria-label="Add opportunity" title="Add opportunity" onClick={startCreate} className="grid h-10 w-10 place-items-center rounded-full bg-[#FD52AF] text-2xl font-semibold leading-none text-black">+</button></header>
     {error && <p role="alert" className="mb-3 rounded-lg border border-rose-300/20 bg-rose-300/[.06] p-2.5 text-xs text-rose-100">{error}</p>}{notice && <p role="status" className="mb-3 rounded-lg border border-emerald-300/20 bg-emerald-300/[.06] p-2.5 text-xs text-emerald-100">{notice}</p>}
-    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{metrics.map(metric => <div key={metric.label} className="rounded-lg border border-white/[.08] bg-white/[.02] px-3 py-2"><span className="block text-[.62rem] font-bold uppercase tracking-wider" style={{ color: metric.color }}>{metric.label}</span><strong className="mt-1 block text-lg" style={{ color: metric.color }}>{metric.value}</strong></div>)}</div>
+    <OutreachBarChart label="Sync opportunities" bars={bars} selected={bar} ready={loaded} onSelect={next => setBar(next === "all" ? null : next)}/>
     <div className="mb-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-5"><label className="text-[.65rem] text-white/40">Media type<select aria-label="Filter media type" value={filter.media} onChange={e=>setFilter({...filter,media:e.target.value})} className={field}><option>All</option>{[...new Set(opportunities.map(x=>x.displayType))].map(x=><option key={x}>{x}</option>)}</select></label><label className="text-[.65rem] text-white/40">Production stage<select value={filter.stage} onChange={e=>setFilter({...filter,stage:e.target.value})} className={field}><option>All</option>{[...new Set(opportunities.map(x=>x.oppStatus))].map(x=><option key={x}>{x}</option>)}</select></label><label className="text-[.65rem] text-white/40">Contact availability<select value={filter.contacts} onChange={e=>setFilter({...filter,contacts:e.target.value})} className={field}>{["All","Available","No contact"].map(x=><option key={x}>{x}</option>)}</select></label><label className="text-[.65rem] text-white/40">Submission info<select value={filter.submission} onChange={e=>setFilter({...filter,submission:e.target.value})} className={field}>{["All","Documented","Unknown"].map(x=><option key={x}>{x}</option>)}</select></label><label className="text-[.65rem] text-white/40">Outreach status<select value={filter.outreach} onChange={e=>setFilter({...filter,outreach:e.target.value})} className={field}><option>All</option>{[...new Set(opportunities.map(x=>x.outreachStatus||"Not Contacted"))].map(x=><option key={x}>{x}</option>)}</select></label></div>
     <div className="mb-3 flex flex-wrap gap-2"><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search opportunities, companies, contacts…" className={`${field} mt-0 min-w-64 flex-1`}/><select aria-label="Sort opportunities" value={sortBy} onChange={e=>setSortBy(e.target.value)} className={`${field} mt-0 w-auto`}><option value="priority">Sort: Actionable first</option><option value="name">Sort: Name</option><option value="compatibility">Sort: Compatibility</option></select></div>
-    <div className="overflow-x-auto rounded-xl border border-white/10"><table className="w-full min-w-[900px] border-collapse text-left"><thead className="bg-white/[.035] text-[.62rem] font-bold uppercase tracking-wider text-white/40"><tr>{["Opportunity · media · company", "Contacts", "Status", "Submission", "Outreach", "Compatibility"].map(name => <th key={name} className="px-3 py-3">{name}</th>)}</tr></thead><tbody className="divide-y divide-white/[.07]">{filtered.map(item => {
+    <div className="overflow-x-auto rounded-xl border border-white/10"><table className="w-full min-w-[900px] border-collapse text-left"><thead className="bg-white/[.035] text-[.62rem] font-bold uppercase tracking-wider text-white/40"><tr>{["Opportunity · media · company", "Contacts", "Status", "Submission", "Outreach", "Compatibility"].map(name => <th key={name} className="px-3 py-3">{name}</th>)}</tr></thead><tbody className="divide-y divide-white/[.07]">{listed.map(item => {
       const names = contactsFor(item).map(displayName);
       const best = matchesFor(item)[0];
       const isConfirmed = item.oppStatus === "Open Brief";
       const leadLabel = /no confirmed open music brief|research lead|speculative/i.test(item.notes || "") ? "Unverified research lead" : item.oppStatus;
       return <tr key={item.key} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")setSelected(item)}} onClick={() => { setSelected(item); setNotice(""); }} className="cursor-pointer hover:bg-white/[.035]"><td className="px-3 py-3 text-sm font-semibold text-white">{item.name || "Unnamed opportunity"}<span className="mt-1 block text-[.68rem] font-normal text-white/45">{item.displayType} · {item.companyName}{isConfirmed ? <b className="ml-2 text-emerald-300">Confirmed open brief</b> : <span className="ml-2 text-amber-200/70">{leadLabel}</span>}</span></td><td className="px-3 py-3 text-xs text-white/60">{names.length ? names.join(", ") : item.contact_name || item.contact_email || "No contacts"}</td><td className="px-3 py-3 text-xs text-white/65">{item.oppStatus}</td><td className="px-3 py-3 text-xs text-white/65">{item.submission_method || item.submission_guidelines || item.opportunity_url ? "Documented" : "Unknown"}</td><td className="px-3 py-3 text-xs text-white/65">{item.outreachStatus}</td><td className="px-3 py-3 text-xs text-white/65">{best ? `${best.match.score} · ${best.match.confidence}` : "Insufficient data"}</td></tr>;
-    })}{!filtered.length && <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-white/45">No Sync opportunities in this filter. Add a project or catalog lead to begin.</td></tr>}</tbody></table></div>
+    })}{!listed.length && <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-white/45">No Sync opportunities in this filter. Add a project or catalog lead to begin.</td></tr>}</tbody></table></div>
 
     {selected && <Modal title={selected.name} subtitle={`${selected.displayType} · ${selected.companyName}`} onClose={() => setSelected(null)} footer={<><button type="button" onClick={() => startEdit(selected)} className="mr-auto rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70">Edit Opportunity</button>{selected.kind === "project" && <button type="button" disabled={!eligibleSongs.length} title={!eligibleSongs.length ? "Add rights-cleared songs to the curated sync catalog before sharing." : undefined} onClick={() => openPitch(selected)} className="rounded-lg bg-[#FD52AF] px-4 py-2.5 text-xs font-bold text-black disabled:opacity-40">Pitch Songs</button>}{selected.displayType === "Catalog" && <button type="button" disabled={!eligibleSongs.length} title={!eligibleSongs.length ? "Add rights-cleared songs to the curated sync catalog before sharing." : undefined} onClick={() => openPitch({ ...selected, kind: "catalog" })} className="rounded-lg border border-[#FD52AF]/45 px-4 py-2.5 text-xs font-bold text-[#ff9dcd] disabled:opacity-40">Pitch Catalog</button>}</>}>
       <Info title={selected.displayType==="Catalog"?"1. Company and Catalog Overview":"1. Production Overview"}>{/^https?:\/\//.test(selected.artwork_url||"")&&<img src={selected.artwork_url} alt={`${selected.name} artwork`} className="mb-3 max-h-48 max-w-full rounded-lg object-contain"/>}<InfoLine label="Company" value={selected.companyName}/><InfoLine label="Network" value={selected.network}/><InfoLine label="Studio" value={selected.studio}/><InfoLine label="Media type" value={selected.displayType}/><InfoLine label="Season" value={selected.season}/><InfoLine label="Production genre" value={selected.production_genre}/><InfoLine label="Stage" value={selected.oppStatus}/><InfoLine label="Status" value={selected.status}/><InfoLine label="Expected release" value={selected.expected_release_date}/><InfoLine label="Submission deadline" value={selected.deadline}/><InfoLine label="Music lock" value={selected.music_lock_date}/><InfoLine label="Synopsis" value={selected.description}/><InfoLine label="Company profile" value={selectedContactRows.map((c: Row)=>c.company?.description).filter(Boolean).join("\n")}/><InfoLine label="Opportunity URL" value={selected.opportunity_url || selected.source_url} link/></Info>

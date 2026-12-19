@@ -222,8 +222,6 @@ export function BinderPages({ slots, pageIndex, totalPages, onPageChange, onOpen
 
         <p className={styles.page} aria-live="polite">{pageIndex + 1} / {totalPages}</p>
       </div>
-
-      <p className={styles.hint}>Discover and collect cards throughout the Heartverse.</p>
     </>
   );
 }

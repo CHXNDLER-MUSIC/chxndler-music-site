@@ -1,5 +1,3 @@
-ALMOST HUMAN
-
 I woke up underneath the blue sky
 What’s the difference between you and I
 Everybody wants to feel alive

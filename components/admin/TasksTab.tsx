@@ -71,8 +71,8 @@ function TaskRowIcon({ task, category }: { task: Task; category: keyof typeof ca
 }
 function TaskCheckbox(props: { checked: boolean; onChange: ChangeEventHandler<HTMLInputElement>; "aria-label": string }) {
   return <span className="grid h-5 w-5 place-items-center">
-    <input {...props} type="checkbox" className="peer col-start-1 row-start-1 m-0 h-5 w-5 cursor-pointer appearance-none rounded border-2 border-white bg-[#09090c] shadow-[0_0_0.5rem_rgba(255,255,255,.7)] transition hover:shadow-[0_0_0.75rem_rgba(255,255,255,.95)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"/>
-    <Check aria-hidden="true" strokeWidth={3.5} className="pointer-events-none invisible col-start-1 row-start-1 h-3.5 w-3.5 text-emerald-400 peer-checked:visible"/>
+    <input {...props} type="checkbox" className="peer col-start-1 row-start-1 m-0 h-5 w-5 cursor-pointer appearance-none rounded border-2 border-red-500 bg-red-500/30 shadow-[0_0_0.5rem_rgba(239,68,68,.7)] transition hover:shadow-[0_0_0.75rem_rgba(239,68,68,1)] checked:border-emerald-400 checked:bg-emerald-400 checked:shadow-[0_0_0.5rem_rgba(52,211,153,.8)] checked:hover:shadow-[0_0_0.75rem_rgba(52,211,153,1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"/>
+    <Check aria-hidden="true" strokeWidth={3.5} className="pointer-events-none invisible col-start-1 row-start-1 h-3.5 w-3.5 text-[#09090c] peer-checked:visible"/>
   </span>;
 }
 
@@ -222,47 +222,52 @@ export default function TasksTab() {
   }, [activeColumn]);
   const setColumnFilter = (key: FilterColumn, value: string) => setQuickFilters(current => ({ ...current, [key]: value || undefined }));
   const activeFilterCount = Object.values(quickFilters).filter(Boolean).length;
-  const visible = useMemo(() => tasks.filter(task => {
+  // Everything the filters match except status, category and subcategory, which the totals above the list handle themselves.
+  const baseMatches = useMemo(() => tasks.filter(task => {
     if (task.title.trim().toLowerCase() === "complete song profile") return false;
     if ((focusTaskId && task.id !== focusTaskId) || (scope !== "all" && task.business_area !== scope) || !`${task.title} ${task.description} ${task.song?.title || ""}`.toLowerCase().includes(search.toLowerCase())) return false;
     // Every active column filter must match, so filters layer instead of replacing each other.
-    const { song, task: title, date, subcategory, category, status } = quickFilters;
+    const { song, task: title, date } = quickFilters;
     if (song && task.song_id !== song) return false;
     if (title && task.title !== title) return false;
     if (date && (task.due_at || "unscheduled") !== date) return false;
+    return true;
+  }), [tasks, scope, search, focusTaskId, quickFilters]);
+  const visible = useMemo(() => baseMatches.filter(task => {
+    const { subcategory, category, status } = quickFilters;
     if (subcategory && (task.task_subcategory || "unassigned") !== subcategory) return false;
     if (category && (task.task_category || "admin") !== category) return false;
     if (status && (task.status === "done" ? "completed" : "open") !== status) return false;
     return true;
-  }), [tasks, scope, search, focusTaskId, quickFilters]);
-  const pendingCount = tasks.filter(task => task.status !== "done" && task.title.trim().toLowerCase() !== "complete song profile").length;
-  const categoryBreakdown = useMemo(() => {
-    const openTasks = tasks.filter(task => task.status !== "done" && task.title.trim().toLowerCase() !== "complete song profile");
-    const counts = (["music", "editing", "admin"] as const).map(category => ({
-      category,
-      count: openTasks.filter(task => (task.task_category || "admin") === category).length,
-      color: categoryColors[category],
-    }));
-    return counts;
-  }, [tasks]);
+  }), [baseMatches, quickFilters]);
+  // The totals count what the list is filtered to. With no status chosen, they count open tasks.
+  const countedStatus = quickFilters.status === "completed" ? "completed" : "open";
+  const countedTasks = useMemo(() => baseMatches.filter(task => (task.status === "done" ? "completed" : "open") === countedStatus), [baseMatches, countedStatus]);
+  const categoryBreakdown = useMemo(() => (["music", "editing", "admin"] as const).map(category => ({
+    category,
+    count: countedTasks.filter(task => (task.task_category || "admin") === category && (!quickFilters.subcategory || (task.task_subcategory || "unassigned") === quickFilters.subcategory)).length,
+    color: categoryColors[category],
+  })), [countedTasks, quickFilters.subcategory]);
   const selectedTaskCategory = quickFilters.category || "";
   const selectedTaskSubcategory = selectedTaskCategory ? quickFilters.subcategory || "" : "";
-  // Open tasks in the selected category, split by subcategory for the opened bar chart.
+  // Counted tasks in the selected category, split by subcategory for the opened bar chart.
   const subcategoryBreakdown = useMemo(() => {
     if (!selectedTaskCategory) return [];
     const counts = new Map<string, number>();
-    tasks.forEach(task => {
-      if (task.status === "done" || task.title.trim().toLowerCase() === "complete song profile" || (task.task_category || "admin") !== selectedTaskCategory) return;
+    countedTasks.forEach(task => {
+      if ((task.task_category || "admin") !== selectedTaskCategory) return;
       const key = task.task_subcategory || "unassigned";
       counts.set(key, (counts.get(key) || 0) + 1);
     });
     return [...taskSubcategories, { value: "unassigned", label: "No subcategory" }]
       .map(({ value, label }) => ({ value, label, count: counts.get(value) || 0 }))
       .filter(item => item.count > 0 || item.value === selectedTaskSubcategory);
-  }, [tasks, selectedTaskCategory, selectedTaskSubcategory]);
+  }, [countedTasks, selectedTaskCategory, selectedTaskSubcategory]);
   const selectedSubcategoryBar = subcategoryBreakdown.find(item => item.value === selectedTaskSubcategory);
   const openChartCategory = (category: string) => setQuickFilters(current => ({ ...current, category: category || undefined, subcategory: undefined }));
-  const headlineCount = selectedSubcategoryBar ? selectedSubcategoryBar.count : selectedTaskCategory ? categoryBreakdown.find(item => item.category === selectedTaskCategory)?.count || 0 : pendingCount;
+  const headlineCount = selectedTaskCategory
+    ? selectedSubcategoryBar?.count ?? subcategoryBreakdown.reduce((sum, item) => sum + item.count, 0)
+    : categoryBreakdown.reduce((sum, item) => sum + item.count, 0);
   const timelineEvents = useMemo(() => [
     ...visible.filter(task => task.due_at).map(task => ({ id: `task-${task.id}`, date: task.due_at!, title: task.title, detail: task.song?.title || "Task", songId: task.song_id, songName: task.song?.title || null, kind: "task" as const, done: task.status === "done", color: categoryColors[task.task_category || "admin"] })),
     ...releases.filter(song => song.release_date && (scope === "all" || scope !== "chxndler_studio") && `${song.title}`.toLowerCase().includes(search.toLowerCase())).map(song => ({ id: `release-${song.id}`, date: song.release_date!.slice(0, 10), title: `★ ${song.title}`, detail: "Song release", songId: song.id, songName: song.title, kind: "release" as const, done: true, color: "#FD52AF" })),
@@ -645,27 +650,27 @@ export default function TasksTab() {
   return <section>
     <article className="mb-6 flex min-h-40 flex-col justify-between gap-4 rounded-2xl border border-[#F2EF1D]/35 bg-[#F2EF1D]/[.05] p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
       <div style={{ color: selectedTaskCategory ? categoryColors[selectedTaskCategory as keyof typeof categoryColors] : "#F2EF1D" }}>
-        <span className="block text-xs font-black uppercase tracking-[.16em]">{selectedTaskCategory || "Tasks"}</span>
+        <span className="block text-xs font-black uppercase tracking-[.16em]">{quickFilters.status ? `${countedStatus} ` : ""}{selectedTaskCategory || "Tasks"}</span>
         <strong className="mt-2 block text-5xl font-black leading-none tabular-nums">{headlineCount}</strong>
         {selectedSubcategoryBar && <span className="mt-2 block text-xs font-bold">{selectedSubcategoryBar.label}</span>}
         {selectedTaskCategory && <button type="button" onClick={() => openChartCategory("")} className="mt-2 min-h-9 rounded-md text-xs font-semibold text-white/65 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">← All categories</button>}
       </div>
-      {selectedTaskCategory ? <div role="group" aria-label={`Open ${selectedTaskCategory} tasks by subcategory`} className="grid min-h-32 min-w-0 flex-1 auto-cols-[minmax(4.25rem,1fr)] grid-flow-col items-stretch gap-2 overflow-x-auto border-t border-white/10 pt-4 sm:max-w-xl sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0" style={{ color: categoryColors[selectedTaskCategory as keyof typeof categoryColors] }}>
+      {selectedTaskCategory ? <div role="group" aria-label={`${countedStatus === "open" ? "Open" : "Completed"} ${selectedTaskCategory} tasks by subcategory`} className="grid min-h-32 min-w-0 flex-1 auto-cols-[minmax(4.25rem,1fr)] grid-flow-col items-stretch gap-2 overflow-x-auto border-t border-white/10 pt-4 sm:max-w-xl sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0" style={{ color: categoryColors[selectedTaskCategory as keyof typeof categoryColors] }}>
         {subcategoryBreakdown.length ? subcategoryBreakdown.map(({ value, label, count }) => {
           const maxCount = Math.max(1, ...subcategoryBreakdown.map(item => item.count));
           const selected = selectedTaskSubcategory === value;
-          return <button key={value} type="button" aria-pressed={selected} aria-label={`Filter ${selectedTaskCategory} tasks by ${label}: ${count} open`} onClick={() => setColumnFilter("subcategory", selected ? "" : value)} className={`flex min-h-28 min-w-0 flex-col items-center justify-end gap-1 rounded-md pb-1 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${selected ? "bg-white/[.06]" : selectedTaskSubcategory ? "opacity-50" : ""}`}>
+          return <button key={value} type="button" aria-pressed={selected} aria-label={`Filter ${selectedTaskCategory} tasks by ${label}: ${count} ${countedStatus}`} onClick={() => setColumnFilter("subcategory", selected ? "" : value)} className={`flex min-h-28 min-w-0 flex-col items-center justify-end gap-1 rounded-md pb-1 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${selected ? "bg-white/[.06]" : selectedTaskSubcategory ? "opacity-50" : ""}`}>
             <span className="text-xs font-bold tabular-nums">{count}</span>
             <span className="w-full max-w-14 rounded-t-md bg-current" style={{ height: `${Math.max(0.2, count / maxCount * 4.5)}rem` }}/>
             <span className="flex min-h-8 items-start text-center text-[.65rem] font-bold leading-tight">{label}</span>
           </button>;
-        }) : <p className="self-center text-sm text-white/55">No open {selectedTaskCategory} tasks.</p>}
-      </div> : <div role="group" aria-label="Open tasks by category" className="grid min-h-32 min-w-0 flex-1 grid-cols-3 items-end gap-2 border-t border-white/10 pt-4 sm:max-w-md sm:gap-6 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+        }) : <p className="self-center text-sm text-white/55">No {countedStatus} {selectedTaskCategory} tasks.</p>}
+      </div> : <div role="group" aria-label={`${countedStatus === "open" ? "Open" : "Completed"} tasks by category`} className="grid min-h-32 min-w-0 flex-1 grid-cols-3 items-end gap-2 border-t border-white/10 pt-4 sm:max-w-md sm:gap-6 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
         {categoryBreakdown.map(({ category, count, color }) => {
           const maxCount = Math.max(1, ...categoryBreakdown.map(item => item.count));
-          const height = Math.max(3, count / maxCount * 72);
+          const height = count ? Math.max(3, count / maxCount * 72) : 0;
           const CategoryIcon = taskCategoryOptions.find(option => option.value === category)?.Icon || ClipboardList;
-          return <button key={category} type="button" aria-label={`Show ${category} tasks by subcategory: ${count} open`} onClick={() => openChartCategory(category)} className="flex min-h-28 min-w-0 flex-col items-center justify-end gap-1 rounded-md pb-1 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ color }}>
+          return <button key={category} type="button" aria-label={`Show ${category} tasks by subcategory: ${count} ${countedStatus}`} onClick={() => openChartCategory(category)} className="flex min-h-28 min-w-0 flex-col items-center justify-end gap-1 rounded-md pb-1 transition hover:bg-white/[.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ color }}>
             <span className="text-xs font-bold tabular-nums">{count}</span>
             <span className="w-full max-w-14 rounded-t-md" style={{ height, backgroundColor: color }}/>
             <span className="whitespace-nowrap text-[.6rem] font-bold uppercase tracking-wide sm:tracking-wider">{category}</span>
