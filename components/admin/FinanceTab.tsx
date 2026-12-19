@@ -2,6 +2,8 @@
 
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, Paperclip, Plus } from "lucide-react";
+import FinanceTrendChart from "@/components/admin/FinanceTrendChart";
+import { financeTrend } from "@/lib/financeTrend";
 
 type Category = "Software" | "Merch" | "Advertising";
 type FinanceRecord = {
@@ -120,6 +122,8 @@ export default function FinanceTab() {
     return [...sums].sort(([a], [b]) => a.localeCompare(b)).map(([name, value], index) => ({ name, value, color: subcategoryColors[index % subcategoryColors.length] })).sort((a, b) => b.value - a.value);
   }, [records, chartCategory]);
   const maxSubcategory = Math.max(...subcategories.map(x => x.value), 0);
+  const [runningTotal, setRunningTotal] = useState(false);
+  const trend = useMemo(() => financeTrend(records.filter(r => (!chartCategory || r.category === chartCategory) && (!subcategory || subcategoryOf(r) === subcategory)), { today: localToday(), rateOf: currentRate, runningTotal }), [records, chartCategory, subcategory, runningTotal]);
   const filtered = useMemo(() => records.filter(r => {
     const emptyAdPlaceholder = r.category === "Advertising" && r.amount === null && r.actual_amount === null && !r.campaign_start && !r.campaign_end && !r.notes && !r.description;
     return (!emptyAdPlaceholder || filter !== "All") && (filter === "All" || (filter === "Recurring" ? isRecurring(r) : r.category === filter)) && (!subcategory || subcategoryOf(r) === subcategory) && `${r.name} ${r.vendor} ${r.description} ${r.notes}`.toLowerCase().includes(query.toLowerCase());
@@ -266,19 +270,19 @@ export default function FinanceTab() {
   const upcomingRenewals = records.filter(r => r.category === "Software" && r.status === "active" && r.renewal_date && r.renewal_date >= today).sort((a, b) => a.renewal_date!.localeCompare(b.renewal_date!));
   const recurringDisplay = recurringView === "monthly" ? totals.monthly : totals.annual;
 
-  return <section className="space-y-7 text-white">
+  return <section className="space-y-4 text-white">
     <header className="flex items-center gap-1">
       <h2 className="text-2xl font-black tracking-tight sm:text-3xl">FINANCE</h2>
       <button type="button" onClick={openNew} aria-label="Add expense" title="Add expense" className="grid h-11 w-11 place-items-center rounded-xl text-3xl font-extrabold leading-none text-[#FD52AF] transition hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">+</button>
     </header>
 
     <section aria-label="Spending summary" className="overflow-hidden rounded-xl border border-white/[.08] bg-[#111114]/70">
-      <div className="flex justify-end px-2 pt-2 sm:px-3"><div role="group" className="flex rounded-lg bg-white/[.05] p-0.5" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button type="button" key={v} aria-pressed={recurringView === v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
-      <div className="grid w-full grid-cols-2 divide-x divide-white/[.08]">
+      <div className="sm:flex sm:items-stretch"><div className="flex items-center justify-end px-2 pt-2 sm:order-last sm:py-2 sm:pr-3"><div role="group" className="flex rounded-lg bg-white/[.05] p-0.5" aria-label="Recurring cost view">{(["monthly", "annual"] as const).map(v => <button type="button" key={v} aria-pressed={recurringView === v} onClick={() => setRecurringView(v)} className={`rounded-md px-2.5 py-1 text-xs capitalize ${recurringView === v ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{v}</button>)}</div></div>
+      <div className="grid min-w-0 flex-1 grid-cols-2 divide-x divide-white/[.08]">
         <Kpi label={recurringView === "monthly" ? "MONTHLY" : "ANNUAL"} value={activeRecurringCount ? `${exactCash(recurringDisplay)} / ${recurringView === "monthly" ? "mo" : "yr"}` : "Not set up"} onClick={() => setFilter(filter === "Recurring" ? "All" : "Recurring")} selected={filter === "Recurring"} accent="pink" />
         <Kpi label="TOTAL" value={cash(totals.total)} onClick={() => setFilter("All")} accent="blue" />
-      </div>
-      <div className="border-t border-white/[.08] px-3 pb-2 pt-3 sm:px-5">{chartCategory ? <>
+      </div></div>
+      <div className="border-t border-white/[.08] px-3 py-2 sm:px-5">{chartCategory ? <>
         <div className="-mt-1.5 mb-1 flex items-center gap-1">
           <button type="button" autoFocus aria-label="Back to all categories" title="Back to all categories" onClick={() => setFilter("All")} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-white/75 transition hover:bg-white/[.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]"><ArrowLeft aria-hidden="true" className="h-5 w-5"/></button>
           <h3 className="text-sm font-bold uppercase tracking-[.1em]" style={{ color: categoryColors[chartCategory] }}>{chartCategory} <span className="tabular-nums text-white">{cash(breakdown.find(item => item.category === chartCategory)?.value || 0)}</span></h3>
@@ -293,8 +297,16 @@ export default function FinanceTab() {
             <span className="mt-2 w-full break-words text-center text-[.65rem] font-semibold leading-tight sm:text-xs" style={{ color }}>{name}</span>
           </button>;
         })}</div></div> : <p className="grid h-36 place-items-center text-sm text-white/45">No {chartCategory.toLowerCase()} expenses yet.</p>}
-      </> : <div role="group" aria-label="Tracked costs by category; select a category to filter the expense tracker" className="grid h-36 grid-cols-3 gap-4 px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = categoryColors[category]; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setFilter(selected ? "All" : category)} className="group flex min-w-0 flex-col items-center justify-end gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]"><div className="flex h-24 w-full max-w-28 flex-col justify-end"><span className="mb-1 text-center text-xs font-semibold tabular-nums transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter,box-shadow] group-hover:brightness-110" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value && selected ? "inset 0 0 1.25rem rgba(255,255,255,.65)" : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="text-center text-xs font-semibold transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{category}</span></button>; })}</div>}</div>
+      </> : <div role="group" aria-label="Tracked costs by category; select a category to filter the expense tracker" className="grid grid-cols-3 gap-4 px-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = categoryColors[category]; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setFilter(selected ? "All" : category)} className="group flex min-w-0 flex-col items-center justify-end gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]"><div className="flex h-20 w-full max-w-28 flex-col justify-end"><span className="mb-1 text-center text-xs font-semibold tabular-nums transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter,box-shadow] group-hover:brightness-110" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value && selected ? "inset 0 0 1.25rem rgba(255,255,255,.65)" : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="text-center text-xs font-semibold transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{category}</span></button>; })}</div>}</div>
     </section>
+
+    {!loading && !loadError && records.length > 0 && <section aria-label="Spending over time" className="rounded-xl border border-white/[.08] bg-[#111114]/70 px-3 py-3 sm:px-5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Category to chart" className="flex flex-wrap gap-1">{(["All", "Software", "Merch", "Advertising"] as const).map(item => { const on = item === "All" ? !chartCategory : chartCategory === item; return <button key={item} type="button" aria-pressed={on} onClick={() => setFilter(item)} className={`min-h-8 rounded-md px-2.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] ${on ? "bg-white/10" : "opacity-60 hover:opacity-100"}`} style={{ color: item === "All" ? "#FFFFFF" : categoryColors[item] }}>{item === "All" ? "Total" : item}</button>; })}</div>
+        <div role="group" aria-label="Spending over time view" className="flex rounded-lg bg-white/[.05] p-0.5">{([["Per month", false], ["Running total", true]] as const).map(([label, value]) => <button key={label} type="button" aria-pressed={runningTotal === value} onClick={() => setRunningTotal(value)} className={`rounded-md px-2.5 py-1 text-xs ${runningTotal === value ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{label}</button>)}</div>
+      </div>
+      <FinanceTrendChart label={subcategory || chartCategory || "Total"} color={chartCategory ? categoryColors[chartCategory] : "#FD52AF"} points={trend.points} now={trend.now} undated={trend.undated}/>
+    </section>}
 
     {upcomingRenewals.length > 0 && <details className="rounded-xl border border-white/[.08] bg-[#111114]/70 px-4 py-3"><summary className="cursor-pointer text-xs font-semibold text-white/75">Upcoming renewals <span className="ml-1 font-normal text-white/40">{upcomingRenewals.length}</span></summary><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{upcomingRenewals.map(r => <button key={r.id} onClick={() => openEdit(r)} className="flex items-center justify-between gap-3 rounded-lg bg-white/[.03] px-3 py-2 text-left text-xs hover:bg-white/[.06]"><span className="truncate">{r.vendor || r.name}</span><span className="shrink-0 text-white/50">{dateLabel(r.renewal_date)}</span></button>)}</div></details>}
 
@@ -345,7 +357,7 @@ function statusOptions(category: Category): [string, string][] {
 }
 function Kpi({ label, value, accent, onClick, selected = false }: { label: string; value: string; accent: "pink" | "blue"; onClick: () => void; selected?: boolean }) {
   const tone = accent === "pink" ? "text-pink-300" : "text-sky-200";
-  return <button type="button" aria-pressed={selected} onClick={onClick} className={`min-w-0 px-4 pb-2 pt-1 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-5 ${tone} ${selected ? "bg-white/[.07]" : "hover:bg-white/[.04]"}`}><p className="truncate text-[11px] font-semibold sm:text-xs">{label}</p><p className="truncate text-lg font-semibold leading-tight tracking-tight tabular-nums sm:text-xl sm:leading-tight">{value}</p></button>;
+  return <button type="button" aria-pressed={selected} onClick={onClick} className={`min-w-0 px-4 py-1.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-5 ${tone} ${selected ? "bg-white/[.07]" : "hover:bg-white/[.04]"}`}><p className="truncate text-[11px] font-semibold sm:text-xs">{label}</p><p className="truncate text-lg font-semibold leading-tight tracking-tight tabular-nums sm:text-xl sm:leading-tight">{value}</p></button>;
 }
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   const style = "mt-1 w-full rounded-lg border border-white/10 bg-[#0c0c0f] px-3 py-2 text-sm text-white outline-none focus:border-[#FD52AF]/60";

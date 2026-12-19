@@ -12,8 +12,8 @@ const categoryNames: Record<string, string> = { "Music Video": "Music Video", "L
 // Each status includes the steps before it, so picking one sets all three flags.
 type StatusFlags = { recorded: boolean; edited: boolean; published: boolean };
 const contentStatuses: Array<{ label: string; Icon: LucideIcon; color: string; flags: StatusFlags }> = [
-  { label: "Planned", Icon: CalendarDays, color: "#FFFFFF", flags: { recorded: false, edited: false, published: false } },
-  { label: "Recorded", Icon: Video, color: "#38BDF8", flags: { recorded: true, edited: false, published: false } },
+  { label: "Planned", Icon: CalendarDays, color: "#38BDF8", flags: { recorded: false, edited: false, published: false } },
+  { label: "Recorded", Icon: Video, color: "#FD52AF", flags: { recorded: true, edited: false, published: false } },
   { label: "Edited", Icon: Scissors, color: "#FBBF24", flags: { recorded: true, edited: true, published: false } },
   { label: "Posted", Icon: Send, color: "#34D399", flags: { recorded: true, edited: true, published: true } },
 ];

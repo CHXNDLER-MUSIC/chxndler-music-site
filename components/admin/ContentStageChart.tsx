@@ -1,25 +1,17 @@
 "use client";
 
 import { ArrowLeft, CalendarDays, Scissors, Send, Video, type LucideIcon } from "lucide-react";
+import { contentTypeColor as typeColor } from "@/lib/contentTypeColors";
 
 export type ContentStage = "planned" | "recorded" | "edited" | "posted";
 export type StageSummary = Record<ContentStage, { count: number; types: Array<{ name: string; count: number }> }>;
 
 const stages: Array<{ key: ContentStage; label: string; color: string; Icon: LucideIcon }> = [
-  { key: "planned", label: "Planned", color: "#FFFFFF", Icon: CalendarDays },
-  { key: "recorded", label: "Recorded", color: "#38BDF8", Icon: Video },
+  { key: "planned", label: "Planned", color: "#38BDF8", Icon: CalendarDays },
+  { key: "recorded", label: "Recorded", color: "#FD52AF", Icon: Video },
   { key: "edited", label: "Edited", color: "#FBBF24", Icon: Scissors },
   { key: "posted", label: "Posted", color: "#34D399", Icon: Send },
 ];
-// Each type keeps its color in every stage.
-const typeColors: Record<string, string> = {
-  acoustic: "#F59E0B", electric: "#38BDF8", other: "#A1A1AA", "live show": "#F43F5E", episodes: "#A855F7", studio: "#22C55E",
-  "music video": "#FDE047", "behind the scenes": "#14B8A6", scenes: "#6366F1", release: "#FD52AF", "creative locations": "#A3E635",
-  "live performance": "#EA580C", performance: "#E879F9", "song story": "#FDA4AF", cards: "#C4B5FD", picture: "#D4A373",
-};
-const spareColors = ["#67E8F9", "#FCA5A5", "#86EFAC", "#FDBA74", "#93C5FD"];
-/** A type not listed above gets a spare color picked from its name, so it doesn't change between stages. */
-const typeColor = (name: string) => typeColors[name.toLowerCase()] || spareColors[[...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % spareColors.length];
 const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-white";
 
 /** Content by stage. Choosing a column filters the list and swaps the chart for that stage's types; choosing a type narrows it further. */
