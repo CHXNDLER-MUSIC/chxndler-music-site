@@ -129,7 +129,14 @@ export async function DELETE(request: Request) {
   if (denied) return denied;
   const body = await request.json();
   if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return NextResponse.json({ error: "Choose a valid expense." }, { status: 400 });
-  const { data, error } = await getSupabaseAdmin().from("finance_records").delete().eq("id", body.id).select("id").maybeSingle();
+  const db = getSupabaseAdmin();
+  const { data, error } = await db.from("finance_records").delete().eq("id", body.id).select("id,receipt_paths").maybeSingle();
   if (error || !data) return NextResponse.json({ error: "Unable to delete this expense." }, { status: 500 });
+  // Its payments are deleted with it, so nothing points at the receipt files anymore.
+  const receipts = Array.isArray(data.receipt_paths) ? (data.receipt_paths as string[]).filter(path => path.startsWith(`${body.id}/`)) : [];
+  if (receipts.length) {
+    const { error: storageError } = await db.storage.from("finance-receipts").remove(receipts);
+    if (storageError) console.error("[finance] Expense deleted, but its receipt files could not be removed:", body.id);
+  }
   return NextResponse.json({ ok: true });
 }

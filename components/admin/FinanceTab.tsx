@@ -68,6 +68,9 @@ const subcategoryColors = ["#38BDF8", "#F59E0B", "#FD52AF", "#22C55E", "#A855F7"
 const categoryTone: Record<Category, string> = { Software: "text-sky-300 bg-sky-300/10", Merch: "text-amber-300 bg-amber-300/10", Performance: "text-emerald-300 bg-emerald-300/10", Advertising: "text-violet-300 bg-violet-300/10" };
 const statusTone: Record<string, string> = { active: "text-emerald-300", running: "text-emerald-300", received: "text-emerald-300", paid: "text-emerald-300", ordered: "text-sky-300", planned: "text-amber-200", needs_review: "text-amber-200", unknown: "text-white/50", unpaid: "text-white/60", cancelled: "text-white/35", completed: "text-white/60" };
 
+// Who charged and what for, such as "Distrokid · BE MY BEE" or "Supabase · Website".
+const chargeName = (r: FinanceRecord, notes?: string) => [r.vendor, (notes && paymentItem({ notes } as PaymentInstance)?.title) || r.name].filter(Boolean).join(" · ");
+
 export default function FinanceTab() {
   const [records, setRecords] = useState<FinanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -126,7 +129,11 @@ export default function FinanceTab() {
   }, [records, chartCategory]);
   const maxSubcategory = Math.max(...subcategories.map(x => x.value), 0);
   const [runningTotal, setRunningTotal] = useState(false);
-  const trend = useMemo(() => financeTrend(records.filter(r => (!chartCategory || r.category === chartCategory) && (!subcategory || subcategoryOf(r) === subcategory)), { today: localToday(), rateOf: currentRate, runningTotal }), [records, chartCategory, subcategory, runningTotal]);
+  // Remembered on this device, so the chart stays closed once it's closed.
+  const [trendOpen, setTrendOpen] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem("finance-trend-open") === "false") setTrendOpen(false); } catch {} }, []);
+  const toggleTrend = () => { setTrendOpen(!trendOpen); try { localStorage.setItem("finance-trend-open", String(!trendOpen)); } catch {} };
+  const trend = useMemo(() => financeTrend(records.filter(r => (!chartCategory || r.category === chartCategory) && (!subcategory || subcategoryOf(r) === subcategory)), { today: localToday(), rateOf: currentRate, nameOf: chargeName, runningTotal }), [records, chartCategory, subcategory, runningTotal]);
   const filtered = useMemo(() => records.filter(r => {
     const emptyAdPlaceholder = r.category === "Advertising" && r.amount === null && r.actual_amount === null && !r.campaign_start && !r.campaign_end && !r.notes && !r.description;
     return (!emptyAdPlaceholder || filter !== "All") && (filter === "All" || (filter === "Recurring" ? isRecurring(r) : r.category === filter)) && (!subcategory || subcategoryOf(r) === subcategory) && `${r.name} ${r.vendor} ${r.description} ${r.notes}`.toLowerCase().includes(query.toLowerCase());
@@ -234,16 +241,36 @@ export default function FinanceTab() {
     finally { setSaving(false); }
   }
 
+  async function removeRecord(record: FinanceRecord) {
+    setRemovingId(record.id); setNotice("");
+    try {
+      const response = await fetch("/api/admin/finance", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: record.id }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to remove this expense.");
+      setRecords(rows => rows.filter(row => row.id !== record.id));
+      setConfirmRemoveId("");
+      setNotice(`${record.name} removed.`);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to remove this expense."); }
+    finally { setRemovingId(""); }
+  }
+  // Says what goes with the expense, since its payments and receipts are deleted too.
+  const removalDetails = (record: FinanceRecord) => {
+    const payments = record.payment_instances?.length || 0, receipts = record.receipt_paths?.length || 0;
+    return [payments && `${payments} ${payments === 1 ? "payment" : "payments"}`, receipts && `${receipts} ${receipts === 1 ? "receipt" : "receipts"}`].filter(Boolean).join(" and ");
+  };
+
   const renderRecord = (record: FinanceRecord, inSection = false) => <div key={record.id} className="border-b border-white/[.06] last:border-0">
+        {confirmRemoveId === record.id ? <div role="group" aria-label={`Confirm removing ${record.name}`} className="flex min-h-14 flex-wrap items-center justify-between gap-2 border border-[#FF4D5E] bg-[#FF4D5E]/[.12] px-3 py-2 text-xs sm:px-5"><span className="min-w-0 break-words font-semibold text-white">Remove {record.name}{record.vendor ? ` (${record.vendor})` : ""}{removalDetails(record) ? ` with its ${removalDetails(record)}` : ""}? This can&apos;t be undone.</span><span className="flex items-center gap-2"><button type="button" autoFocus disabled={removingId === record.id} onClick={() => setConfirmRemoveId("")} className="rounded-md border border-white/15 px-3 py-1.5 font-semibold text-white/75 hover:text-white disabled:opacity-50">Cancel</button><button type="button" disabled={removingId === record.id} onClick={() => void removeRecord(record)} className="rounded-md bg-[#FF4D5E] px-3 py-1.5 font-semibold text-black disabled:opacity-50">{removingId === record.id ? "Removing…" : "Remove"}</button></span></div> :
         <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-3 transition hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:gap-4 sm:px-5">
+          <div className="flex min-w-0 items-center gap-1"><button type="button" title="Remove expense" aria-label={`Remove ${record.name}${record.vendor ? ` from ${record.vendor}` : ""}`} onClick={() => setConfirmRemoveId(record.id)} className="-ml-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-base leading-none text-white/45 transition hover:bg-[#FF4D5E]/15 hover:text-[#FF4D5E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]">×</button>
           <button type="button" onClick={() => hasPayments(record) ? void togglePayments(record) : openEdit(record)} aria-expanded={hasPayments(record) ? expandedId === record.id : undefined} className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]">
           <span className="flex min-w-0 items-center gap-2.5">{record.thumbnail_url && <img src={record.thumbnail_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" loading="lazy" />}<span className="min-w-0"><span className="block truncate text-sm font-semibold">{record.name}</span>{!inSection && <span className="block truncate text-xs text-white/45">{record.vendor || "Vendor not set"}</span>}</span></span>
           {hasPayments(record) && <ChevronDown size={15} className={`shrink-0 text-white/40 transition-transform ${expandedId === record.id ? "rotate-180" : ""}`}/>}
-          </button>
+          </button></div>
           <span className={`inline-flex justify-self-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${categoryTone[record.category]}`}>{record.category}</span>
           <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{filter === "Recurring" ? <>{exactCash(recurringCost(record, recurringView))}{recurringView === "monthly" && record.frequency === "annual" && <span className="block text-[10px] font-normal text-white/45">{exactCash(currentRate(record))}/yr</span>}</> : record.payment_instances?.some(payment => !isUpcoming(payment)) ? cash(trackedAmount(record)) : actual(record) !== null ? cash(actual(record)!) : record.amount !== null ? cash(record.amount) : "—"}</span>
           <span className="flex items-center gap-1"><input ref={node => { receiptInputs.current[record.id] = node; }} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" aria-label={`Choose receipt for ${record.name}`} onChange={event => void uploadReceipt(record, event.currentTarget.files?.[0])}/><button type="button" title="Add receipt" aria-label={`Add receipt to ${record.name}`} disabled={receiptBusyId === record.id} onClick={() => receiptInputs.current[record.id]?.click()} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 text-[#ff9dcd] transition hover:border-[#FD52AF]/50 hover:bg-[#FD52AF]/10 disabled:opacity-40"><Plus size={16}/></button></span>
-        </div>
+        </div>}
         {hasPayments(record) && expandedId === record.id && <div className="border-t border-white/[.06] bg-black/20 px-4 py-3 sm:px-6">
           <div className="mb-3 flex items-center justify-between gap-3"><p className="text-xs font-semibold text-white/70">{record.category === "Software" ? "Payment history" : "Purchase history"}<span className="ml-2 font-normal text-white/40">{pastPayments(record.id).length} {pastPayments(record.id).length === 1 ? "entry" : "entries"}</span></p><span className="flex shrink-0 items-center gap-4"><button type="button" aria-expanded={addingPaymentId === record.id} onClick={() => setAddingPaymentId(current => current === record.id ? "" : record.id)} className="text-xs text-[#ff9dcd] hover:text-white">{addingPaymentId === record.id ? "Cancel" : "+ Add"}</button><button type="button" onClick={() => openEdit(record)} className="text-xs text-[#ff9dcd] hover:text-white">Edit item</button></span></div>
           {paymentRows[record.id] ? paymentRows[record.id].length ? <div className="mb-4 space-y-2.5">
@@ -260,7 +287,7 @@ export default function FinanceTab() {
     const panelId = `finance-vendor-${vendor.toLowerCase().replace(/[^a-z]+/g, "-")}`;
     return <div key={vendor} className="border-b border-white/[.06] last:border-0">
       <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpenVendor(open ? "" : vendor)} className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_2rem] items-center gap-2 px-3 py-3 text-left transition hover:bg-white/[.025] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF] sm:grid-cols-[minmax(0,1fr)_9rem_8rem_2rem] sm:gap-4 sm:px-5">
-        <span className="flex min-w-0 items-center gap-2.5"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{vendor}</span><span className="block truncate text-xs text-white/45">{items.map(record => record.name).join(" · ")}</span></span><ChevronDown size={15} className={`shrink-0 text-white/40 transition-transform ${open ? "rotate-180" : ""}`}/></span>
+        <span className="flex min-w-0 items-center gap-2.5 pl-[1.875rem]"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{vendor}</span><span className="block truncate text-xs text-white/45">{items.map(record => record.name).join(" · ")}</span></span><ChevronDown size={15} className={`shrink-0 text-white/40 transition-transform ${open ? "rotate-180" : ""}`}/></span>
         <span className={`inline-flex justify-self-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${categoryTone[items[0].category]}`}>{items[0].category}</span>
         <span className="min-w-16 text-right text-sm font-semibold tabular-nums">{filter === "Recurring" ? <>{exactCash(sum(record => recurringCost(record, recurringView)))}{recurringView === "monthly" && items.every(record => record.frequency === "annual") && <span className="block text-[10px] font-normal text-white/45">{exactCash(sum(currentRate))}/yr</span>}</> : cash(sum(trackedAmount))}</span>
       </button>
@@ -303,12 +330,15 @@ export default function FinanceTab() {
       </> : <div role="group" aria-label="Tracked costs by category; select a category to filter the expense tracker" className="grid grid-cols-4 gap-2 sm:gap-8 sm:px-8">{breakdown.map(({ category, value }) => { const color = categoryColors[category]; const height = maxBreakdown ? Math.max(value / maxBreakdown * 100, value ? 3 : 0) : 0; const selected = chartCategory === category; return <button type="button" key={category} aria-pressed={selected} onClick={() => setFilter(selected ? "All" : category)} className="group flex min-w-0 flex-col items-center justify-end gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#FD52AF]"><div className="flex h-20 w-full max-w-28 flex-col justify-end"><span className="mb-1 text-center text-xs font-semibold tabular-nums transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{cash(value)}</span><div className="relative w-full overflow-hidden rounded-t-lg transition-[height,filter,box-shadow] group-hover:brightness-110" style={{ height: `${height}%`, minHeight: value ? 3 : 0, backgroundColor: color, boxShadow: value && selected ? "inset 0 0 1.25rem rgba(255,255,255,.65)" : undefined, filter: selected ? "brightness(1.15)" : undefined }}/></div><span className="text-center text-[.65rem] font-semibold transition-[text-shadow] sm:text-sm" style={{ color, textShadow: selected ? `0 0 8px ${color}, 0 0 20px ${color}99` : undefined }}>{category}</span></button>; })}</div>}</div>
     </section>
 
-    {!loading && !loadError && records.length > 0 && <section aria-label="Spending over time" className="rounded-xl border border-white/[.08] bg-[#111114]/70 px-3 py-3 sm:px-5">
+    {!loading && !loadError && records.length > 0 && <section aria-label="Spending over time" className="rounded-xl border border-white/[.08] bg-[#111114]/70 px-3 py-1 sm:px-5">
+      <button type="button" aria-expanded={trendOpen} aria-controls="finance-trend" onClick={toggleTrend} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-left text-sm font-bold text-white/85 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF]">Spending over time<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`h-5 w-5 shrink-0 text-[#FD52AF] transition-transform ${trendOpen ? "rotate-180" : ""}`}><path d="m5 7 5 5 5-5"/></svg></button>
+      {trendOpen && <div id="finance-trend" className="pb-2">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="Category to chart" className="flex flex-wrap gap-1">{(["All", ...categories] as const).map(item => { const on = item === "All" ? !chartCategory : chartCategory === item; return <button key={item} type="button" aria-pressed={on} onClick={() => setFilter(item)} className={`min-h-8 rounded-md px-2.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FD52AF] ${on ? "bg-white/10" : "opacity-60 hover:opacity-100"}`} style={{ color: item === "All" ? "#FFFFFF" : categoryColors[item] }}>{item === "All" ? "Total" : item}</button>; })}</div>
         <div role="group" aria-label="Spending over time view" className="flex rounded-lg bg-white/[.05] p-0.5">{([["Per month", false], ["Running total", true]] as const).map(([label, value]) => <button key={label} type="button" aria-pressed={runningTotal === value} onClick={() => setRunningTotal(value)} className={`rounded-md px-2.5 py-1 text-xs ${runningTotal === value ? "bg-white/10 text-white" : "text-white/45 hover:text-white"}`}>{label}</button>)}</div>
       </div>
-      <FinanceTrendChart label={subcategory || chartCategory || "Total"} color={chartCategory ? categoryColors[chartCategory] : "#FD52AF"} points={trend.points} now={trend.now} undated={trend.undated}/>
+      <FinanceTrendChart label={subcategory || chartCategory || "Total"} color={chartCategory ? categoryColors[chartCategory] : "#FD52AF"} points={trend.points} now={trend.now} undated={trend.undated} charges={trend.charges} colorOf={category => categoryColors[category as Category]}/>
+      </div>}
     </section>}
 
     {upcomingRenewals.length > 0 && <details className="rounded-xl border border-white/[.08] bg-[#111114]/70 px-4 py-3"><summary className="cursor-pointer text-xs font-semibold text-white/75">Upcoming renewals <span className="ml-1 font-normal text-white/40">{upcomingRenewals.length}</span></summary><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{upcomingRenewals.map(r => <button key={r.id} onClick={() => openEdit(r)} className="flex items-center justify-between gap-3 rounded-lg bg-white/[.03] px-3 py-2 text-left text-xs hover:bg-white/[.06]"><span className="truncate">{r.vendor || r.name}</span><span className="shrink-0 text-white/50">{dateLabel(r.renewal_date)}</span></button>)}</div></details>}
