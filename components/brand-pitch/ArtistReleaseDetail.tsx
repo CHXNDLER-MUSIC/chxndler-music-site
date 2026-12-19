@@ -178,6 +178,10 @@ export default function ArtistReleaseDetail({
     : acousticAudioSrc ? getCardImageUrl(`${release.title} (ACOUSTIC)`) : null;
   const collectibleCardArt = activeRemix?.cardArt || (isAcoustic && acousticCardArt ? acousticCardArt : release.cardArt);
   const activeRemixCardIndex = activeRemix ? remixCardVariants.findIndex(variant => variant.label === activeRemix.label) : -1;
+  // In the listening room the song name matches its version button's color.
+  const titleTone = listeningRoom
+    ? (activeRemix ? "#C4A7FF" : isInstrumental ? "#FF66B8" : isAcoustic ? "#38B6FF" : "#F2EF1D")
+    : isAcoustic ? "#38B6FF" : PINK;
   const displayTitle = activeRemix?.title || (isAcoustic ? `${release.title} (ACOUSTIC)` : release.title);
   const nowPlaying = activeRemix
     ? { title: activeRemix.title, artist: release.artist || "CHXNDLER", artwork: displayCover }
@@ -309,7 +313,7 @@ export default function ArtistReleaseDetail({
     <div ref={rootRef} className={`${onlyAvailableTabs ? "mx-auto w-full max-w-[640px] px-4 sm:px-6" : ""} ${listeningRoom ? `listening-room ${showCollabRequest ? "has-collab" : ""}` : ""}`}>
       {listeningRoom&&detailTabs.length>0&&<nav role="tablist" aria-label="Song details" className="mx-auto mb-3 grid w-full gap-1 rounded-full border border-white/10 bg-transparent p-1 listening-tabs" style={{gridTemplateColumns:`repeat(${detailTabs.length + (onBack ? 1 : 0)}, minmax(0,1fr))`}}>
         {onBack && <button type="button" aria-label="Back to Open for Collab" onClick={onBack} className="listening-back" style={{ color: "rgba(255,255,255,.8)" }}>←</button>}
-        {detailTabs.map(([key, label]) => { const tabColor = key === "lyrics" ? "#F2EF1D" : key === "collectible" ? "#38B6FF" : PINK; return <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { if (listeningRoom) playCollabClickSound(); else playClick(); setDetailTab(current => listeningRoom ? key : current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: tabColor, background: `${tabColor}24`, boxShadow: `inset 0 0 0 1px ${tabColor}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>; })}
+        {detailTabs.map(([key, label]) => { const tabColor = key === "lyrics" ? "#F2EF1D" : key === "collectible" ? "#38B6FF" : PINK; return <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { if (listeningRoom) playCollabClickSound(); else playClick(); setDetailTab(current => listeningRoom ? key : current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: `color-mix(in srgb, ${tabColor} 55%, #fff)`, textShadow: `0 0 .35em ${tabColor}, 0 0 .9em ${tabColor}`, background: `${tabColor}33`, boxShadow: `inset 0 0 0 1px ${tabColor}` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>; })}
       </nav>}
       {onlyAvailableTabs && detailTabs.length > 0 && <nav role="tablist" aria-label="Song details" className="mx-auto mb-5 grid w-full gap-1 rounded-full border border-white/10 bg-black/55 p-1" style={{gridTemplateColumns:`repeat(${detailTabs.length}, minmax(0,1fr))`}}>
         {detailTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={detailTab === key} aria-controls={`invitation-panel-${release.slug}`} onClick={() => { playClick(); setDetailTab(current => current === key ? null : key); }} onMouseEnter={playHover} className="rounded-full px-2 py-3 text-[0.62rem] font-black uppercase tracking-[0.12em] transition-all sm:text-xs" style={detailTab === key ? { color: PINK, background: "rgba(255,62,165,.14)", boxShadow: `inset 0 0 0 1px ${PINK}88` } : { color: "rgba(255,255,255,.7)" }}>{label}</button>)}
@@ -318,8 +322,8 @@ export default function ArtistReleaseDetail({
       <div id={listeningRoom && detailTab === "about" ? `invitation-panel-${release.slug}` : undefined} role={listeningRoom && detailTab === "about" ? "tabpanel" : undefined} className={`grid grid-cols-1 gap-[1.25rem] sm:gap-[2rem] items-center ${listeningRoom ? "listening-hero" : ""} ${listeningRoom && detailTab && detailTab !== "about" ? "listening-tab-content-hidden" : ""}`}>
         {/* Invitation covers open a larger artwork view. */}
         {onlyAvailableTabs || listeningRoom ? (listeningRoom && detailTab && detailTab !== "about" ? null : <div className={`mx-auto w-full ${listeningRoom ? "listening-art-cell min-[901px]:max-w-[min(42rem,74dvh)]" : "max-w-[20.5rem]"}`} style={listeningRoom ? { "--versions-height": availableAudioVersions.length > 3 ? "5.5rem" : availableAudioVersions.length > 1 ? "3.25rem" : "0rem" } as React.CSSProperties : undefined}>
-          {listeningRoom ? <TiltSpinCard className="w-full" maxRotateX={10} maxRotateY={18} style={{ touchAction: "pan-y", width: "var(--art-width, 100%)" }}>
-            {/* Drag to tilt. It is already as large as the screen allows, so there is no enlarged view. */}
+          {listeningRoom ? <TiltSpinCard className="w-full" maxRotateX={24} maxRotateY={24} perspective={1400} style={{ width: "var(--art-width, 100%)" }}>
+            {/* Drag any direction to tilt, including up and down by touch. It is already as large as the screen allows, so there is no enlarged view. */}
             <div className="listening-cover listening-artwork relative mx-auto block overflow-hidden rounded-xl border border-white/10 bg-black/40" style={{ aspectRatio: "1 / 1", boxShadow: "0 1.5rem 3rem rgba(0,0,0,.35)" }}>
               <img src={displayCover} alt={`${displayTitle} cover artwork`} className="absolute inset-0 h-full w-full object-contain" data-no-lazy="" draggable={false} />
               <HoloShine travel={15} className="relative aspect-square w-full" />
@@ -336,7 +340,7 @@ export default function ArtistReleaseDetail({
             <img src={displayCover} alt={`${release.title} cover artwork`} className="absolute inset-0 h-full w-full object-cover" data-no-lazy="" draggable={false} />
             <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/20 group-hover:opacity-100 group-active:!opacity-0"><span className="rounded-full bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-black">⤢ View Artwork</span></span>
           </button>}
-          {listeningRoom && availableAudioVersions.length > 1 && <div className="listening-audio-versions mx-auto mt-1 flex w-full min-w-0 flex-wrap justify-center gap-1 rounded-full border border-white/10 bg-black/35 p-1" role="group" aria-label="Audio version">
+          {listeningRoom && availableAudioVersions.length > 1 && <div className="listening-audio-versions mx-auto mt-1 flex w-full min-w-0 flex-wrap justify-center gap-2 p-1" role="group" aria-label="Audio version">
             {availableAudioVersions.map(version => {
               const isActive = version.variant ? activeRemixKey === version.variant.key : version.key === "instrumental" ? isInstrumental : version.key === "acoustic" ? isAcoustic && !isInstrumental : !activeRemixKey && !isAcoustic && !isInstrumental;
               const tone = version.variant ? "#C4A7FF" : version.key === "acoustic" ? "#38B6FF" : version.key === "instrumental" ? "#FF66B8" : "#F2EF1D";
@@ -415,7 +419,7 @@ export default function ArtistReleaseDetail({
         )}
 
         <div className={`min-w-0 w-full mx-auto ${onlyAvailableTabs ? "max-w-[40rem] text-center" : "max-w-[42rem]"} ${listeningRoom ? "listening-info" : ""}`}>
-          <h3 className="font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words" style={{ color: isAcoustic ? "#38B6FF" : "#ff3ea5", textShadow: listeningRoom ? neonGlow(isAcoustic ? "#38B6FF" : "#ff3ea5") : isAcoustic ? "0 0 22px rgba(56,182,255,.22)" : "0 0 22px rgba(255,62,165,.22)" }}>
+          <h3 className="font-sans mt-[0.25rem] text-[1.5rem] sm:text-[2.25rem] font-bold uppercase leading-tight tracking-[0.015em] break-words" style={{ color: titleTone, textShadow: listeningRoom ? neonGlow(titleTone) : isAcoustic ? "0 0 22px rgba(56,182,255,.22)" : "0 0 22px rgba(255,62,165,.22)" }}>
             {displayTitle}
           </h3>
           {(artistLine !== undefined || !listeningRoom) && <p className="text-[0.6875rem] font-bold tracking-[0.2em] uppercase text-white" style={{ color: "#fff", textShadow: listeningRoom ? "0 0 .6em rgba(255,255,255,.5), 0 2px 8px rgba(0,0,0,.85)" : undefined }}>
@@ -641,8 +645,8 @@ export default function ArtistReleaseDetail({
           /* The song name, text and streaming links sit just above the track bar; the cover takes the space left over. */
           .listening-room{display:flex;flex-direction:column;box-sizing:border-box;min-height:100dvh}
           .listening-room>:global(*){flex-shrink:0}
-          .listening-hero{flex:1 0 auto;grid-template-areas:"art" "info" "instr";grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(17rem,1fr) auto auto;gap:.35rem;justify-items:center}
-          .listening-art-cell{--art-width:min(100cqw - 1.5rem,100cqh - var(--versions-height) - 1rem);container-type:size;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center}
+          .listening-hero{flex:1 0 auto;grid-template-areas:"art" "info" "instr";grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(17rem,1fr) auto auto;gap:0;justify-items:center}
+          .listening-art-cell{--art-width:min(100cqw - 1.5rem,100cqh - var(--versions-height) - 1rem);container-type:size;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
           .listening-audio-versions{width:calc(100% - 1.5rem);max-width:24rem}
           .listening-info{width:100%;max-width:40rem;text-align:center}
           .listening-player{width:min(100%,25rem);margin-left:auto;margin-right:auto}

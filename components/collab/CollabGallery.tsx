@@ -916,9 +916,12 @@ function CollabGalleryContent({
         .collab-grid .collab-cover img{animation:none!important}
         @media(max-width:520px){.collab-tabs button{min-width:0;white-space:nowrap;font-size:clamp(.68rem,3.15vw,.82rem);letter-spacing:.045em;padding:.58rem .15rem;line-height:1.1}.collab-release-tabs button{font-size:.88rem;padding:.75rem .6rem}.collab-wordmark{font-size:.92rem}.collab-heading{font-size:.68rem}}
         /* The play bar stays at the bottom of the screen, so the page leaves room for it. */
-        .collab-page{padding-bottom:calc(5rem + env(safe-area-inset-bottom))}
+        .collab-page{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(4rem + env(safe-area-inset-bottom))}
+        .collab-page>section,.collab-empty{width:100%;flex-shrink:0}
+        /* Takes up the leftover height, so the link sits right above the play bar. */
+        .collab-page>.collab-extra-cta{width:100%;margin-top:auto;padding-top:.75rem}
         .collab-mini-player{position:fixed;z-index:60;left:0;right:0;bottom:0;box-sizing:border-box;width:100%;max-width:none;flex-direction:row;align-items:center;gap:.65rem;margin:0;padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom));padding-inline:max(1rem,calc((100% - 48rem) / 2));border-top:1px solid rgba(255,62,165,.34);background:rgba(10,10,15,.96);backdrop-filter:blur(16px)}.collab-mini-player>button{width:2.5rem;height:2.5rem}.collab-mini-track{flex:1;min-width:0}
-        @media(max-width:600px){.collab-heading{margin-bottom:.7rem}.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.75rem 0 1rem}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-release-tabs{margin-bottom:.5rem}.collab-extra-cta{margin-top:.75rem}}
+        @media(max-width:600px){.collab-heading{margin-bottom:.7rem}.collab-carousel-shell{padding:0}.collab-carousel-track{padding:.75rem 0 1rem}.collab-arrow{width:2.35rem;height:2.35rem;font-size:1.7rem}.collab-song-info{margin-top:.25rem}.collab-song-description{font-size:.82rem}.collab-release-tabs{margin-bottom:.5rem}}
         @media(prefers-reduced-motion:reduce){.collab-cover img,.collab-tabs button,.collab-carousel-track,.collab-carousel-slide{transition:none}.collab-artwork-open img,.collab-grid .collab-cover img,.collab-video-card>img{animation:none!important;will-change:auto}.collab-shooting-stars{display:none}.collab-arrow,.collab-explore-song,.collab-wordmark{animation:none}}
       `}</style>
     </main>

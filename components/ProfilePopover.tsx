@@ -1417,7 +1417,7 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
           </div>
 
           {/* Stats Row - Daily Streak, HeartCoins, Soul Stars */}
-          <div className="flex items-center justify-between px-2 py-1.5 mb-0">
+          <div className="flex items-start justify-between px-2 py-1.5 mb-0">
             {/* Daily Streak - Left */}
             <div className="flex flex-col items-center">
               <div className="flex items-center gap-1.5">
@@ -1478,13 +1478,13 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
                 </span>
               </div>
               <span
-                className="text-sm font-medium"
+                className="text-center text-sm font-medium leading-tight"
                 style={{
                   color: '#FFFFFF',
                   textShadow: '0 0 8px rgba(255,255,255,0.9), 0 0 16px rgba(255,255,255,0.5)'
                 }}
               >
-                HeartCoins Earned
+                HeartCoins<br />Earned
               </span>
             </div>
 
@@ -2779,10 +2779,11 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
           )}
 
 
-          {/* Buttons Container */}
+          {/* Buttons Container: sits at the bottom of the display */}
           <div
-            className="mt-0.5"
+            className="mt-auto shrink-0 pt-2"
             style={{
+              paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
               visibility: (showRelicsInline || showMerchInline || showElementMenu || showElementInfo) ? 'hidden' : 'visible'
             }}
           >
@@ -2792,7 +2793,7 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
                 onMouseEnter={() => {
                   try { sfx.play('hover', 0.3); } catch {}
                 }}
-                className="w-full px-4 py-2 rounded-lg font-semibold transition-all duration-200 hover:scale-105 active:scale-95 mb-1"
+                className="w-full px-4 py-3.5 rounded-lg font-semibold transition-all duration-200 hover:scale-105 active:scale-95 mb-2"
                 style={{
                   background: 'linear-gradient(135deg, rgba(0,255,255,0.25), rgba(0,255,255,0.15))',
                   border: '1px solid rgba(0,255,255,0.5)',

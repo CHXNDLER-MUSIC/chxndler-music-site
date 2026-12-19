@@ -51,7 +51,6 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
   const [notice, setNotice] = useState<{ text: string; error: boolean; undo?: Move[] } | null>(null);
   const [drag, setDrag] = useState<{ song: ScheduleSong; over: string } | null>(null);
   const [year, setYear] = useState("");
-  const [month, setMonth] = useState("");
   const [headerBottom, setHeaderBottom] = useState(0);
   const contentRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
@@ -72,7 +71,7 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
     ...open.map(date => ({ date, song: null as ScheduleSong | null })),
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.song?.title || "").localeCompare(b.song?.title || "")), [songs, open]);
   const years = useMemo(() => [...new Set([...entries.map(entry => entry.date.slice(0, 4)), ...(year ? [year] : [])])].sort(), [entries, year]);
-  const inFilter = (date: string) => (!year || date.slice(0, 4) === year) && (!month || date.slice(5, 7) === month);
+  const inFilter = (date: string) => !year || date.slice(0, 4) === year;
   const visible = entries.filter(entry => inFilter(entry.date));
   const previous = visible.filter(entry => entry.date < today);
   const upcoming = visible.filter(entry => entry.date >= today);
@@ -123,7 +122,7 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
     if (!marker) { row.scrollLeft = 0; return; }
     // Leave the latest release or two visible to the left of today.
     row.scrollLeft += marker.getBoundingClientRect().left - row.getBoundingClientRect().left - row.clientWidth * 0.4;
-  }, [hasSongs, year, month]);
+  }, [hasSongs, year]);
 
   async function patchDate({ song, date }: Move) {
     const response = await fetch("/api/admin/song-tracker", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ songId: song.id, release_date: date }) });
@@ -226,12 +225,12 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
       <Cover song={song} dim={song.is_released}/>
       <span className="mt-2 line-clamp-2 min-h-[2.5em] text-xs font-bold leading-tight text-white sm:text-sm">{song.title}</span>
       <span className="mt-1 text-[.7rem] tabular-nums text-white/60">{date ? dateLabel(date) : "No date yet"}</span>
-      <span className={`mt-1 text-[.7rem] font-bold ${tone}`}>{status}</span>
+      {status && <span className={`mt-1 text-[.7rem] font-bold ${tone}`}>{status}</span>}
     </>;
     if (song.is_released) return <div className={`${card} border-[#34D399] bg-white/[.02]`}>{details("Released", "text-emerald-300")}</div>;
     const selected = editing?.id === song.id;
     const overdue = !!date && date < today;
-    return <div data-drop={date ? `song:${song.id}` : undefined} className="flex shrink-0"><button type="button" onPointerDown={event => startDrag(event, song)} onContextMenu={event => { if (draggingRef.current) event.preventDefault(); }} aria-pressed={selected} aria-label={`${date ? `Change release date for ${song.title}, ${dateLabel(date)}` : `Set release date for ${song.title}`}`} disabled={!!busyId} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } setEditing(selected ? null : { id: song.id, date: date || suggestedDates[0] || open[0] || "" }); }} className={`${card} cursor-grab select-none transition [-webkit-touch-callout:none] hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60 ${drag?.song.id === song.id ? "opacity-40" : ""} ${drag?.over === `song:${song.id}` ? "border-[#FD52AF] bg-[#FD52AF]/25 ring-2 ring-[#FD52AF]" : selected ? "border-[#FD52AF] bg-[#FD52AF]/10" : overdue ? "border-amber-200/40 bg-white/[.03]" : "border-white/[.12] bg-white/[.03]"}`}>{details(overdue ? "Not released yet" : date ? "Change date" : "Set date", overdue ? "text-amber-200" : "text-[#ff8bc4]")}</button></div>;
+    return <div data-drop={date ? `song:${song.id}` : undefined} className="flex shrink-0"><button type="button" onPointerDown={event => startDrag(event, song)} onContextMenu={event => { if (draggingRef.current) event.preventDefault(); }} aria-pressed={selected} aria-label={`${date ? `Change release date for ${song.title}, ${dateLabel(date)}` : `Set release date for ${song.title}`}`} disabled={!!busyId} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } setEditing(selected ? null : { id: song.id, date: date || suggestedDates[0] || open[0] || "" }); }} className={`${card} cursor-grab select-none transition [-webkit-touch-callout:none] hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60 ${drag?.song.id === song.id ? "opacity-40" : ""} ${drag?.over === `song:${song.id}` ? "border-[#FD52AF] bg-[#FD52AF]/25 ring-2 ring-[#FD52AF]" : selected ? "border-[#FD52AF] bg-[#FD52AF]/10" : overdue ? "border-amber-200/40 bg-white/[.03]" : "border-white/[.12] bg-white/[.03]"}`}>{details(overdue ? "Not released yet" : date ? "" : "Set date", overdue ? "text-amber-200" : "text-[#ff8bc4]")}</button></div>;
   }
 
   const openCard = (date: string) => <div data-drop={`open:${date}`} className={`${card} border-dashed ${drag?.over === `open:${date}` ? "border-[#FD52AF] bg-[#FD52AF]/25 ring-2 ring-[#FD52AF]" : "border-[#FD52AF]/50 bg-[#FD52AF]/[.04]"}`}>
@@ -261,11 +260,10 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
 
   return createPortal(<div className="fixed inset-0 z-[900] flex flex-col items-center bg-black/80 p-3 backdrop-blur-sm sm:px-6" style={{ paddingTop: `calc(${headerBottom}px + 0.75rem)` }} onClick={onClose}>
     <section role="dialog" aria-modal="true" aria-label="Releases" onClick={event => event.stopPropagation()} className="flex max-h-full min-h-0 w-full min-w-0 max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-[#FD52AF]/25 bg-[#09090c] text-white shadow-2xl">
-      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2 sm:px-6"><h2 className="order-1 mr-auto text-xl font-black tracking-tight sm:text-2xl">RELEASES</h2><div className="order-3 flex w-full items-center gap-2 sm:order-2 sm:w-auto"><p aria-live="polite" className="mr-auto flex items-baseline gap-1.5 sm:mr-4"><b className="text-2xl font-black tabular-nums text-white">{loading && !hasSongs ? "—" : songCount}</b><span className="text-xs font-bold text-white/60">{songCount === 1 ? "SONG" : "SONGS"}</span></p><select aria-label="Filter releases by year" value={year} onChange={event => setYear(event.target.value)} className={filterSelect(!!year)}><option value="">Year</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select><select aria-label="Filter releases by month" value={month} onChange={event => setMonth(event.target.value)} className={filterSelect(!!month)}><option value="">Month</option>{MONTHS.map((name, index) => <option key={name} value={String(index + 1).padStart(2, "0")}>{name}</option>)}</select></div><button ref={closeRef} type="button" aria-label="Close releases" onClick={onClose} className="order-2 grid h-11 w-11 place-items-center rounded-lg text-3xl leading-none text-white/70 sm:order-3 hover:bg-white/[.06] hover:text-white">×</button></header>
+      <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-4 py-2 sm:px-6"><div className="mr-auto flex items-baseline gap-3"><h2 className="text-xl font-black tracking-tight sm:text-2xl">RELEASES</h2><p aria-live="polite" className="flex items-baseline gap-1.5 whitespace-nowrap"><b className="text-2xl font-black tabular-nums text-white">{loading && !hasSongs ? "—" : songCount}</b><span className="text-xs font-bold text-white/60">{songCount === 1 ? "SONG" : "SONGS"}</span></p></div><select aria-label="Filter releases by year" value={year} onChange={event => setYear(event.target.value)} className={filterSelect(!!year)}><option value="">Year</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select><button ref={closeRef} type="button" aria-label="Close releases" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-3xl leading-none text-white/70 hover:bg-white/[.06] hover:text-white">×</button></header>
       <div ref={contentRef} className="min-h-0 overflow-y-auto overscroll-contain py-4">
         {notice && <p role={notice.error ? "alert" : "status"} className={`mb-3 px-4 text-sm sm:px-6 ${notice.error ? "text-red-200" : "text-emerald-200"}`}>{notice.text}{notice.undo && <button type="button" disabled={!!busyId} onClick={() => void applyMoves(notice.undo!, "Change undone.", false)} className="ml-1 min-h-11 rounded-lg px-3 font-bold text-[#FD52AF] hover:bg-white/[.06]">Undo</button>}</p>}
         {!hasSongs ? <p className="px-4 py-8 text-sm text-white/50 sm:px-6">{loading ? "Loading releases…" : "No songs to show."}</p> : <>
-          <p className="mb-3 px-4 text-xs text-white/60 sm:px-6">Drag a song to an open date, or onto another song to swap dates. Drop it in No date yet to remove its date. On a phone, press and hold first.</p>
           <div ref={rowRef} tabIndex={0} role="group" aria-label="Previous and upcoming releases" className="flex overflow-x-auto overscroll-x-contain px-4 pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/40 sm:px-6">
             {!visible.length && <p className="py-8 text-sm text-white/60">No releases or open Fridays here.</p>}
             <ul aria-label="Previous releases" className="flex shrink-0 empty:hidden">{previous.map(timelineItem)}</ul>

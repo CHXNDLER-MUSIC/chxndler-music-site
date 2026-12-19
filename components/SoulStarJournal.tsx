@@ -965,7 +965,7 @@ export default function SoulStarJournal({ isOpen, onClose, openWelcomeHome, onJo
           boxShadow: '0 0 15px #00FFFF, 0 0 30px #00FFFF60',
         }}
       >
-        {showHistory ? 'TODAY' : 'FULL LOG'}
+        {showHistory ? 'TODAY' : 'LOG'}
       </button>
 
       <div

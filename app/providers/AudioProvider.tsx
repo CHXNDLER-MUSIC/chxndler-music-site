@@ -464,6 +464,8 @@ type AudioControls = {
 
 const AudioCtx = createContext<(AudioState & AudioControls) | null>(null);
 
+const VOLUME_STORAGE_KEY = "mediaPlayer:volume";
+
 export function AudioProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [state, setState] = useState<AudioState>({
@@ -1206,6 +1208,15 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     a.style.display = "none";
     document.body.appendChild(a);
     audioRef.current = a;
+
+    // Start at the volume the listener last chose. A saved 0 is skipped so the site never opens silent.
+    try {
+      const saved = parseFloat(localStorage.getItem(VOLUME_STORAGE_KEY) || "");
+      if (saved > 0 && saved <= 1) {
+        a.volume = saved;
+        setState(s => ({ ...s, volume: saved }));
+      }
+    } catch {}
 
     const onTime = async () => {
       const currentTime = a.currentTime;
@@ -2053,6 +2064,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       // Also set volume on MediaPlayer's audio element (the actual playback element)
       const mediaPlayerAudio = document.querySelector<HTMLAudioElement>('audio[data-audio-player="1"]');
       if (mediaPlayerAudio) mediaPlayerAudio.volume = clampedVol;
+      try { localStorage.setItem(VOLUME_STORAGE_KEY, String(clampedVol)); } catch {}
       // Update state
       setState(s => ({ ...s, volume: clampedVol }));
     },

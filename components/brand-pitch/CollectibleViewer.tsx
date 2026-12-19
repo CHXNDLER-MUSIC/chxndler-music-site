@@ -127,7 +127,7 @@ export default function CollectibleViewer({
   // The height left over after the tabs, label and track bar around it.
   if (inline) return <div className="flex w-full flex-col items-center gap-4">
     {versionTabs}
-    {draggableCard("min(100%, 26rem, max(14rem, calc((100dvh - 19rem) * 63 / 88)))")}
+    {draggableCard("min(100%, 30rem, max(16rem, calc((100dvh - 15rem) * 63 / 88)))")}
   </div>;
 
   return (

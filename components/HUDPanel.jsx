@@ -2152,21 +2152,13 @@ const HUDPanel = React.memo(function HUDPanel({
     try { setProgress(audioManager?.currentTime || 0); } catch {}
   }, [audioManager?.currentTime]);
 
-  // Persist volume to localStorage when it changes, but ONLY for the main player.
-  // Avoid saving ambient (space-music.mp3) fades to 0 which would mute the main player later.
+  // Show the player's real volume. It is saved when the slider moves and restored by AudioProvider.
   useEffect(() => {
-    try {
-      if (typeof window === 'undefined') return;
-      const a = liveAudioRef.current;
-      const isAmbient = !!(a && a.getAttribute && a.getAttribute('data-ambient') === '1');
-      if (!isAmbient) {
-        localStorage.setItem(
-          VOLUME_STORAGE_KEY,
-          String(Math.max(0, Math.min(1, volume)))
-        );
-      }
-    } catch {}
-  }, [volume]);
+    const v = audioManager?.volume;
+    if (typeof v !== 'number') return;
+    setVolume(v);
+    if (v > 0) lastNonZeroVolumeRef.current = v;
+  }, [audioManager?.volume]);
 
   // Close HUD volume popover on outside click / Escape
   useEffect(() => {
@@ -4158,7 +4150,14 @@ const HUDPanel = React.memo(function HUDPanel({
                     ref={hudVolPopRef}
                     role="dialog"
                     aria-label="Adjust volume"
+                    // Dragging here must not move, select or click anything behind the slider
+                    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                    onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onTouchMove={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
                     style={{
+                      touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none',
                       position: 'fixed', left: hudPopoverPos.left, top: hudPopoverPos.top, transform: 'translateX(-50%)',
                       padding: '10px 10px', borderRadius: 12,
                       background: 'rgba(3,10,20,0.86)',
@@ -4192,6 +4191,8 @@ const HUDPanel = React.memo(function HUDPanel({
                         else if (e.key === 'ArrowDown') { e.preventDefault(); applyVol(Math.max(0, Math.min(1, volume - 0.05))); }
                       }}
                       onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        e.stopPropagation();
                         const el = e.currentTarget;
                         const playVol = () => { const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()); const last = hudVolumeSfxLastRef.current || 0; if (now - last > 120) { hudVolumeSfxLastRef.current = now; try { sfx.play('volume', 0.28); } catch {} } };
                         const applyFromClientY = (clientY) => {
@@ -4216,9 +4217,11 @@ const HUDPanel = React.memo(function HUDPanel({
                         const onUp = () => {
                           window.removeEventListener('pointermove', onMove);
                           window.removeEventListener('pointerup', onUp);
+                          window.removeEventListener('pointercancel', onUp);
                         };
                         window.addEventListener('pointermove', onMove);
                         window.addEventListener('pointerup', onUp, { once: true });
+                        window.addEventListener('pointercancel', onUp, { once: true });
                       }}
                       style={{ position: 'relative', width: 28, height: 120, cursor: 'pointer', touchAction: 'none', overflow: 'hidden', borderRadius: 12 }}
                     >
