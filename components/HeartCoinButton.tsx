@@ -3480,24 +3480,35 @@ export default function HeartCoinButton({ asChild = false, children, onClick, on
                               )}
                             </div>
                           ) : quest.quest_key === 'JOURNAL_ENTRY_OF_DAY' ? (
-                            <>
-                              <div className="relative">
-                                <div
-                                  className="absolute inset-0 rounded-full animate-pulse"
-                                  style={{
-                                    background: 'radial-gradient(circle, rgba(255,255,0,0.35) 0%, rgba(255,255,0,0.14) 40%, transparent 70%)',
-                                    transform: 'scale(1.25)',
-                                    filter: 'blur(2px)'
-                                  }}
-                                />
-                                <img
-                                  src="/elements/journal.webp"
-                                  alt=""
-                                  className="quest-icon relative"
-                                />
+                            <div className="flex flex-col">
+                              <div className="flex items-center gap-2">
+                                <div className="relative">
+                                  <div
+                                    className="absolute inset-0 rounded-full animate-pulse"
+                                    style={{
+                                      background: 'radial-gradient(circle, rgba(255,255,0,0.35) 0%, rgba(255,255,0,0.14) 40%, transparent 70%)',
+                                      transform: 'scale(1.25)',
+                                      filter: 'blur(2px)'
+                                    }}
+                                  />
+                                  <img
+                                    src="/elements/journal.webp"
+                                    alt=""
+                                    className="quest-icon relative"
+                                  />
+                                </div>
+                                ENTRY OF THE DAY
                               </div>
-                              ENTRY OF THE DAY
-                            </>
+                              {elementOfDay && (
+                                <div
+                                  className="quest-title-colored flex items-center gap-[.35em] text-[.8em] ml-[2.6em]"
+                                  style={{ ['--quest-color' as string]: SONG_OF_DAY_COLORS[elementOfDay] || '#FFFFFF' }}
+                                >
+                                  <img src={`/elements/${elementOfDay}.webp`} alt="" className="h-[1.6em] w-[1.6em] object-contain" />
+                                  {elementOfDay.toUpperCase()}
+                                </div>
+                              )}
+                            </div>
                           ) : (
                             <>{index + 1}. {quest.title}</>
                           )}

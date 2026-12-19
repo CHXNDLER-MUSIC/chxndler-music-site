@@ -950,7 +950,8 @@ export default function ProfilePopover({ isOpen, onClose, anchorElement, showRel
         <div
           className="profile-hologram-container overflow-y-auto overflow-x-hidden flex flex-col"
           style={{
-            width: 'min(92vw, 500px)',
+            // Same width as the Badges display
+            width: 'min(95vw, 700px)',
             height: '100%',
             padding: '16px 24px 0px 24px',
             borderRadius: 18,

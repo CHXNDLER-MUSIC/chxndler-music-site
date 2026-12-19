@@ -76,6 +76,14 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
   const visible = entries.filter(entry => inFilter(entry.date));
   const previous = visible.filter(entry => entry.date < today);
   const upcoming = visible.filter(entry => entry.date >= today);
+  // The first card of each month carries its label; the year shows on the first one and whenever it changes.
+  const monthLabels = new Map<string, string>();
+  visible.forEach(({ date, song }, index) => {
+    const before = visible[index - 1]?.date || "";
+    if (before.slice(0, 7) === date.slice(0, 7)) return;
+    const name = MONTHS[Number(date.slice(5, 7)) - 1].slice(0, 3).toUpperCase();
+    monthLabels.set(song?.id || date, before.slice(0, 4) === date.slice(0, 4) ? name : `${name} ${date.slice(0, 4)}`);
+  });
   const songCount = visible.filter(entry => entry.song).length;
   const suggestedDates = open.filter(inFilter).slice(0, 4);
   const editingSong = editing ? songs.find(song => song.id === editing.id) : undefined;
@@ -220,18 +228,36 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
       <span className="mt-1 text-[.7rem] tabular-nums text-white/60">{date ? dateLabel(date) : "No date yet"}</span>
       <span className={`mt-1 text-[.7rem] font-bold ${tone}`}>{status}</span>
     </>;
-    if (song.is_released) return <li key={song.id} className={`${card} border-[#34D399] bg-white/[.02]`}>{details("Released", "text-emerald-300")}</li>;
+    if (song.is_released) return <div className={`${card} border-[#34D399] bg-white/[.02]`}>{details("Released", "text-emerald-300")}</div>;
     const selected = editing?.id === song.id;
     const overdue = !!date && date < today;
-    return <li key={song.id} data-drop={date ? `song:${song.id}` : undefined} className="flex shrink-0 snap-start"><button type="button" onPointerDown={event => startDrag(event, song)} onContextMenu={event => { if (draggingRef.current) event.preventDefault(); }} aria-pressed={selected} aria-label={`${date ? `Change release date for ${song.title}, ${dateLabel(date)}` : `Set release date for ${song.title}`}`} disabled={!!busyId} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } setEditing(selected ? null : { id: song.id, date: date || suggestedDates[0] || open[0] || "" }); }} className={`${card} cursor-grab select-none transition [-webkit-touch-callout:none] hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60 ${drag?.song.id === song.id ? "opacity-40" : ""} ${drag?.over === `song:${song.id}` ? "border-[#FD52AF] bg-[#FD52AF]/25 ring-2 ring-[#FD52AF]" : selected ? "border-[#FD52AF] bg-[#FD52AF]/10" : overdue ? "border-amber-200/40 bg-white/[.03]" : "border-white/[.12] bg-white/[.03]"}`}>{details(overdue ? "Not released yet" : date ? "Change date" : "Set date", overdue ? "text-amber-200" : "text-[#ff8bc4]")}</button></li>;
+    return <div data-drop={date ? `song:${song.id}` : undefined} className="flex shrink-0"><button type="button" onPointerDown={event => startDrag(event, song)} onContextMenu={event => { if (draggingRef.current) event.preventDefault(); }} aria-pressed={selected} aria-label={`${date ? `Change release date for ${song.title}, ${dateLabel(date)}` : `Set release date for ${song.title}`}`} disabled={!!busyId} onClick={() => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } setEditing(selected ? null : { id: song.id, date: date || suggestedDates[0] || open[0] || "" }); }} className={`${card} cursor-grab select-none transition [-webkit-touch-callout:none] hover:bg-white/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60 ${drag?.song.id === song.id ? "opacity-40" : ""} ${drag?.over === `song:${song.id}` ? "border-[#FD52AF] bg-[#FD52AF]/25 ring-2 ring-[#FD52AF]" : selected ? "border-[#FD52AF] bg-[#FD52AF]/10" : overdue ? "border-amber-200/40 bg-white/[.03]" : "border-white/[.12] bg-white/[.03]"}`}>{details(overdue ? "Not released yet" : date ? "Change date" : "Set date", overdue ? "text-amber-200" : "text-[#ff8bc4]")}</button></div>;
   }
 
-  const openCard = (date: string) => <li key={`open-${date}`} data-drop={`open:${date}`} className={`${card} border-dashed ${drag?.over === `open:${date}` ? "border-[#FD52AF] bg-[#FD52AF]/25 ring-2 ring-[#FD52AF]" : "border-[#FD52AF]/50 bg-[#FD52AF]/[.04]"}`}>
+  const openCard = (date: string) => <div data-drop={`open:${date}`} className={`${card} border-dashed ${drag?.over === `open:${date}` ? "border-[#FD52AF] bg-[#FD52AF]/25 ring-2 ring-[#FD52AF]" : "border-[#FD52AF]/50 bg-[#FD52AF]/[.04]"}`}>
     <span className="grid aspect-square w-full place-items-center rounded-lg bg-[#FD52AF]/[.06] text-5xl font-extrabold text-[#FD52AF]" aria-hidden="true">+</span>
     <span className="mt-2 text-xs font-bold text-[#ff9dcd] sm:text-sm">Open</span>
     <span className="mt-1 text-[.7rem] tabular-nums text-white/60">{dateLabel(date)}</span>
     {unscheduled.length > 0 && <select aria-label={`Choose a song for ${dateLabel(date)}`} value="" disabled={!!busyId} onChange={event => { const picked = unscheduled.find(item => item.id === event.target.value); if (picked) void save(picked, date); }} className="mt-auto min-h-11 w-full appearance-none rounded-lg border border-[#FD52AF]/40 bg-[#17171c] px-2 text-center text-base font-bold text-[#ff9dcd] disabled:opacity-50 sm:text-xs"><option value="">Pick a song</option>{unscheduled.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>}
-  </li>;
+  </div>;
+
+  /** A release on the timeline: its dot on the line, with the card below. Side padding instead of a gap keeps the line unbroken. */
+  function timelineItem({ date, song }: { date: string; song: ScheduleSong | null }) {
+    const past = date < today;
+    const target = !!drag?.over && drag.over === (song ? `song:${song.id}` : `open:${date}`);
+    const month = monthLabels.get(song?.id || date);
+    const dot = target ? "scale-[1.75] bg-white shadow-[0_0_.4rem_#fff,0_0_1rem_#FD52AF,0_0_1.75rem_#FD52AF]"
+      : !song ? "border-2 border-dashed border-[#FD52AF] bg-[#09090c]"
+      : song.is_released ? "bg-[#34D399] shadow-[0_0_.6rem_#34D399]"
+      : past ? "bg-amber-200 shadow-[0_0_.6rem_#fde68a]"
+      : "bg-[#FD52AF] shadow-[0_0_.6rem_#FD52AF]";
+    const line = `h-0.5 flex-1 ${past ? "bg-[#34D399]/50" : "bg-[#FD52AF]/50"}`;
+    return <li key={song?.id || `open-${date}`} className="flex shrink-0 snap-start flex-col">
+      <span aria-hidden="true" className={`h-4 text-center text-xs font-extrabold leading-4 tracking-[.12em] ${past ? "text-[#34D399]" : "text-[#FD52AF]"}`}>{month}</span>
+      <span aria-hidden="true" className="mb-2 flex h-7 items-center"><i className={line}/><i className={`h-3.5 w-3.5 shrink-0 rounded-full transition duration-150 motion-reduce:transition-none ${dot}`}/><i className={line}/></span>
+      <div className="flex flex-1 px-1.5">{song ? songCard(song) : openCard(date)}</div>
+    </li>;
+  }
 
   return createPortal(<div className="fixed inset-0 z-[900] flex flex-col items-center bg-black/80 p-3 backdrop-blur-sm sm:px-6" style={{ paddingTop: `calc(${headerBottom}px + 0.75rem)` }} onClick={onClose}>
     <section role="dialog" aria-modal="true" aria-label="Releases" onClick={event => event.stopPropagation()} className="flex max-h-full min-h-0 w-full min-w-0 max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-[#FD52AF]/25 bg-[#09090c] text-white shadow-2xl">
@@ -240,11 +266,11 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
         {notice && <p role={notice.error ? "alert" : "status"} className={`mb-3 px-4 text-sm sm:px-6 ${notice.error ? "text-red-200" : "text-emerald-200"}`}>{notice.text}{notice.undo && <button type="button" disabled={!!busyId} onClick={() => void applyMoves(notice.undo!, "Change undone.", false)} className="ml-1 min-h-11 rounded-lg px-3 font-bold text-[#FD52AF] hover:bg-white/[.06]">Undo</button>}</p>}
         {!hasSongs ? <p className="px-4 py-8 text-sm text-white/50 sm:px-6">{loading ? "Loading releases…" : "No songs to show."}</p> : <>
           <p className="mb-3 px-4 text-xs text-white/60 sm:px-6">Drag a song to an open date, or onto another song to swap dates. Drop it in No date yet to remove its date. On a phone, press and hold first.</p>
-          <div ref={rowRef} tabIndex={0} role="group" aria-label="Previous and upcoming releases" className="flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/40 sm:px-6">
+          <div ref={rowRef} tabIndex={0} role="group" aria-label="Previous and upcoming releases" className="flex overflow-x-auto overscroll-x-contain px-4 pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/40 sm:px-6">
             {!visible.length && <p className="py-8 text-sm text-white/60">No releases or open Fridays here.</p>}
-            <ul aria-label="Previous releases" className="flex shrink-0 gap-3 empty:hidden">{previous.map(entry => entry.song && songCard(entry.song))}</ul>
-            {inFilter(today) && <div ref={todayRef} className="flex shrink-0 flex-col items-center gap-2 px-1"><span className="rounded-full bg-[#FD52AF] px-3 py-1 text-[.7rem] font-extrabold text-black">TODAY</span><span className="w-0.5 flex-1 rounded-full bg-[#FD52AF]"/></div>}
-            <ul aria-label="Upcoming releases" className="flex shrink-0 gap-3 empty:hidden">{upcoming.map(entry => entry.song ? songCard(entry.song) : openCard(entry.date))}</ul>
+            <ul aria-label="Previous releases" className="flex shrink-0 empty:hidden">{previous.map(timelineItem)}</ul>
+            {inFilter(today) && <div ref={todayRef} className="flex shrink-0 flex-col items-center gap-2 pt-4"><span className="flex h-7 w-full items-center"><i aria-hidden="true" className="h-0.5 w-3 bg-[#34D399]/50"/><span className="rounded-full bg-[#FD52AF] px-3 py-1 text-[.7rem] font-extrabold text-black">TODAY</span><i aria-hidden="true" className="h-0.5 w-3 bg-[#FD52AF]/50"/></span><span className="w-0.5 flex-1 rounded-full bg-[#FD52AF]"/></div>}
+            <ul aria-label="Upcoming releases" className="flex shrink-0 empty:hidden">{upcoming.map(timelineItem)}</ul>
           </div>
           {editing && editingSong && <form onSubmit={event => { event.preventDefault(); if (editing.date) void save(editingSong, editing.date); }} className="mx-4 mb-4 space-y-3 rounded-xl border border-[#FD52AF]/30 bg-[#111116]/70 p-4 sm:mx-6">
             <p className="text-sm font-bold">{editingSong.title}</p>
@@ -258,7 +284,7 @@ export default function ReleaseSchedule({ songs, today, loading, onSaved, onClos
           </form>}
           <section data-drop="undated" aria-label="Songs with no release date" className={`mx-2 rounded-xl border border-dashed py-3 transition sm:mx-4 ${drag?.over === "undated" ? "border-[#FD52AF] bg-[#FD52AF]/15" : drag && songDate(drag.song) ? "border-[#FD52AF]/50" : "border-transparent"}`}>
             <h3 className="mb-3 px-2 text-xs font-bold uppercase tracking-[.12em] text-white/60">No date yet · {unscheduled.length}</h3>
-            {unscheduled.length ? <ul className="flex gap-3 overflow-x-auto overscroll-x-contain px-2 pb-1">{unscheduled.map(songCard)}</ul> : <p className="px-2 py-6 text-sm text-white/60">Every song has a date. Drag one here to remove its date.</p>}
+            {unscheduled.length ? <ul className="flex gap-3 overflow-x-auto overscroll-x-contain px-2 pb-1">{unscheduled.map(song => <li key={song.id} className="flex shrink-0">{songCard(song)}</li>)}</ul> : <p className="px-2 py-6 text-sm text-white/60">Every song has a date. Drag one here to remove its date.</p>}
           </section>
         </>}
       </div>
